@@ -20,5 +20,5 @@
             </x-form-field>
         </div>
     </div>
-    @if(! filled($row['id'] ?? null))<button type="button" class="btn btn-sm btn-outline-danger" data-repeater-remove>Remove unsaved award</button>@else<p class="small text-muted mb-0">Saved award · cycle {{ is_numeric($index) ? $index + 1 : "" }} · cannot be removed</p>@endif
+    @if(! filled($row['id'] ?? null))<button type="button" class="btn btn-sm btn-outline-danger" data-repeater-remove>Remove unsaved award</button>@else<p class="small text-muted mb-0">Saved award · cycle {{ is_numeric($index) ? $index + 1 : "" }}</p>@endif
 </div>

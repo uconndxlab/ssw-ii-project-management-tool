@@ -30,7 +30,7 @@
         </div>
     </div>
     <div data-cert-quota>
-        <x-form-field label="Minimum qualifying submissions" :for="$ruleControl.'-minimum'" :name="$rulePrefix.'.min_count'" help="Counts submissions in any selected category; this is not the number of categories.">
+        <x-form-field label="Minimum qualifying submissions" :for="$ruleControl.'-minimum'" :name="$rulePrefix.'.min_count'">
             <input type="number" class="form-control" id="{{ $ruleControl }}-minimum" name="{{ $ruleField }}[min_count]" min="1" value="{{ $row['min_count'] ?? '' }}" data-cert-minimum>
         </x-form-field>
     </div>

@@ -59,7 +59,7 @@
             <nav class="app-rail-nav" aria-label="Primary navigation">
                 @foreach ($railGroups as $group)
                     <div class="app-rail-group" role="group" aria-labelledby="appRailGroup{{ $loop->index }}">
-                        <h3 class="app-rail-heading" id="appRailGroup{{ $loop->index }}">{{ $group['header'] }}</h3>
+                        <p class="app-rail-heading" id="appRailGroup{{ $loop->index }}">{{ $group['header'] }}</p>
                         <x-app-rail-items :items="$group['items']" />
                     </div>
                 @endforeach

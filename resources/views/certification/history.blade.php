@@ -15,7 +15,7 @@
         @csrf @method('PUT')
         <input type="hidden" name="cycle" value="{{ $enrollment->cycle }}">
         <x-page-header context="form" mode="edit" :title="$awards->isEmpty() ? 'Record award history' : 'Edit award history'" :description="$enrollment->candidate->name.' · '.$enrollment->certificate->name" form-id="history-form" save-label="Save history" />
-        <x-form-note title="Before you save">Enter every past award in date order, starting with the initial award. These awards can't be removed once saved. Dates and details can still be edited. Check everything is correct.</x-form-note>
+        <x-form-note title="Before you save">Enter past awards in date order, starting with the initial award. Saved awards can be edited but not removed.</x-form-note>
         @if(! $prerequisites['satisfied'])
             <x-form-note title="Missing prerequisite" tone="warning">This candidate has no valid {{ collect($prerequisites['items'])->whereNull('award')->pluck('certificate.name')->join(', ', $prerequisites['mode'] === 'any' ? ' or ' : ' and ') }} award, which this certificate requires. You can still save this history.</x-form-note>
         @endif

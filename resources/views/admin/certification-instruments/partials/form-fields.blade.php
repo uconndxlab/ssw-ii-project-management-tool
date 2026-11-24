@@ -112,7 +112,7 @@
 </x-section-card>
 
 <x-section-card title="Dimensions" class="mt-3" data-instrument-for="tool" :hidden="$instrumentType === 'training'">
-    <p class="text-muted small mb-2">Categorical facets a coach records for each submission (e.g. Phase, Review Mode). Leave empty for tools with no dimensions (e.g. CREST).</p>
+    <p class="text-muted small mb-2">Categories a coach picks on each submission, such as Phase. Optional.</p>
     <x-repeater-rows
         name="dimensions"
         :rows="$dimensionRows"
@@ -126,7 +126,7 @@
 </x-section-card>
 
 <x-section-card title="Sections" class="mt-3" data-instrument-for="training" :hidden="$instrumentType !== 'training'">
-    <p class="text-muted small mb-2">The parts of this training a candidate completes. A coach ticks every section covered in one submission. Scored sections also need a Pass or Fail.</p>
+    <p class="text-muted small mb-2">Scored sections need a Pass or Fail on each submission.</p>
     @error('sections')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
     <x-form-options class="mb-3">
         <div class="d-flex flex-wrap align-items-center gap-3">
@@ -152,7 +152,7 @@
 </x-section-card>
 
 <x-section-card title="Score Fields" class="mt-3">
-    <p class="text-muted small mb-2">Recorded on each submission: a number, or Pass/Fail. Never evaluated by the system; a coach judges the outcome directly.</p>
+    <p class="text-muted small mb-2">Scores are recorded only. The coach decides the outcome.</p>
     <x-repeater-rows
         name="score_fields"
         :rows="$scoreFieldRows"

@@ -205,12 +205,14 @@ if (root) {
         // The target is still submitted for confirmations, whose single check is the target.
         $('[data-cert-target]', row).disabled = false;
         const training = kind === 'training_sections';
-        $('[data-cert-target-help]', row).textContent = kind === 'activity_count' ? 'Counts recorded completion units, not the number of activities.' : training ? 'Eligible submissions of this training. Sections are counted across all of them.' : 'Total submissions; coverage and quotas apply within this same set.';
+        $('[data-cert-target-help]', row).hidden = kind !== 'activity_count';
         row.querySelector(`label[for="${$('[data-cert-target]', row).id}"]`).textContent = training ? 'Minimum submissions' : 'Target';
         row.querySelector(`label[for="${$('[data-cert-tool]', row).id}"]`).textContent = training ? 'Training' : 'Submission tool';
         $('[data-cert-tool] option[value=""]', row).textContent = training ? 'Select training…' : 'Select tool…';
         $('[data-cert-passing-label]', row).textContent = training ? 'Scored sections need a Pass' : 'Only coach-marked passing submissions count';
-        $('[data-cert-effective-window]', row).textContent = windowSentence(row);
+        const windowHelp = $('[data-cert-effective-window]', row);
+        windowHelp.hidden = Boolean(value('[data-cert-window]', row));
+        windowHelp.textContent = windowHelp.hidden ? '' : windowSentence(row);
         const mode = value('[name=program_scope_mode]:checked') || value('[name=program_scope_mode]');
         const selectedPrograms = new Set($$('[name="program_ids[]"]').map((input) => input.value));
         const toolSelect = $('[data-cert-tool]', row);
@@ -283,7 +285,6 @@ if (root) {
         });
         const linked = $('[name=renewal_matches_initial][type=checkbox]').checked;
         $('[data-cert-stage="renewal"]').hidden = linked;
-        $('[data-cert-linked-note]').hidden = !linked;
         $('[data-cert-renewal-actions]').hidden = linked;
     }
 

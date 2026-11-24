@@ -539,7 +539,7 @@
                             <x-form-switch
                                 name="not_yet_complete"
                                 label="Not yet complete"
-                                help="Keep in history, count time, log activity, mark as moving forward; but exclude from deliverable progress."
+                                help="Time counts. Completions don't count toward deliverables or certificates until it's complete."
                                 :checked="$notYetCompleteChecked"
                                 class="mb-0"
                             />

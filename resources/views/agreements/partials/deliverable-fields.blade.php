@@ -91,7 +91,7 @@
 
 <div class="deliverable-fields form-subsections" data-deliverable-fields>
     <div class="alert alert-warning small py-1 {{ ($classificationLocked || $semanticLocked) ? '' : 'd-none' }}" data-deliverable-lock-notice>
-        Family, type, program, and counting rules are locked because they change the meaning of the deliverable. Duplicate this deliverable to change them.
+        Family, type, program and counting rules are locked. Duplicate the deliverable to change them.
     </div>
 
     <x-form-subsection title="Activity">
@@ -257,11 +257,6 @@
                 <div class="{{ $showAdditionalTime ? '' : 'd-none' }}" data-additional-time-wrapper>
                     <div class="mb-0">
                         <div class="form-label">Prep and Follow Up</div>
-                        <p class="text-muted small mb-2" data-additional-time-message>
-                            @if(!empty($row['contact_family_id']))
-                                Should this time count toward progress?
-                            @endif
-                        </p>
                         <div class="form-check form-switch m-0 ps-0 d-flex align-items-start gap-2">
                             <input class="form-check-input ms-0 mt-1"
                                    type="checkbox"
@@ -354,7 +349,7 @@
         <x-form-subsection title="Members">
             <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
                 <p class="text-muted small mb-0" data-deliverable-assignment-help>
-                    Select from agreement members. Historical contributions use activity snapshots automatically.
+                    Historical contributions use activity snapshots automatically.
                 </p>
                 <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0 d-none" data-deliverable-select-all>Select All Members</button>
             </div>

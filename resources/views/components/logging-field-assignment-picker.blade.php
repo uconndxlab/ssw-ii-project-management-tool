@@ -53,7 +53,6 @@
             <div class="logging-field-assignment-card h-100">
                 <div class="mb-3">
                     <h6 class="mb-1">Available</h6>
-                    <small class="text-muted">Click a field to add it.</small>
                 </div>
                 <div class="list-group" data-available-list></div>
                 <div class="text-muted text-center small py-4 d-none" data-available-empty-state>

@@ -324,7 +324,7 @@ Scores: accessibility 3, performance 3, theming 3, responsive 3, implementation 
 - [x] **`class="mb-0"` on `x-form-field` never worked.** The component always added `mb-3`, which Bootstrap defines later, so 26 fields kept a 16px gap their layout didn't want (uneven rows in Log Activity's Coverage). A caller's own bottom margin now replaces the default.
 - [x] **Radio-card radios sit on the card's left border** (Edit User → Role). `form-radio-card` adds `px-3`, which overrides the padding Bootstrap leaves for the radio. The selected card also uses a grey fill, not the Steel Mist DESIGN.md describes, and Bootstrap's `.border` utility hid its steel border. All fixed: hanging indent, Steel Mist fill, steel border.
 
-- [ ] **Small leftovers** (help text on other forms, the "Not yet complete" wording, a typed "+" on Add Deliverable, the progress-green hex, sidebar heading order, a slow-network dirty-state edge case, the stale `.impeccable/design.json`): Trello https://trello.com/c/QCfBFWvk.
+- [x] **Small leftovers** (help text on other forms, the "Not yet complete" wording, a typed "+" on Add Deliverable, the progress-green hex, sidebar heading order, a slow-network dirty-state edge case, the stale `.impeccable/design.json`): Trello https://trello.com/c/QCfBFWvk. All fixed: about 20 help lines cut and 20 shortened across 15 forms, sidebar group labels are no longer headings, `--app-progress` token, and background htmx syncs no longer mark a form dirty.
 
 ## Roadmap (updated 2026-10-27, after integration fixes)
 

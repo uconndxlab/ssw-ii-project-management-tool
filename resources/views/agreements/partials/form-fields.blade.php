@@ -234,7 +234,7 @@
         />
     </div>
 
-    <x-form-field label="States" name="state_ids" :required="true" help="Organizations are limited to these states and the selected programs." class="mb-0">
+    <x-form-field label="States" name="state_ids" :required="true" class="mb-0">
         <x-token-picker
             picker-id="agreement-states"
             name="state_ids[]"
@@ -267,8 +267,7 @@
     <script type="application/json" data-agreement-certification-config>@json($agreementCertificationConfig)</script>
 
     <p class="form-text mt-0">
-        Choose a person, then assign their certificates and optional coach. The same person and
-        certificate assignments are reused across agreements.
+        Candidates and their certificate assignments are shared across agreements.
     </p>
     <x-repeater-rows
         name="certification_candidates"
@@ -337,7 +336,7 @@
         @enderror
     @endif
 
-    <x-form-subsection class="mt-4" title="Funding Sources" meta="Optional pickers on the activity log.">
+    <x-form-subsection class="mt-4" title="Funding Sources" meta="Adds optional funding fields to Log Activity.">
         <x-form-switch
             name="require_payor"
             label="Collect Payor Sources"

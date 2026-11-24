@@ -399,7 +399,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function emptyStateRowMarkup() {
-        return '<tr class="deliverable-empty-row"><td colspan="5" class="text-center text-muted py-4 small">Click "+ Add Deliverable" to create a deliverable for this agreement.</td></tr>';
+        return '<tr class="deliverable-empty-row"><td colspan="5" class="text-center text-muted py-4 small">No deliverables yet.</td></tr>';
     }
 
     function hasVisibleDeliverableRows() {
@@ -598,13 +598,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (helpEl) {
             if (basis === 'contact') {
-                helpEl.textContent = 'Tag responsible staff. Recommended shares are optional and do not limit contact-level contributions.';
+                helpEl.textContent = "Recommended shares don't limit contact-level contributions.";
             } else if (isIndividual) {
-                helpEl.textContent = 'Select members and set how much each is expected to contribute. Targets are optional and do not block saving.';
+                helpEl.textContent = 'Individual targets are optional.';
             } else if (basis === 'user') {
-                helpEl.textContent = 'Select assignees. Recommended shares are optional and do not limit contributions.';
-            } else {
-                helpEl.textContent = 'Select from agreement members.';
+                helpEl.textContent = "Recommended shares don't limit contributions.";
             }
         }
 
@@ -980,11 +978,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const metricDetailsWrapper = editorFieldset.querySelector('[data-metric-details-wrapper]');
         const additionalTimeWrapper = editorFieldset.querySelector('[data-additional-time-wrapper]');
         const additionalTimeCheckbox = editorFieldset.querySelector('[data-deliverable-additional-time]');
-        const additionalTimeMessage = editorFieldset.querySelector('[data-additional-time-message]');
         const hasContactFamily = !!(familySelect && familySelect.value);
-        const familyName = hasContactFamily
-            ? (selectedOption?.textContent?.trim() || contactFamilyLookup[familySelect.value] || 'selected')
-            : '';
 
         syncTimeBasisState();
         syncTargetLabels();
@@ -1002,10 +996,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const showAdditionalTime = metric === 'time' && timeBasis === 'observed' && tracksAdditionalTime && hasContactFamily;
         if (additionalTimeWrapper) additionalTimeWrapper.classList.toggle('d-none', !showAdditionalTime);
-
-        if (additionalTimeMessage && showAdditionalTime) {
-            additionalTimeMessage.textContent = 'Should prep and follow up time for ' + familyName + ' count toward progress?';
-        }
 
         if (additionalTimeCheckbox && !showAdditionalTime) {
             additionalTimeCheckbox.checked = false;
