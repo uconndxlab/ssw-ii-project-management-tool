@@ -388,13 +388,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function enrichRowData(rowData) {
-        return Object.assign({}, rowData, {
+        return {
+            ...rowData,
             contact_family_label: contactFamilyLookup[rowData.contact_family_id] || '',
             activity_type_label: classificationLabel(rowData),
             program_label: programLookup[rowData.program_id] || '',
             rules_summary: buildRulesSummary(rowData),
             assignment_groups: buildAssignmentGroups(rowData),
-        });
+        };
     }
 
     function emptyStateRowMarkup() {
