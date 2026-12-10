@@ -95,6 +95,22 @@ test('activity credit uses units program overlap role and rolling date bounds', 
     expect(evaluateProgress($f)['requirements'][$req->id]['count'])->toBe(2);
 });
 
+test('a role with the same name on another certificate satisfies the role filter', function () {
+    $f = certificationActivityFixture();
+    $required = CertificationRole::factory()->create(['name' => 'Attendee', 'certificate_id' => $f['certificate']->id]);
+    $sameName = CertificationRole::factory()->create(['name' => 'Attendee', 'certificate_id' => null]);
+    $otherName = CertificationRole::factory()->create(['name' => 'Trainer', 'certificate_id' => null]);
+    $req = CertificateRequirement::factory()->for($f['certificate'])->activityCount()->create(['target_count' => 5, 'activity_type_id' => $f['type']->id, 'certification_role_id' => $required->id]);
+    progressEvidence($f, [], ['certification_role_id' => $sameName->id]);
+    progressEvidence($f, [], ['certification_role_id' => $otherName->id]);
+    progressEvidence($f);
+
+    $result = evaluateProgress($f)['requirements'][$req->id];
+
+    expect($result['count'])->toBe(1)
+        ->and($result['evidence']->pluck('reason')->filter()->values()->all())->toBe(['Activity role does not match.', 'Activity role does not match.']);
+});
+
 test('linked renewal uses initial requirements but only work strictly after previous award', function () {
     $this->travelTo(now()->setDate(2026, 10, 26)->startOfDay());
     $f = certificationActivityFixture();

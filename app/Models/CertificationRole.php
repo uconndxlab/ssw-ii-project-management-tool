@@ -42,6 +42,14 @@ class CertificationRole extends Model
         ];
     }
 
+    /**
+     * Roles with the same name on different certificates count as one role.
+     */
+    public function nameKey(): string
+    {
+        return Str::slug($this->name);
+    }
+
     /** @return BelongsTo<Certificate, $this> */
     public function certificate(): BelongsTo
     {

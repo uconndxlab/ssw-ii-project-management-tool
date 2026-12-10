@@ -29,7 +29,11 @@ function initCertificationCapture() {
     const assigned = person => person.active && person.enrollments.length > 0 && person.agreements.some(a => agreementIds().includes(Number(a.id)));
     const personFor = row => people.find(p => Number(p.id) === Number(row.certification_candidate_id));
     const matching = person => (person?.enrollments || []).filter(overlap).flatMap(enrollment => enrollment.requirements.filter(req => (!req.type_id || Number(req.type_id) === Number(form.querySelector('#activity_type_id')?.value)) && (!req.family_id || Number(req.family_id) === Number(form.querySelector('#contact_family_id')?.value)) && (!req.sub_id || Number(req.sub_id) === Number(form.querySelector('#sub_activity_id')?.value))));
-    const roles = row => [...new Map(matching(personFor(row)).filter(req => req.role_id).map(req => [String(req.role_id), { id: req.role_id, name: req.role_name }])).values()];
+    // Same-named roles from different certificates are one role; keep the row's saved id when it is one of them.
+    const roles = row => [...matching(personFor(row)).filter(req => req.role_id).reduce((map, req) => {
+        if (!map.has(req.role_key) || String(req.role_id) === String(row.certification_role_id)) map.set(req.role_key, { id: req.role_id, name: req.role_name, key: req.role_key });
+        return map;
+    }, new Map()).values()];
     const errors = name => (config.errors[name.replaceAll('[', '.').replaceAll(']', '')] || []).map((message, index) => `<div class="text-danger small" id="${esc(name)}-error-${index}" data-field-error role="alert">${esc(message)}</div>`).join('');
     const field = (label, name, control, required = false, help = '') => `<div class="mb-3" data-form-field${required ? ' data-field-required' : ''}><label for="${esc(name)}" class="form-label${required ? ' required-label' : ''}">${esc(label)}</label>${control}${help ? `<div class="form-text" id="${esc(name)}-help" data-field-help>${esc(help)}</div>` : ''}${errors(name)}</div>`;
     const hidden = (name, value) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`;
@@ -226,7 +230,7 @@ function initCertificationCapture() {
             else if (!applicable.length) reasons = 'No activity or tool requirements match this family and type.';
             else reasons = applicable.map(req => {
                 const title = req.label || tools.find(tool => Number(tool.id) === Number(req.tool_id))?.name || 'Activity work';
-                const role = req.role_id && Number(req.role_id) !== Number(row.certification_role_id) ? ` — choose ${req.role_name} role` : '';
+                const role = req.role_id && req.role_key !== roles(row).find(option => String(option.id) === String(row.certification_role_id))?.key ? ` — choose ${req.role_name} role` : '';
                 return `${title}${role}${req.tool_id ? ' — coach-recorded submission needed' : ''}`;
             }).join('; ') + '. Final credit depends on the requirement’s dates and conditions.';
             return `<div class="mt-1">${enrollment.url ? `<a href="${esc(progressUrl(enrollment, row))}">${esc(enrollment.name)}</a>` : esc(enrollment.name)} · ${esc(reasons)}</div>`;
@@ -244,10 +248,10 @@ function initCertificationCapture() {
         const scrolled = new Map([...rowsRoot.querySelectorAll('[data-section-scroll]')].map(list => [list.dataset.sectionScroll, list.scrollTop]));
         rowsRoot.innerHTML = rows.map(renderRow).join('');
         rowsRoot.querySelectorAll('[data-section-scroll]').forEach(list => { list.scrollTop = scrolled.get(list.dataset.sectionScroll) ?? 0; });
-        const roleOptions = [...new Map(rows.filter(row => !Number(row._delete)).flatMap(roles).map(role => [role.id, role])).values()];
+        const roleOptions = [...new Map(rows.filter(row => !Number(row._delete)).flatMap(roles).map(role => [role.key, role])).values()];
         const bulk = root.querySelector('[data-certification-bulk]');
         bulk.hidden = rows.length < 2 || !roleOptions.length;
-        root.querySelector('[data-certification-bulk-role]').innerHTML = '<option value="">Choose role…</option>' + roleOptions.map(role => `<option value="${esc(role.id)}">${esc(role.name)}</option>`).join('');
+        root.querySelector('[data-certification-bulk-role]').innerHTML = '<option value="">Choose role…</option>' + roleOptions.map(role => `<option value="${esc(role.key)}">${esc(role.name)}</option>`).join('');
         const flag = root.querySelector('#needs_certification_review');
         const wasFlagged = config.review_requested;
         const locked = (wasFlagged && !coach()) || reviewers.length > 0;
@@ -317,10 +321,11 @@ function initCertificationCapture() {
             return;
         }
         if (button.matches('[data-certification-apply-role]')) {
-            const roleId = root.querySelector('[data-certification-bulk-role]').value;
+            const roleKey = root.querySelector('[data-certification-bulk-role]').value;
             let count = 0;
             rows.filter(row => !Number(row._delete)).forEach(row => {
-                if (roles(row).some(role => String(role.id) === roleId)) { row.certification_role_id = roleId; count++; }
+                const role = roles(row).find(option => option.key === roleKey);
+                if (role) { row.certification_role_id = role.id; count++; }
             });
             announce(`Role applied to ${count} candidates.`);
         }
