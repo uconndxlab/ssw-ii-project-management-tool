@@ -140,9 +140,12 @@ class CertificationCandidateController extends Controller
      * Clears the restrict-on-delete links (agreement rosters, activity tags), then lets the database cascade
      * the rest: tag submissions, certificate assignments and their awards, confirmations and history.
      */
-    public function destroy(CertificationCandidate $certificationCandidate, ActivityActionLogService $actionLogs): RedirectResponse
+    public function destroy(Request $request, CertificationCandidate $certificationCandidate, ActivityActionLogService $actionLogs): RedirectResponse
     {
         $this->authorize('delete', $certificationCandidate);
+        if ($request->string('confirmation')->trim()->value() !== trim($certificationCandidate->name)) {
+            return back()->with('error', 'Candidate not deleted. Type their name exactly to confirm.');
+        }
         $actor = $this->actor();
 
         DB::transaction(function () use ($certificationCandidate, $actionLogs, $actor) {

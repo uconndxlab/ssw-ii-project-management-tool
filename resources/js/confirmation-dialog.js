@@ -108,6 +108,11 @@ document.addEventListener('submit', async (event) => {
     });
 
     if (confirmed && button.isConnected && form.isConnected) {
+        if (button.dataset.confirmType) {
+            // The server checks the typed name too.
+            form.querySelector('input[name="confirmation"]')?.remove();
+            form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'confirmation', value: typeInput.value.trim() }));
+        }
         approvedButtons.add(button);
         form.requestSubmit(button);
         button.disabled = true;

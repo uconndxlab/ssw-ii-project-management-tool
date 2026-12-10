@@ -46,7 +46,11 @@ test('a system admin sees what will go, then deletes the candidate and everythin
     $this->getJson(route('certification-candidates.delete-impact', CertificationCandidate::factory()->create()))
         ->assertExactJson(['details' => ['Nothing else is linked to this candidate.']]);
 
-    $this->delete(route('certification-candidates.destroy', $f['candidate']))
+    $this->delete(route('certification-candidates.destroy', $f['candidate']), ['confirmation' => 'rex the dog'])
+        ->assertRedirect()->assertSessionHas('error');
+    $this->assertModelExists($f['candidate']);
+
+    $this->delete(route('certification-candidates.destroy', $f['candidate']), ['confirmation' => ' Rex the Dog '])
         ->assertRedirect(route('certification-candidates.index'))->assertSessionHas('success');
 
     $this->assertModelMissing($f['candidate']);
@@ -73,7 +77,7 @@ test('only system admins can delete a candidate, even when others can edit them'
         ->assertOk()->assertDontSee('Delete candidate');
     $this->get(route('certification-candidates.index'))->assertOk()->assertDontSee('Delete candidate');
     $this->getJson(route('certification-candidates.delete-impact', $f['candidate']))->assertForbidden();
-    $this->delete(route('certification-candidates.destroy', $f['candidate']))->assertForbidden();
+    $this->delete(route('certification-candidates.destroy', $f['candidate']), ['confirmation' => 'Rex the Dog'])->assertForbidden();
     $this->assertModelExists($f['candidate']);
 
     $this->actingAs(createSystemAdmin())->get(route('certification-candidates.edit', $f['candidate']))
