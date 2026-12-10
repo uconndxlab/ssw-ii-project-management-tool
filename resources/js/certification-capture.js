@@ -181,7 +181,7 @@ function initCertificationCapture() {
             html += '<div class="row g-3">' + tool.dimensions.map(dim => `<div class="col-sm-6">${field(dim.name, `${name}[dimensions][${dim.id}]`, select(`${name}[dimensions][${dim.id}]`, dim.options, sub.dimensions?.[dim.id], `Choose ${dim.name.toLowerCase()}…`, true), true)}</div>`).join('') + '</div>';
             if (tool.score_fields.length) html += '<h4 class="h6">Recorded scores <span class="text-muted fw-normal small">· optional</span></h4><div class="row g-3">' + tool.score_fields.map(score => {
                 const key = `${name}[scores][${score.id}]`;
-                if (score.unit === 'pass_fail') return `<div class="col-sm-6">${field(score.name, key, select(key, [{ id: 1, name: 'Pass' }, { id: 0, name: 'Fail' }], scoreValue(sub.scores?.[score.id]), 'No score'), false, 'Pass/Fail')}</div>`;
+                if (score.unit === 'pass_fail') return `<div class="col-sm-6">${field(score.name, key, select(key, [{ id: 1, name: 'Pass' }, { id: 0, name: 'Fail' }], scoreValue(sub.scores?.[score.id]), 'No score'))}</div>`;
                 if (score.max_points) return `<div class="col-sm-6">${field(score.name, key, `<input type="number" step="1" min="0" max="${esc(score.max_points)}" class="form-control" id="${esc(key)}" name="${esc(key)}" value="${esc(scoreValue(sub.scores?.[score.id]))}">`, false, `Points · whole number, 0 to ${score.max_points}`)}</div>`;
                 return `<div class="col-sm-6">${field(score.name, key, `<input type="number" step="any" min="-99999999" max="99999999" class="form-control" id="${esc(key)}" name="${esc(key)}" value="${esc(sub.scores?.[score.id])}">`, false, score.unit === 'percent' ? 'Percent' : score.unit === 'points' ? 'Points' : '')}</div>`;
             }).join('') + '</div>';
@@ -231,7 +231,7 @@ function initCertificationCapture() {
             }).join('; ') + '. Final credit depends on the requirement’s dates and conditions.';
             return `<div class="mt-1">${enrollment.url ? `<a href="${esc(progressUrl(enrollment, row))}">${esc(enrollment.name)}</a>` : esc(enrollment.name)} · ${esc(reasons)}</div>`;
         }).join('') || '<div>No certificates assigned. The activity tag is still recorded.</div>';
-        html += '</div><div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mt-3"><h3 class="h6 mb-0">Tool and training submissions</h3>' + (coach(null, person) ? '<button type="button" class="btn btn-sm btn-outline-primary" data-candidate-action="add-submission">Add submission</button>' : `<button type="button" class="btn btn-sm btn-outline-primary" disabled aria-disabled="true" aria-describedby="certification-callout" title="${esc(coach() ? 'Your coach duty does not cover this candidate’s certificates.' : 'A coach records submissions.')}">Add submission</button>`) + '</div>';
+        html += '</div><div class="d-flex flex-wrap justify-content-between gap-2 align-items-center mt-3"><h3 class="h6 mb-0">Tool and training submissions</h3>' + (coach(null, person) ? '<button type="button" class="btn btn-sm btn-outline-primary" data-candidate-action="add-submission">Add submission</button>' : `<button type="button" class="btn btn-sm btn-outline-primary" disabled aria-disabled="true" aria-describedby="certification-callout"${coach() ? ' title="Your coach duty does not cover this candidate’s certificates."' : ''}>Add submission</button>`) + '</div>';
         if (!row.submissions.length) html += `<p class="small text-muted mt-2">${savedCount ? `${savedCount} recorded submission(s). Detailed evidence is limited to admins, coaches, and managers in scope.` : 'No submissions. A candidate can be tagged without recording one.'}</p>`;
         html += row.submissions.map(sub => submission(row, sub)).join('');
         return html + '</div></div>';
@@ -262,7 +262,7 @@ function initCertificationCapture() {
         const callout = root.querySelector('[data-certification-callout]');
         callout.hidden = !activeRows().length || coach();
         callout.id = 'certification-callout';
-        callout.innerHTML = `<strong>A coach records the submissions.</strong> You can tag candidates and set their role and units. Coaches add tool submissions after reviewing.${reviewers.length ? '' : ' Use “Tag supervising coaches” below to ask for a review.'}`;
+        callout.innerHTML = `You can tag candidates and set their role and units. <strong>A coach records submissions.</strong>${reviewers.length ? '' : ' Use “Tag supervising coaches” below to ask for a review.'}`;
         renderReview();
         for (const input of rowsRoot.querySelectorAll('[required]')) {
             if (input.closest('[hidden]')) input.required = false;

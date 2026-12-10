@@ -16,7 +16,7 @@ enum AgreementTimeTrackingRequirement: string
             [
                 'value' => 'none',
                 'label' => 'None',
-                'description' => 'No time tracking requirement.',
+                'description' => '',
             ],
         ], array_map(function (self $case) {
             return [
@@ -44,7 +44,7 @@ enum AgreementTimeTrackingRequirement: string
     public function description(): string
     {
         return match ($this) {
-            self::ByContact => 'Time must be tracked at the contact level.',
+            self::ByContact => '',
             self::ByUser => 'Time must be tracked for both contact and user activity tracking.',
         };
     }

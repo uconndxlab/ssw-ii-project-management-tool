@@ -74,6 +74,8 @@
     --bs-success-text-emphasis: #0f5a36;
     --bs-success-bg-subtle: #e6f4ec;
     --bs-success-border-subtle: #b9dcc7;
+    /* "Progress made" status-bar block only; never carries text. */
+    --app-progress: #7fbf99;
     --bs-warning: #b7791f;
     --bs-warning-rgb: 183, 121, 31;
     --bs-warning-text-emphasis: #7a4a06;
@@ -4248,7 +4250,7 @@ a.app-row-link:focus-visible::after {
 }
 
 .app-status-block--progress {
-    background: #7fbf99;
+    background: var(--app-progress);
 }
 
 .app-status-block--success {

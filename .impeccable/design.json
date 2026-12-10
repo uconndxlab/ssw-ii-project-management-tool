@@ -1,28 +1,26 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-23T15:14:34.239Z",
+  "generatedAt": "2026-11-24T20:49:12Z",
   "title": "Design System: TA Tracker",
   "extensions": {
     "colorMeta": {
       "canvas": {
         "role": "neutral",
         "displayName": "Canvas",
-        "canonical": "#f0f2f5",
         "tonalRamp": [
-          "#1f252e",
-          "#374253",
-          "#505f77",
-          "#697d9b",
-          "#8e9db4",
-          "#b2bdcc",
-          "#d7dde4",
-          "#f0f2f5"
+          "oklch(15% 0.005 214.4)",
+          "oklch(26% 0.009 214.4)",
+          "oklch(37% 0.011 214.4)",
+          "oklch(49% 0.013 214.4)",
+          "oklch(61% 0.013 214.4)",
+          "oklch(73% 0.011 214.4)",
+          "oklch(85% 0.007 214.4)",
+          "oklch(95% 0.003 214.4)"
         ]
       },
       "surface": {
         "role": "neutral",
         "displayName": "White Surface",
-        "canonical": "#ffffff",
         "tonalRamp": [
           "#262626",
           "#454545",
@@ -37,7 +35,6 @@
       "fill": {
         "role": "neutral",
         "displayName": "Fill",
-        "canonical": "#f0f2f5",
         "tonalRamp": [
           "#1f252e",
           "#374253",
@@ -49,10 +46,23 @@
           "#f0f2f5"
         ]
       },
+      "table-header": {
+        "role": "neutral",
+        "displayName": "Table Header",
+        "tonalRamp": [
+          "oklch(15% 0.004 256.7)",
+          "oklch(26% 0.007 256.7)",
+          "oklch(37% 0.009 256.7)",
+          "oklch(49% 0.011 256.7)",
+          "oklch(61% 0.011 256.7)",
+          "oklch(73% 0.009 256.7)",
+          "oklch(85% 0.006 256.7)",
+          "oklch(95% 0.003 256.7)"
+        ]
+      },
       "hover": {
         "role": "neutral",
         "displayName": "Hover",
-        "canonical": "#eef0f4",
         "tonalRamp": [
           "#1e242e",
           "#364054",
@@ -64,10 +74,23 @@
           "#f0f1f5"
         ]
       },
+      "press": {
+        "role": "neutral",
+        "displayName": "Press",
+        "tonalRamp": [
+          "oklch(15% 0.003 258.3)",
+          "oklch(26% 0.006 258.3)",
+          "oklch(37% 0.008 258.3)",
+          "oklch(49% 0.009 258.3)",
+          "oklch(61% 0.009 258.3)",
+          "oklch(73% 0.008 258.3)",
+          "oklch(85% 0.005 258.3)",
+          "oklch(95% 0.002 258.3)"
+        ]
+      },
       "line": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#d4dbe3",
         "tonalRamp": [
           "#20262d",
           "#394451",
@@ -82,7 +105,6 @@
       "line-strong": {
         "role": "neutral",
         "displayName": "Strong Hairline",
-        "canonical": "#cfd5dd",
         "tonalRamp": [
           "#20252d",
           "#394351",
@@ -97,7 +119,6 @@
       "control-outline": {
         "role": "neutral",
         "displayName": "Control Outline",
-        "canonical": "#8c959f",
         "tonalRamp": [
           "#23262a",
           "#3f454b",
@@ -112,22 +133,20 @@
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#151a23",
         "tonalRamp": [
-          "#1d2430",
-          "#344056",
-          "#4b5c7c",
-          "#6379a1",
-          "#899ab8",
-          "#afbbcf",
-          "#d6dbe6",
-          "#eff1f5"
+          "oklch(15% 0.025 259.7)",
+          "oklch(26% 0.046 259.7)",
+          "oklch(37% 0.060 259.7)",
+          "oklch(49% 0.071 259.7)",
+          "oklch(61% 0.071 259.7)",
+          "oklch(73% 0.060 259.7)",
+          "oklch(85% 0.039 259.7)",
+          "oklch(95% 0.017 259.7)"
         ]
       },
       "body": {
         "role": "neutral",
         "displayName": "Body",
-        "canonical": "#232a36",
         "tonalRamp": [
           "#1e242e",
           "#364154",
@@ -142,7 +161,6 @@
       "muted": {
         "role": "neutral",
         "displayName": "Muted Ink",
-        "canonical": "#5d6675",
         "tonalRamp": [
           "#22252b",
           "#3d434d",
@@ -156,98 +174,119 @@
       },
       "accent": {
         "role": "primary",
-        "displayName": "Cobalt",
-        "canonical": "#2250c4",
+        "displayName": "Steel",
         "tonalRamp": [
-          "#0b1b41",
-          "#143075",
-          "#1d45a9",
-          "#2a5cda",
-          "#5e84e3",
-          "#92acec",
-          "#c7d4f5",
-          "#e9eefb"
+          "oklch(15% 0.031 222.9)",
+          "oklch(26% 0.058 222.9)",
+          "oklch(37% 0.075 222.9)",
+          "oklch(49% 0.089 222.9)",
+          "oklch(61% 0.089 222.9)",
+          "oklch(73% 0.075 222.9)",
+          "oklch(85% 0.049 222.9)",
+          "oklch(95% 0.021 222.9)"
         ]
       },
       "accent-hover": {
         "role": "primary",
-        "displayName": "Deep Cobalt",
-        "canonical": "#1b43a8",
+        "displayName": "Deep Steel",
         "tonalRamp": [
-          "#0b1a42",
-          "#132f77",
-          "#1c44ab",
-          "#285bdc",
-          "#5c83e5",
-          "#91abed",
-          "#c6d3f6",
-          "#e9eefb"
+          "oklch(15% 0.025 225.2)",
+          "oklch(26% 0.046 225.2)",
+          "oklch(37% 0.060 225.2)",
+          "oklch(49% 0.071 225.2)",
+          "oklch(61% 0.071 225.2)",
+          "oklch(73% 0.060 225.2)",
+          "oklch(85% 0.039 225.2)",
+          "oklch(95% 0.017 225.2)"
         ]
       },
       "accent-active": {
         "role": "primary",
-        "displayName": "Pressed Cobalt",
-        "canonical": "#163787",
+        "displayName": "Ink Steel",
         "tonalRamp": [
-          "#0b1b42",
-          "#133076",
-          "#1c46ab",
-          "#285ddc",
-          "#5d84e5",
-          "#91aced",
-          "#c6d4f6",
-          "#e9eefb"
+          "oklch(15% 0.018 224.5)",
+          "oklch(26% 0.034 224.5)",
+          "oklch(37% 0.044 224.5)",
+          "oklch(49% 0.052 224.5)",
+          "oklch(61% 0.052 224.5)",
+          "oklch(73% 0.044 224.5)",
+          "oklch(85% 0.029 224.5)",
+          "oklch(95% 0.012 224.5)"
         ]
       },
       "accent-subtle": {
         "role": "primary",
-        "displayName": "Cobalt Mist",
-        "canonical": "#eaf0fd",
+        "displayName": "Steel Mist",
         "tonalRamp": [
-          "#071b46",
-          "#0c307e",
-          "#1145b6",
-          "#1b5ce9",
-          "#5384ef",
-          "#8bacf4",
-          "#c2d4f9",
-          "#e8eefd"
+          "oklch(15% 0.003 216.6)",
+          "oklch(26% 0.005 216.6)",
+          "oklch(37% 0.007 216.6)",
+          "oklch(49% 0.008 216.6)",
+          "oklch(61% 0.008 216.6)",
+          "oklch(73% 0.007 216.6)",
+          "oklch(85% 0.004 216.6)",
+          "oklch(95% 0.002 216.6)"
         ]
       },
       "accent-line": {
         "role": "primary",
-        "displayName": "Cobalt Edge",
-        "canonical": "#c7d5f7",
+        "displayName": "Steel Edge",
         "tonalRamp": [
-          "#0a1a43",
-          "#112f78",
-          "#1944ae",
-          "#245be0",
-          "#5a83e7",
-          "#8fabef",
-          "#c5d3f7",
-          "#e9eefc"
+          "oklch(15% 0.011 214.5)",
+          "oklch(26% 0.020 214.5)",
+          "oklch(37% 0.027 214.5)",
+          "oklch(49% 0.031 214.5)",
+          "oklch(61% 0.031 214.5)",
+          "oklch(73% 0.027 214.5)",
+          "oklch(85% 0.017 214.5)",
+          "oklch(95% 0.008 214.5)"
         ]
       },
       "accent-ink": {
         "role": "primary",
-        "displayName": "Cobalt Ink",
-        "canonical": "#1a3e9a",
+        "displayName": "Steel Ink",
         "tonalRamp": [
-          "#0b1a41",
-          "#142f76",
-          "#1d45aa",
-          "#295bdb",
-          "#5e83e4",
-          "#92abed",
-          "#c6d4f5",
-          "#e9eefb"
+          "oklch(15% 0.025 225.2)",
+          "oklch(26% 0.046 225.2)",
+          "oklch(37% 0.060 225.2)",
+          "oklch(49% 0.071 225.2)",
+          "oklch(61% 0.071 225.2)",
+          "oklch(73% 0.060 225.2)",
+          "oklch(85% 0.039 225.2)",
+          "oklch(95% 0.017 225.2)"
+        ]
+      },
+      "accent-press": {
+        "role": "primary",
+        "displayName": "Steel Press",
+        "tonalRamp": [
+          "oklch(15% 0.006 215.5)",
+          "oklch(26% 0.011 215.5)",
+          "oklch(37% 0.014 215.5)",
+          "oklch(49% 0.017 215.5)",
+          "oklch(61% 0.017 215.5)",
+          "oklch(73% 0.014 215.5)",
+          "oklch(85% 0.009 215.5)",
+          "oklch(95% 0.004 215.5)"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Teal Focus",
+        "tonalRamp": [
+          "oklch(15% 0.037 206.3)",
+          "oklch(26% 0.069 206.3)",
+          "oklch(37% 0.090 206.3)",
+          "oklch(49% 0.106 206.3)",
+          "oklch(61% 0.106 206.3)",
+          "oklch(73% 0.090 206.3)",
+          "oklch(85% 0.058 206.3)",
+          "oklch(95% 0.025 206.3)"
         ]
       },
       "success": {
         "role": "secondary",
         "displayName": "Status Green",
-        "canonical": "#157347",
         "tonalRamp": [
           "#0c4128",
           "#157448",
@@ -262,7 +301,6 @@
       "success-subtle": {
         "role": "secondary",
         "displayName": "Green Tint",
-        "canonical": "#e6f4ec",
         "tonalRamp": [
           "#173524",
           "#2a6041",
@@ -277,7 +315,6 @@
       "success-ink": {
         "role": "secondary",
         "displayName": "Green Ink",
-        "canonical": "#0f5a36",
         "tonalRamp": [
           "#0b4227",
           "#147647",
@@ -292,12 +329,20 @@
       "progress": {
         "role": "secondary",
         "displayName": "Progress Green",
-        "canonical": "#7fbf99"
+        "tonalRamp": [
+          "oklch(15% 0.030 157.5)",
+          "oklch(26% 0.056 157.5)",
+          "oklch(37% 0.073 157.5)",
+          "oklch(49% 0.086 157.5)",
+          "oklch(61% 0.086 157.5)",
+          "oklch(73% 0.073 157.5)",
+          "oklch(85% 0.047 157.5)",
+          "oklch(95% 0.021 157.5)"
+        ]
       },
       "warning": {
         "role": "secondary",
         "displayName": "Attention Amber",
-        "canonical": "#b7791f",
         "tonalRamp": [
           "#412b0b",
           "#764e14",
@@ -312,7 +357,6 @@
       "warning-subtle": {
         "role": "secondary",
         "displayName": "Amber Tint",
-        "canonical": "#fdf1d6",
         "tonalRamp": [
           "#493404",
           "#835d06",
@@ -327,7 +371,6 @@
       "warning-ink": {
         "role": "secondary",
         "displayName": "Amber Ink",
-        "canonical": "#7a4a06",
         "tonalRamp": [
           "#492c04",
           "#835006",
@@ -342,7 +385,6 @@
       "danger": {
         "role": "secondary",
         "displayName": "Error Red",
-        "canonical": "#c62d3a",
         "tonalRamp": [
           "#3e0e12",
           "#701a21",
@@ -357,7 +399,6 @@
       "danger-hover": {
         "role": "secondary",
         "displayName": "Deep Red",
-        "canonical": "#a82430",
         "tonalRamp": [
           "#3f0e12",
           "#711820",
@@ -372,7 +413,6 @@
       "danger-subtle": {
         "role": "secondary",
         "displayName": "Red Tint",
-        "canonical": "#fbe8ea",
         "tonalRamp": [
           "#410b11",
           "#75141f",
@@ -387,7 +427,6 @@
       "danger-ink": {
         "role": "secondary",
         "displayName": "Red Ink",
-        "canonical": "#8e1f2a",
         "tonalRamp": [
           "#3f0e13",
           "#711921",
@@ -402,7 +441,6 @@
       "neutral-subtle": {
         "role": "neutral",
         "displayName": "Neutral Chip",
-        "canonical": "#eceef2",
         "tonalRamp": [
           "#1f242d",
           "#384152",
@@ -417,7 +455,6 @@
       "neutral-ink": {
         "role": "neutral",
         "displayName": "Neutral Chip Ink",
-        "canonical": "#434b59",
         "tonalRamp": [
           "#21252c",
           "#3b424f",
@@ -433,97 +470,107 @@
     "typographyMeta": {
       "title": {
         "displayName": "Page title",
-        "purpose": "Page headings, 1.5rem semibold."
+        "purpose": "Page headings, with a larger title on dashboards."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "h2 headings, 1.125rem."
+        "purpose": "h2 and form section headings."
       },
       "card-title": {
         "displayName": "Card title",
-        "purpose": "Section and card titles, 1rem semibold."
+        "purpose": "Other card, toast and form-note headings."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Controls and content, 14px."
+        "purpose": "Controls and content."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Field labels, 500 weight."
+        "purpose": "Field labels and their required markers."
       },
       "small": {
         "displayName": "Small",
-        "purpose": "Help, meta, descriptions, 13px."
+        "purpose": "Help, metadata and descriptions."
       },
       "table-head": {
         "displayName": "Table head",
-        "purpose": "Sentence-case column headers, muted."
+        "purpose": "Sentence-case column headings in neutral emphasis ink."
       },
       "chip": {
         "displayName": "Chip",
-        "purpose": "Linked chips use 13px medium; status and category labels use 12px."
+        "purpose": "Linked-record labels. Status chips and category tags use the smaller size."
       },
       "subsection": {
         "displayName": "Subsection",
         "purpose": "Tracked uppercase for subsections and entity-type tags only."
       },
       "metric": {
-        "displayName": "YTD Metric",
-        "purpose": "Existing agreement and organization totals; 26px semibold, tabular numerals."
+        "displayName": "Summary metric",
+        "purpose": "Tabular numerals for record totals, completion and duration. Reserve year-to-date labels for actual year-to-date figures."
       }
     },
     "shadows": [
       {
         "name": "card",
-        "value": "0 1px 3px rgba(21, 26, 35, 0.1), 0 5px 12px rgba(21, 26, 35, 0.05)",
+        "value": "0 1px 3px rgb(0 14 47 / 0.1), 0 5px 12px rgb(0 14 47 / 0.05)",
         "purpose": "Default soft elevation for white working surfaces; internal hairlines divide content."
       },
       {
         "name": "button",
-        "value": "0 1px 2px rgba(21,26,35,.08)",
-        "purpose": "Soft flat lift on buttons. No gloss."
+        "value": "0 1px 2px rgb(0 14 47 / 0.08)",
+        "purpose": "Soft lift for standalone buttons."
       },
       {
         "name": "bar",
-        "value": "0 4px 16px rgba(21,26,35,.10)",
+        "value": "0 0.25rem 1rem rgb(0 14 47 / 0.1)",
         "purpose": "Compact sticky form header."
       },
       {
         "name": "pop",
-        "value": "0 8px 24px rgba(21,26,35,.12), 0 2px 6px rgba(21,26,35,.06)",
-        "purpose": "Menus, popovers, Recent panel, a peeking sidebar."
+        "value": "0 0.5rem 1.5rem rgb(0 14 47 / 0.12), 0 0.125rem 0.375rem rgb(0 14 47 / 0.06)",
+        "purpose": "Menus, token picker options, popovers, Recent, the peeking sidebar, toasts and confirmations."
       },
       {
         "name": "drawer",
-        "value": "-0.5rem 0 1.5rem rgba(21,26,35,.12)",
+        "value": "-0.5rem 0 1.5rem rgb(0 14 47 / 0.12)",
         "purpose": "Right-edge drawer over a 35% ink backdrop."
       },
       {
         "name": "focus-ring",
-        "value": "0 0 0 3px rgba(34,80,196,.28)",
-        "purpose": "Keyboard focus on controls, chips and menu items."
+        "value": "0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)",
+        "purpose": "Teal edge and halo for keyboard focus, with a steel border on focused fields."
+      },
+      {
+        "name": "focus-ring-inset",
+        "value": "inset 0 0 0 2px #0a9aa8",
+        "purpose": "Inset teal focus for controls inside scrolling regions."
       },
       {
         "name": "scroll-edge",
-        "value": "inset 0 -8px 8px -8px rgba(21, 26, 35, 0.32)",
+        "value": "inset 0 -8px 8px -8px rgb(0 14 47 / 0.32)",
         "purpose": "Directional cue inside table bodies where content remains hidden. Opposite edges use the corresponding offset."
+      },
+      {
+        "name": "record-bar-stuck",
+        "value": "0 0.75rem 2rem rgb(0 14 47 / 0.2), 0 0.125rem 0.5rem rgb(0 14 47 / 0.12)",
+        "purpose": "Heavy shadow for the sticky record bar above scrolling content."
       }
     ],
     "motion": [
       {
-        "name": "state",
-        "value": "0.15s ease",
-        "purpose": "Button, chip and table-loading state changes (Bootstrap reduced-motion handling)."
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Hover, press, color changes and fades."
       },
       {
-        "name": "panel",
-        "value": "0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Sidebar width, Recent panel, compact bar and drawer slide."
+        "name": "duration-move",
+        "value": "200ms",
+        "purpose": "Drawers, toasts, confirmation, sidebar width and expanding Read more content."
       },
       {
-        "name": "confirmation",
-        "value": "app-confirm-in 140ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Shared confirmation entry, disabled for reduced motion."
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Shared ease-out curve for app-authored transitions."
       }
     ],
     "breakpoints": [
@@ -550,121 +597,134 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The single accent action per view.",
-      "html": "<button class=\"ds-btn-primary\">Create Agreement</button>",
-      "css": ".ds-btn-primary{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;background:#2250c4;color:#fff;border:1px solid #2250c4;border-radius:6px;height:36px;padding:0 14px;font-size:14px;font-weight:500;box-shadow:0 1px 2px rgba(21,26,35,.08);cursor:pointer;transition:background .15s}.ds-btn-primary:hover{background:#1b43a8;border-color:#1b43a8}.ds-btn-primary:active{background:#163787}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(34,80,196,.28)}"
+      "description": "Steel fill for the primary commit action in a region.",
+      "html": "<button type=\"button\" class=\"btn btn-primary\">Create Agreement</button>",
+      "css": ".btn { display: inline-block; font: 500 0.875rem/1.5 system-ui; text-align: center; text-decoration: none; padding: 0.40625rem 0.875rem; border: 1px solid var(--bs-btn-border-color); border-radius: var(--bs-border-radius, 0.375rem); color: var(--bs-btn-color); background: var(--bs-btn-bg, var(--bs-body-bg, #fff)); box-shadow: var(--app-shadow-button, 0 1px 2px rgb(0 14 47 / 0.08)); cursor: pointer; }\n.btn:hover { color: var(--bs-btn-hover-color, var(--bs-btn-color)); background: var(--bs-btn-hover-bg); border-color: var(--bs-btn-hover-border-color); }\n.btn:active { color: var(--bs-btn-active-color, var(--bs-btn-color)); background: var(--bs-btn-active-bg); border-color: var(--bs-btn-active-border-color); }\n.btn:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.btn:disabled { opacity: .65; box-shadow: none; cursor: default; }\n@media (prefers-reduced-motion: no-preference) { .btn { transition: color 150ms ease-in-out, background-color 150ms ease-in-out, border-color 150ms ease-in-out, box-shadow 150ms ease-in-out; } }\n@media (pointer: coarse) { .btn { min-height: 2.5rem; box-sizing: border-box; } }\n.btn-primary { --bs-btn-color: var(--bs-white, #fff);  --bs-btn-bg: var(--app-accent, #116e88); --bs-btn-border-color: var(--app-accent, #116e88); --bs-btn-hover-bg: var(--app-accent-hover, #01495e); --bs-btn-hover-border-color: var(--app-accent-hover, #01495e); --bs-btn-active-bg: var(--app-accent-active, #022f3d); --bs-btn-active-border-color: var(--app-accent-active, #022f3d); --bs-btn-disabled-bg: var(--app-accent, #116e88); --bs-btn-disabled-border-color: var(--app-accent, #116e88); }"
     },
     {
       "name": "Outline Button",
       "kind": "button",
       "refersTo": "button-outline",
-      "description": "Edit, Cancel and supporting actions.",
-      "html": "<button class=\"ds-btn-outline\">Edit</button>",
-      "css": ".ds-btn-outline{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;background:#fff;color:#151a23;border:1px solid #8c959f;border-radius:6px;height:36px;padding:0 14px;font-size:14px;font-weight:500;box-shadow:0 1px 2px rgba(21,26,35,.08);cursor:pointer;transition:background .15s}.ds-btn-outline:hover{background:#f0f2f5;border-color:#5d6675}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(34,80,196,.28)}"
+      "description": "Cancel uses the neutral variant. Edit uses the steel outline for page and section actions.",
+      "html": "<button type=\"button\" class=\"btn btn-outline-primary\">Edit</button> <button type=\"button\" class=\"btn btn-outline-secondary\">Cancel</button>",
+      "css": ".btn { display: inline-block; font: 500 0.875rem/1.5 system-ui; text-align: center; text-decoration: none; padding: 0.40625rem 0.875rem; border: 1px solid var(--bs-btn-border-color); border-radius: var(--bs-border-radius, 0.375rem); color: var(--bs-btn-color); background: var(--bs-btn-bg, var(--bs-body-bg, #fff)); box-shadow: var(--app-shadow-button, 0 1px 2px rgb(0 14 47 / 0.08)); cursor: pointer; }\n.btn:hover { color: var(--bs-btn-hover-color, var(--bs-btn-color)); background: var(--bs-btn-hover-bg); border-color: var(--bs-btn-hover-border-color); }\n.btn:active { color: var(--bs-btn-active-color, var(--bs-btn-color)); background: var(--bs-btn-active-bg); border-color: var(--bs-btn-active-border-color); }\n.btn:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.btn:disabled { opacity: .65; box-shadow: none; cursor: default; }\n@media (prefers-reduced-motion: no-preference) { .btn { transition: color 150ms ease-in-out, background-color 150ms ease-in-out, border-color 150ms ease-in-out, box-shadow 150ms ease-in-out; } }\n@media (pointer: coarse) { .btn { min-height: 2.5rem; box-sizing: border-box; } }\n.btn-outline-primary {  --bs-btn-color: var(--app-accent, #116e88); --bs-btn-border-color: var(--app-accent, #116e88); --bs-btn-hover-color: var(--app-accent-hover, #01495e); --bs-btn-hover-bg: var(--app-accent-subtle, #ecf3f5); --bs-btn-hover-border-color: var(--app-accent-hover, #01495e); --bs-btn-active-color: var(--app-accent-active, #022f3d); --bs-btn-active-bg: var(--app-accent-press, #d9e8ec); --bs-btn-active-border-color: var(--app-accent-hover, #01495e); --bs-btn-disabled-color: var(--app-accent, #116e88); --bs-btn-disabled-border-color: var(--app-accent, #116e88); }\n.btn-outline-secondary {  --bs-btn-color: var(--app-ink, #000e2f); --bs-btn-border-color: var(--app-control-border, #8c959f); --bs-btn-hover-color: var(--app-ink, #000e2f); --bs-btn-hover-bg: var(--app-surface-inset, #eef0f4); --bs-btn-hover-border-color: var(--app-muted, #5d6675); --bs-btn-active-color: var(--app-ink, #000e2f); --bs-btn-active-bg: var(--app-press, #e3e7ed); --bs-btn-active-border-color: var(--app-muted, #5d6675); --bs-btn-disabled-color: var(--app-muted, #5d6675); --bs-btn-disabled-border-color: var(--app-control-border, #8c959f); }"
     },
     {
       "name": "Text Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "White 36px field with the 3:1 control outline and a cobalt focus ring.",
-      "html": "<input class=\"ds-input\" value=\"Indiana FOCUS Implementation 2025\">",
-      "css": ".ds-input{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;width:260px;height:36px;padding:0 12px;font-size:14px;color:#232a36;background:#fff;border:1px solid #8c959f;border-radius:6px}.ds-input:focus{outline:none;border-color:#2250c4;box-shadow:0 0 0 3px rgba(34,80,196,.28)}"
+      "description": "White field with a control outline, a steel focus border and a teal focus ring.",
+      "html": "<label class=\"form-label\">Agreement name<input class=\"form-control\" value=\"Indiana FOCUS Implementation 2025\"></label>",
+      "css": ".form-label { display: block; font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); font-weight: 500; }\n.form-label .form-control { display: block; width: min(100%, 18rem); margin-top: 0.5rem; }\n.form-control, .form-select { font: 0.875rem/1.5 system-ui; box-sizing: border-box; min-height: 2.25rem; padding: 0.40625rem 0.75rem; border: 1px solid var(--app-control-border, #8c959f); border-radius: var(--bs-border-radius, 0.375rem); background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #232a36); }\n.form-control:focus,\n.form-select:focus { outline: none; border-color: var(--app-accent, #116e88); box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.form-control:disabled,\n.form-select:disabled { background-color: var(--app-surface-fill, #f0f2f5); border-color: var(--app-line-strong, #cfd5dd); }"
     },
     {
       "name": "Linked Chip",
       "kind": "chip",
       "refersTo": "chip-linked",
-      "description": "Cobalt ink on white with a visible outline; linked records have no link icon. Selected picker tokens stay neutral.",
-      "html": "<a class=\"ds-chip\" href=\"#\">Default Project</a>",
-      "css": ".ds-chip{font-family:system-ui}.ds-chip{--bs-badge-font-weight: 500; display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.5rem; padding: 0 0.5rem; font-size: 0.8125rem; font-weight: 500; line-height: 1.2; color: #151a23; text-align: start; white-space: nowrap; background-color: #f0f2f5; border: 1px solid #cfd5dd; border-radius: 0.25rem;}.ds-chip{color: #1a3e9a; background-color: #ffffff; border-color: #8c959f; text-decoration: none;}.ds-chip:hover{color: #1a3e9a; background-color: #eaf0fd; border-color: #c7d5f7; text-decoration: underline;}.ds-chip:focus-visible{outline: none; box-shadow: 0 0 0 0.1875rem rgba(34, 80, 196, 0.28);}"
+      "description": "Deep-steel ink on white with a visible outline. The neutral filled token is reserved for picker selections.",
+      "html": "<a class=\"badge app-chip\" href=\"#\">Default Project</a>",
+      "css": ".app-chip,\n.badge.app-chip { font-family: system-ui; --bs-badge-font-weight: 500; display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.5rem; padding: 0 0.5rem; font-size: 0.8125rem; font-weight: 500; line-height: 1.2; color: var(--app-ink, #000e2f); text-align: start; white-space: nowrap; background-color: var(--app-surface-fill, #f0f2f5); border: 1px solid var(--app-line-strong, #cfd5dd); border-radius: var(--bs-border-radius-sm, 0.25rem); }\na.badge.app-chip { color: var(--app-accent-ink, #01495e); background-color: var(--bs-body-bg, #fff); border-color: var(--app-control-border, #8c959f); text-decoration: none; }\na.badge.app-chip:hover { color: var(--app-accent-ink, #01495e); background-color: var(--app-accent-subtle, #ecf3f5); border-color: var(--app-accent-line, #b8d4db); text-decoration: underline; }\na.badge.app-chip:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }"
     },
     {
       "name": "Status Chip",
       "kind": "chip",
       "refersTo": "status-chip-success",
-      "description": "Tint, dot and text. Tones: success, neutral, warning, danger.",
-      "html": "<span class=\"ds-status\">Active</span>",
-      "css": ".ds-status{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;font-size:12px;font-weight:500;color:#0f5a36;background:#e6f4ec;border-radius:4px}.ds-status:before{content:'';width:6px;height:6px;border-radius:50%;background:#157347}"
+      "description": "Tint and text communicate one of five tones. Progress reuses the success chip colors.",
+      "html": "<span class=\"app-status app-status--success\">Active</span> <span class=\"app-status app-status--neutral\">Inactive</span>",
+      "css": ".app-status { font-family: system-ui; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.375rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 500; line-height: 1; white-space: nowrap; border-radius: var(--bs-border-radius-sm, 0.25rem); }\n.app-status--success { color: var(--bs-success-text-emphasis, #0f5a36); background-color: var(--bs-success-bg-subtle, #e6f4ec); }\n.app-status--neutral { color: var(--bs-secondary-text-emphasis, #434b59); background-color: var(--bs-secondary-bg-subtle, #eceef2); }\n.app-status--warning { color: var(--bs-warning-text-emphasis, #7a4a06); background-color: var(--bs-warning-bg-subtle, #fdf1d6); }\n.app-status--danger { color: var(--bs-danger-text-emphasis, #8e1f2a); background-color: var(--bs-danger-bg-subtle, #fbe8ea); }\n.app-status--progress { background: var(--bs-success-bg-subtle, #e6f4ec); color: var(--bs-success-text-emphasis, #0f5a36); }"
     },
     {
       "name": "Sidebar Link",
       "kind": "nav",
       "refersTo": "navigation-current",
-      "description": "Current section: cobalt mist fill, semibold cobalt ink.",
-      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link is-current\" href=\"#\">Agreements</a><a class=\"ds-nav-link\" href=\"#\">Activities</a></nav>",
-      "css": ".ds-nav{width:200px;display:flex;flex-direction:column;gap:1px}.ds-nav-link{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;display:flex;align-items:center;height:32px;padding:0 10px;font-size:14px;font-weight:500;color:#232a36;text-decoration:none;border-radius:6px}.ds-nav-link:hover{background:#eef0f4}.ds-nav-link.is-current{background:#eaf0fd;color:#1a3e9a;font-weight:600}.ds-nav-link:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(34,80,196,.28)}"
+      "description": "The owning destination uses Steel Mist and semibold steel ink. Log Activity is the primary action.",
+      "html": "<div class=\"app-rail\"><a class=\"app-rail-log\" href=\"#\"><svg class=\"bi bi-plus-lg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 2a.5.5 0 0 1 .5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5A.5.5 0 0 1 8 2\"/></svg><span class=\"app-rail-label\">Log Activity</span></a><nav class=\"app-rail-nav\" aria-label=\"Primary navigation\"><p class=\"app-rail-heading\">Work</p><ul class=\"app-rail-list\"><li><a class=\"app-rail-link is-section\" href=\"#\" aria-current=\"page\"><svg class=\"bi bi-file-earmark-text\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M5.5 13a.5.5 0 0 1 0-1h5a.5.5 0 0 1 0 1h-5zm0-2a.5.5 0 0 1 0-1h5a.5.5 0 0 1 0 1h-5zm0-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 0 1h-2zM4 0h5.5L14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm5 1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5h-2a2 2 0 0 1-2-2V1zm1 .707V3a1 1 0 0 0 1 1h1.293z\"/></svg><span class=\"app-rail-label\">Agreements</span></a></li><li><a class=\"app-rail-link\" href=\"#\"><svg class=\"bi bi-journal-check\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 1H2.5A1.5 1.5 0 0 0 1 2.5v11A1.5 1.5 0 0 0 2.5 15H13a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2H8ZM2 2.5a.5.5 0 0 1 .5-.5H13a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H2.5a.5.5 0 0 1-.5-.5zM10.854 6.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 0 1 .708-.708L7.5 8.793l2.646-2.647a.5.5 0 0 1 .708 0\"/></svg><span class=\"app-rail-label\">Activities</span></a></li></ul></nav></div>",
+      "css": ".app-rail { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); width: min(100%, 15rem); padding: 0.75rem; background: var(--bs-body-bg, #fff); border-right: 1px solid var(--app-line, #d4dbe3); box-sizing: border-box; }\n.app-rail-log { display: flex; } .app-rail-nav { padding-top: 0.25rem; }\n.app-rail-log { align-items: center; gap: 0.75rem; min-height: 2.5rem; padding: 0 0.625rem; font-weight: 600; color: var(--bs-white, #fff); text-decoration: none; white-space: nowrap; background-color: var(--bs-primary, #116e88); border-radius: var(--bs-border-radius, 0.375rem); }\n.app-rail-log .bi { flex: none; width: 1.25rem; text-align: center; }\n.app-rail-log:hover { color: var(--bs-white, #fff); background-color: var(--bs-link-hover-color, #01495e); }\n.app-rail-heading { margin: 0 0 0.125rem; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 600; line-height: 1.3; color: var(--bs-secondary-color, #5d6675); list-style: none; border-radius: var(--bs-border-radius, 0.375rem); }\n.app-rail-list { display: flex; flex-direction: column; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }\n.app-rail-link { display: flex; align-items: center; gap: 0.75rem; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 500; line-height: 1.3; text-align: left; text-decoration: none; white-space: nowrap; color: var(--bs-body-color, #232a36); background: transparent; border: 0; border-radius: var(--bs-border-radius, 0.375rem); }\n.app-rail-link .bi { flex: none; width: 1.25rem; font-size: 1.125rem; text-align: center; color: var(--bs-secondary-color, #5d6675); }\n.app-rail-link:hover { color: var(--bs-emphasis-color, #000e2f); background-color: var(--app-surface-inset, #eef0f4); }\n.app-rail-link.is-section { font-weight: 600; color: var(--bs-primary-text-emphasis, #01495e); background-color: var(--bs-primary-bg-subtle, #ecf3f5); }\n.app-rail-link.is-section .bi { color: var(--bs-primary, #116e88); }\n.app-rail-link:active { background: var(--app-press, #e3e7ed); }\n.app-rail-log:focus-visible, .app-rail-link:focus-visible { outline: none; box-shadow: var(--app-ring-inset, inset 0 0 0 2px #0a9aa8); }\n@media (prefers-reduced-motion: no-preference) { .app-rail-log, .app-rail-link, .app-rail-link .bi { transition: background-color var(--app-duration-fast, 150ms) var(--app-ease, cubic-bezier(0.16, 1, 0.3, 1)), color var(--app-duration-fast, 150ms) var(--app-ease, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow var(--app-duration-fast, 150ms) var(--app-ease, cubic-bezier(0.16, 1, 0.3, 1)); } }"
     },
     {
       "name": "Section Card",
       "kind": "card",
       "refersTo": "section-card",
-      "description": "White, 8px, transparent outer border and shared soft elevation.",
-      "html": "<section class=\"ds-card\"><h2>Information</h2><p>Name, abstract and dates.</p></section>",
-      "css": ".ds-card{font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,Arial,sans-serif;width:300px;padding:16px;background:#fff;border:1px solid transparent;box-shadow:0 1px 3px rgba(21, 26, 35, 0.1), 0 5px 12px rgba(21, 26, 35, 0.05);border-radius:8px;color:#232a36}.ds-card h2{margin:0 0 4px;font-size:16px;font-weight:600;color:#151a23}.ds-card p{margin:0;font-size:14px}"
+      "description": "Form sections use the shared white surface, soft elevation and an unbanded heading.",
+      "html": "<section class=\"card\"><div class=\"card-body\"><h2>Information</h2><p>Name, abstract and dates.</p></div></section>",
+      "css": ".card { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); background: var(--bs-body-bg, #fff); border: 1px solid transparent; border-radius: var(--bs-border-radius-lg, 0.5rem); box-shadow: var(--app-card-shadow, 0 1px 3px rgb(0 14 47 / 0.1), 0 5px 12px rgb(0 14 47 / 0.05)); }\n.card-body { padding: 1rem; }\n.card-body h2 { margin: 0; color: var(--app-ink, #000e2f); font-size: 1.125rem; font-weight: 600; line-height: 1.2; }\n.card-body p { margin: 0.25rem 0 0; color: var(--app-muted, #5d6675); font-size: 0.8125rem; }"
     },
     {
       "name": "Listing Table",
       "kind": "custom",
       "refersTo": "",
       "description": "Native links stretch across rows while related links and menus stay independent. Header layer 6 stays above secondary controls and open menus; fixed menus remain usable beyond short table edges.",
-      "html": "<section class=\"ds-listing\"><div class=\"ds-table-frame has-more-below\"><div class=\"ds-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"Table results\"><table><thead><tr><th>Agreement</th><th>Status</th></tr></thead><tbody><tr><td><a href=\"#\" class=\"ds-row-link\">Agreement 1</a></td><td>Active</td></tr><tr><td><a href=\"#\" class=\"ds-row-link\">Agreement 2</a></td><td>Active</td></tr><tr><td><a href=\"#\" class=\"ds-row-link\">Agreement 3</a></td><td>Active</td></tr><tr><td><a href=\"#\" class=\"ds-row-link\">Agreement 4</a></td><td>Active</td></tr><tr><td><a href=\"#\" class=\"ds-row-link\">Agreement 5</a></td><td>Active</td></tr><tr><td><a href=\"#\" class=\"ds-row-link\">Agreement 6</a></td><td>Active</td></tr></tbody></table></div></div><footer class=\"ds-table-pagination\"><form class=\"ds-table-page-size\"><label>Show <select aria-label=\"Rows per page\"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> per page</label></form><small>Showing 1\u20136 of 6</small></footer></section>",
-      "css": ".ds-listing{display:flex;flex-direction:column;width:440px;height:260px;font:14px system-ui;color:#232a36;background:#fff;border-radius:0.5rem;overflow:hidden;box-shadow:0 1px 3px rgba(21, 26, 35, 0.1), 0 5px 12px rgba(21, 26, 35, 0.05)}.ds-table-scroll{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;scrollbar-color:#8c959f #f0f2f5}.ds-listing table{border-collapse:separate;border-spacing:0;width:100%}.ds-listing th,.ds-listing td{padding:10px 12px;text-align:left;border-bottom:1px solid #d4dbe3}.ds-listing th{background:#f0f2f5;color:#5d6675;font-size:12.5px}.ds-listing a{color:#151a23;text-decoration:underline;text-underline-offset:.2em}.ds-listing a:hover{color:#2250c4}.ds-listing footer{flex-shrink:0;padding:10px 12px;border-top:1px solid #d4dbe3}.ds-listing small{font-size:13px;color:#5d6675}.ds-table-page-size label{display:flex;align-items:center;gap:8px}.ds-table-page-size select{min-height:32px;width:68px;background:#fff;color:#232a36;border:1px solid #8c959f;border-radius:0.375rem}.ds-table-pagination{display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem;}.ds-table-page-size{margin: 0; font-size: 0.8125rem;}.ds-table-frame{position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;}.ds-table-frame > .ds-table-scroll{flex: 1 1 auto; min-height: 0;}.ds-table-frame::before,\n.ds-table-frame::after{content: ''; position: absolute; top: var(--app-table-header-height, 0px); right: 0; bottom: 0; left: 0; z-index: 3; pointer-events: none;}.ds-table-frame::after{box-shadow: var(--app-scroll-top, 0 0 transparent), var(--app-scroll-bottom, 0 0 transparent), var(--app-scroll-left, 0 0 transparent), var(--app-scroll-right, 0 0 transparent);}.ds-table-frame.has-more-above{--app-scroll-top: inset 0 8px 8px -8px rgba(21, 26, 35, 0.32);}.ds-table-frame.has-more-below{--app-scroll-bottom: inset 0 -8px 8px -8px rgba(21, 26, 35, 0.32);}.ds-table-frame.has-more-left{--app-scroll-left: inset 8px 0 8px -8px rgba(21, 26, 35, 0.32);}.ds-table-frame.has-more-right{--app-scroll-right: inset -8px 0 8px -8px rgba(21, 26, 35, 0.32);}.ds-table-frame > .ds-table-scroll:focus-visible{outline: none;}.ds-table-frame:has(> .ds-table-scroll:focus-visible)::before{z-index: 4; border: 2px solid #2250c4;}.ds-listing table > thead{position: sticky; top: 0; z-index: 6; background-color: #f0f2f5;}.ds-table-frame{flex:1 1 0;--app-table-header-height:40px}.ds-table-scroll{overscroll-behavior:none}\n.ds-listing table tbody tr:has(a.ds-row-link) { position: relative; } a.ds-row-link::after { content: ''; position: absolute; inset: 0; z-index: 1; cursor: pointer; } a.ds-row-link:focus-visible { outline: none; } a.ds-row-link:focus-visible::after { outline: 2px solid #2250c4; outline-offset: -2px; } .ds-listing table tr:has(a.ds-row-link) :is(a, button):not(.ds-row-link), .ds-listing table tbody .dropdown { position: relative; z-index: 2; } .ds-listing table tbody .dropdown:has(.dropdown-menu.show) { z-index: 5; }"
+      "html": "<section data-index-table><div class=\"card app-index-table-card\"><div class=\"app-table-scroll-frame has-more-below\"><div class=\"table-responsive\" tabindex=\"0\" role=\"region\" aria-label=\"Table results\"><table class=\"table table-hover\"><thead><tr><th scope=\"col\">Agreement</th><th scope=\"col\">Status</th></tr></thead><tbody><tr><td><a href=\"#\" class=\"app-row-link\">Indiana FOCUS Implementation</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Connecticut Technical Assistance</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Evaluation Support</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">New England Training</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Regional Consultation</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Training and Coaching</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr></tbody></table></div></div><footer class=\"card-footer\"><div class=\"app-table-pagination\"><form class=\"app-table-page-size\"><label>Show <select class=\"form-select form-select-sm\" aria-label=\"Rows per page\"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> per page</label></form><small class=\"text-muted\">Showing 1–6 of 6</small></div></footer></div></section>",
+      "css": ".card { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); background: var(--bs-body-bg, #fff); border: 1px solid transparent; border-radius: var(--bs-border-radius-lg, 0.5rem); box-shadow: var(--app-card-shadow, 0 1px 3px rgb(0 14 47 / 0.1), 0 5px 12px rgb(0 14 47 / 0.05)); }\n.app-index-table-card { width: min(100%, 27.5rem); height: 16.25rem; display: flex; flex-direction: column; overflow: hidden; border: 0; }\n.app-table-scroll-frame { flex: 1 1 auto; --app-table-header-height: 2.5rem; }\n.table-responsive { overflow: auto; overscroll-behavior: none; scrollbar-gutter: stable; scrollbar-color: var(--app-control-border, #8c959f) var(--app-surface-fill, #f0f2f5); }\n.table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }\n.table th, .table td { padding: 0.625rem 0.75rem; text-align: left; border-bottom: 1px solid var(--app-line, #d4dbe3); }\n.table thead { position: sticky; top: 0; z-index: 6; }\n.table > thead > tr > th { font-size: 0.78125rem; font-weight: 600; color: var(--bs-secondary-text-emphasis, #434b59); white-space: nowrap; background-color: var(--app-table-header-bg, #e1e6ed); border-bottom-color: var(--app-line, #d4dbe3); }\n.table-hover tbody tr:hover { background: var(--app-surface-inset, #eef0f4); }\n.card-footer { padding: 0.75rem 1rem; border-top: 1px solid var(--app-line, #d4dbe3); }\n.text-muted { color: var(--app-muted, #5d6675); } small { font-size: 0.8125rem; }\n.app-table-page-size label { display: flex; align-items: center; gap: 0.5rem; }\n.form-control, .form-select { font: 0.875rem/1.5 system-ui; box-sizing: border-box; min-height: 2.25rem; padding: 0.40625rem 0.75rem; border: 1px solid var(--app-control-border, #8c959f); border-radius: var(--bs-border-radius, 0.375rem); background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #232a36); }\n.form-control:focus,\n.form-select:focus { outline: none; border-color: var(--app-accent, #116e88); box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.form-control:disabled,\n.form-select:disabled { background-color: var(--app-surface-fill, #f0f2f5); border-color: var(--app-line-strong, #cfd5dd); }\n.form-select-sm { min-height: 2rem; font-size: 0.8125rem; }\n.app-table-scroll-frame { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }\n.app-table-scroll-frame > .table-responsive { flex: 1 1 auto; min-height: 0; }\n.app-table-scroll-frame::before,\n.app-table-scroll-frame::after { content: ''; position: absolute; top: var(--app-table-header-height, 0px); right: 0; bottom: 0; left: 0; z-index: 3; pointer-events: none; }\n.app-table-scroll-frame::after { content: ''; position: absolute; top: var(--app-table-header-height, 0px); right: 0; bottom: 0; left: 0; z-index: 3; pointer-events: none; }\n.app-table-scroll-frame.has-more-below { --app-scroll-bottom: inset 0 -8px 8px -8px var(--app-scroll-shadow-color, rgb(0 14 47 / 0.32)); }\n.app-table-scroll-frame > .table-responsive:focus-visible { outline: none; }\n.app-table-scroll-frame:has(> .table-responsive:focus-visible)::before { z-index: 4; border: 2px solid var(--app-accent, #116e88); }\n.app-table-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }\n.app-table-page-size { margin: 0; font-size: 0.8125rem; }\n.app-table-page-size .form-select { width: 4.75rem; }\n.app-status { font-family: system-ui; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.375rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 500; line-height: 1; white-space: nowrap; border-radius: var(--bs-border-radius-sm, 0.25rem); }\n.app-status--success { color: var(--bs-success-text-emphasis, #0f5a36); background-color: var(--bs-success-bg-subtle, #e6f4ec); }\n.app-status--neutral { color: var(--bs-secondary-text-emphasis, #434b59); background-color: var(--bs-secondary-bg-subtle, #eceef2); }\n.app-status--warning { color: var(--bs-warning-text-emphasis, #7a4a06); background-color: var(--bs-warning-bg-subtle, #fdf1d6); }\n.app-status--danger { color: var(--bs-danger-text-emphasis, #8e1f2a); background-color: var(--bs-danger-bg-subtle, #fbe8ea); }\n.app-status--progress { background: var(--bs-success-bg-subtle, #e6f4ec); color: var(--bs-success-text-emphasis, #0f5a36); }\n.app-link, .app-row-link, .app-ledger-name[href] { font-weight: 500; color: var(--app-ink, #000e2f); text-decoration: underline; text-decoration-color: var(--app-control-border, #8c959f); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }\n.app-link:hover, .app-row-link:hover, .app-ledger-name[href]:hover { color: var(--app-accent, #116e88); text-decoration-color: var(--app-accent, #116e88); }\n.table tbody tr:has(a.app-row-link) { position: relative; }\na.app-row-link::after { content: ''; position: absolute; inset: 0; z-index: 1; cursor: pointer; }\na.app-row-link:focus-visible { outline: none; }\na.app-row-link:focus-visible::after { outline: 2px solid var(--app-accent, #116e88); outline-offset: -2px; }\n.table tbody tr :is(a, button):not(.app-row-link), .table tbody .dropdown { position: relative; z-index: 2; }\n.table tbody .dropdown:has(.dropdown-menu.show) { z-index: 5; }"
+    },
+    {
+      "name": "Empty Table",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Filtered results show a centered message and a neutral Clear filters action. With no filters, show a muted sentence and the primary create action when permitted.",
+      "html": "<section data-index-table><div class=\"card app-index-table-card\"><div class=\"app-table-scroll-frame\"><div class=\"table-responsive\" tabindex=\"0\" role=\"region\" aria-label=\"Table results\"><table class=\"table table-hover\"><thead><tr><th scope=\"col\">Agreement</th></tr></thead><tbody><tr class=\"app-table-empty\"><td><p class=\"text-muted\">No agreements match your search or filters.</p><a href=\"#\" class=\"btn btn-sm btn-outline-secondary\">Clear filters</a></td></tr></tbody></table></div></div><footer class=\"card-footer\"><div class=\"app-table-pagination\"><form class=\"app-table-page-size\"><label>Show <select class=\"form-select form-select-sm\" aria-label=\"Rows per page\"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> per page</label></form><small class=\"text-muted\">Showing 0–0 of 0</small></div></footer></div></section>",
+      "css": ".card { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); background: var(--bs-body-bg, #fff); border: 1px solid transparent; border-radius: var(--bs-border-radius-lg, 0.5rem); box-shadow: var(--app-card-shadow, 0 1px 3px rgb(0 14 47 / 0.1), 0 5px 12px rgb(0 14 47 / 0.05)); }\n.app-index-table-card { width: min(100%, 27.5rem); height: 16.25rem; display: flex; flex-direction: column; overflow: hidden; border: 0; }\n.app-table-scroll-frame { flex: 1 1 auto; --app-table-header-height: 2.5rem; }\n.table-responsive { overflow: auto; overscroll-behavior: none; scrollbar-gutter: stable; scrollbar-color: var(--app-control-border, #8c959f) var(--app-surface-fill, #f0f2f5); }\n.table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }\n.table th, .table td { padding: 0.625rem 0.75rem; text-align: left; border-bottom: 1px solid var(--app-line, #d4dbe3); }\n.table thead { position: sticky; top: 0; z-index: 6; }\n.table > thead > tr > th { font-size: 0.78125rem; font-weight: 600; color: var(--bs-secondary-text-emphasis, #434b59); white-space: nowrap; background-color: var(--app-table-header-bg, #e1e6ed); border-bottom-color: var(--app-line, #d4dbe3); }\n.table-hover tbody tr:hover { background: var(--app-surface-inset, #eef0f4); }\n.card-footer { padding: 0.75rem 1rem; border-top: 1px solid var(--app-line, #d4dbe3); }\n.text-muted { color: var(--app-muted, #5d6675); } small { font-size: 0.8125rem; }\n.app-table-page-size label { display: flex; align-items: center; gap: 0.5rem; }\n.form-control, .form-select { font: 0.875rem/1.5 system-ui; box-sizing: border-box; min-height: 2.25rem; padding: 0.40625rem 0.75rem; border: 1px solid var(--app-control-border, #8c959f); border-radius: var(--bs-border-radius, 0.375rem); background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #232a36); }\n.form-control:focus,\n.form-select:focus { outline: none; border-color: var(--app-accent, #116e88); box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.form-control:disabled,\n.form-select:disabled { background-color: var(--app-surface-fill, #f0f2f5); border-color: var(--app-line-strong, #cfd5dd); }\n.form-select-sm { min-height: 2rem; font-size: 0.8125rem; }\n.app-table-scroll-frame { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }\n.app-table-scroll-frame > .table-responsive { flex: 1 1 auto; min-height: 0; }\n.app-table-scroll-frame::before,\n.app-table-scroll-frame::after { content: ''; position: absolute; top: var(--app-table-header-height, 0px); right: 0; bottom: 0; left: 0; z-index: 3; pointer-events: none; }\n.app-table-scroll-frame::after { content: ''; position: absolute; top: var(--app-table-header-height, 0px); right: 0; bottom: 0; left: 0; z-index: 3; pointer-events: none; }\n.app-table-scroll-frame.has-more-below { --app-scroll-bottom: inset 0 -8px 8px -8px var(--app-scroll-shadow-color, rgb(0 14 47 / 0.32)); }\n.app-table-scroll-frame > .table-responsive:focus-visible { outline: none; }\n.app-table-scroll-frame:has(> .table-responsive:focus-visible)::before { z-index: 4; border: 2px solid var(--app-accent, #116e88); }\n.app-table-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }\n.app-table-page-size { margin: 0; font-size: 0.8125rem; }\n.app-table-page-size .form-select { width: 4.75rem; }\n.table > tbody > tr.app-table-empty > td { --bs-table-bg-state: transparent; border-bottom: 0; vertical-align: middle; }\n.table-responsive:has(.app-table-empty) > .table { height: 100%; }\n.table-responsive:has(.app-table-empty) > .table > thead > tr { height: 1px; }\n.table > tbody > tr.app-table-empty:hover { background: transparent; }\n.app-table-empty td { text-align: center; }\n.app-table-empty p { margin: 0 0 0.5rem; }\n.btn { display: inline-block; font: 500 0.875rem/1.5 system-ui; text-align: center; text-decoration: none; padding: 0.40625rem 0.875rem; border: 1px solid var(--bs-btn-border-color); border-radius: var(--bs-border-radius, 0.375rem); color: var(--bs-btn-color); background: var(--bs-btn-bg, var(--bs-body-bg, #fff)); box-shadow: var(--app-shadow-button, 0 1px 2px rgb(0 14 47 / 0.08)); cursor: pointer; }\n.btn:hover { color: var(--bs-btn-hover-color, var(--bs-btn-color)); background: var(--bs-btn-hover-bg); border-color: var(--bs-btn-hover-border-color); }\n.btn:active { color: var(--bs-btn-active-color, var(--bs-btn-color)); background: var(--bs-btn-active-bg); border-color: var(--bs-btn-active-border-color); }\n.btn:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.btn:disabled { opacity: .65; box-shadow: none; cursor: default; }\n@media (prefers-reduced-motion: no-preference) { .btn { transition: color 150ms ease-in-out, background-color 150ms ease-in-out, border-color 150ms ease-in-out, box-shadow 150ms ease-in-out; } }\n@media (pointer: coarse) { .btn { min-height: 2.5rem; box-sizing: border-box; } }\n.btn-outline-secondary {  --bs-btn-color: var(--app-ink, #000e2f); --bs-btn-border-color: var(--app-control-border, #8c959f); --bs-btn-hover-color: var(--app-ink, #000e2f); --bs-btn-hover-bg: var(--app-surface-inset, #eef0f4); --bs-btn-hover-border-color: var(--app-muted, #5d6675); --bs-btn-active-color: var(--app-ink, #000e2f); --bs-btn-active-bg: var(--app-press, #e3e7ed); --bs-btn-active-border-color: var(--app-muted, #5d6675); --bs-btn-disabled-color: var(--app-muted, #5d6675); --bs-btn-disabled-border-color: var(--app-control-border, #8c959f); }\n.btn-sm { font-size: 0.8125rem; min-height: 2rem; box-sizing: border-box; padding: 0.328rem 0.625rem; } @media (pointer: coarse) { .btn-sm { min-height: 2.5rem; } }"
     },
     {
       "name": "Record Header",
       "kind": "custom",
       "refersTo": "",
       "description": "Optional metadata contains meaningful status, access roles and populated identifiers. Generic entity-type badges are omitted; activity facts appear once. Empty metadata and facts strips are omitted.",
-      "html": "<header class=\"ds-record\"><div class=\"ds-heading\"><span class=\"app-record-icon\" aria-hidden=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M6 3h8l4 4v14H6Z M14 3v5h4M9 12h6M9 16h6\"/></svg></span><div><h2 class=\"app-page-title\">Connecticut TAN2 Technical Assistance</h2><div class=\"ds-meta\"><span class=\"app-status app-status--success\">Active</span></div></div></div><dl class=\"app-record-facts\"><div><dt>Start date</dt><dd>Feb 20, 2025</dd></div><div><dt>End date</dt><dd>Feb 20, 2028</dd></div></dl></header>",
-      "css": ".ds-record{font:14px system-ui;color:#232a36;background:#f0f2f5;padding:16px;max-width:440px}.ds-heading{display:flex;gap:1rem;align-items:start}.ds-heading h2{margin:0;font-weight:700}.ds-meta{display:flex;gap:.5rem;align-items:center;margin-top:.5rem}.app-page-title{font-size: 1.5rem;\n    line-height: 1.2;}\n.app-record-icon{display: inline-grid;\n    flex: 0 0 auto;\n    place-items: center;\n    width: 2.5rem;\n    height: 2.5rem;\n    color: #1a3e9a;\n    background-color: #eaf0fd;\n    border-radius: 0.375rem;\n    font-size: 1.25rem;}\n.app-record-facts{display: grid;\n    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));\n    gap: 0.75rem 1.5rem;\n    margin: 1.25rem 0 0;\n    padding-bottom: 1rem;\n    border-bottom: 1px solid #d4dbe3;}\n.app-record-facts > div{min-width: 0;}\n.app-record-facts dt{color: #5d6675;\n    font-size: 0.8125rem;\n    font-weight: 400;}\n.app-record-facts dd{margin: 0.25rem 0 0;\n    font-weight: 500;\n    overflow-wrap: anywhere;}\n.app-status{display: inline-flex;\n    align-items: center;\n    gap: 0.375rem;\n    min-height: 1.375rem;\n    padding: 0 0.5rem;\n    font-size: 0.75rem;\n    font-weight: 500;\n    line-height: 1;\n    white-space: nowrap;\n    border-radius: 0.25rem;}\n.app-status::before{flex: none;\n    width: 0.375rem;\n    height: 0.375rem;\n    content: \"\";\n    background-color: currentColor;\n    border-radius: 50%;}\n.app-status--success{color: #0f5a36;\n    background-color: #e6f4ec;}\n.app-status--success::before{background-color: #157347;}"
+      "html": "<header data-header-main><div><span class=\"app-record-icon\" aria-hidden=\"true\"><svg class=\"bi bi-file-earmark-text\" width=\"24\" height=\"24\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M5.5 13a.5.5 0 0 1 0-1h5a.5.5 0 0 1 0 1h-5zm0-2a.5.5 0 0 1 0-1h5a.5.5 0 0 1 0 1h-5zm0-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 0 1h-2zM4 0h5.5L14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2zm5 1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5h-2a2 2 0 0 1-2-2V1zm1 .707V3a1 1 0 0 0 1 1h1.293z\"/></svg></span><div class=\"page-header-heading\"><h1 class=\"app-page-title\">Connecticut TAN2 Technical Assistance</h1><div><span class=\"app-status app-status--success\">Active</span></div></div></div><dl class=\"app-record-facts\"><div><dt>Period</dt><dd>Feb 20, 2025 – Feb 20, 2028</dd></div></dl></header>",
+      "css": "[data-header-main] { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); background: var(--app-page-bg, #e2eef1); padding: 1.5rem; }\n[data-header-main] > div { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }\n.app-record-icon { flex: 0 0 auto; color: var(--app-muted, #5d6675); font-size: 1.5rem; line-height: 1.2; }\n.page-header-heading { flex: 1 1 16rem; overflow-wrap: anywhere; }\n.app-page-title { font-size: 1.5rem; line-height: 1.2; }\n.app-record-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0.75rem 1.5rem; margin: 1.25rem 0 0; padding-bottom: 1rem; border-bottom: 1px solid var(--app-line, #d4dbe3); }\n.app-record-facts > div { min-width: 0; }\n.app-record-facts dt { color: var(--app-muted, #5d6675); font-size: 0.8125rem; font-weight: 400; }\n.app-record-facts dd { margin: 0.25rem 0 0; font-weight: 500; overflow-wrap: anywhere; }\n.app-page-title { color: var(--app-ink, #000e2f); margin: 0 0 0.5rem; font-weight: 600; letter-spacing: -0.01em; }\n.app-status { font-family: system-ui; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.375rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 500; line-height: 1; white-space: nowrap; border-radius: var(--bs-border-radius-sm, 0.25rem); }\n.app-status--success { color: var(--bs-success-text-emphasis, #0f5a36); background-color: var(--bs-success-bg-subtle, #e6f4ec); }\n.app-status--neutral { color: var(--bs-secondary-text-emphasis, #434b59); background-color: var(--bs-secondary-bg-subtle, #eceef2); }\n.app-status--warning { color: var(--bs-warning-text-emphasis, #7a4a06); background-color: var(--bs-warning-bg-subtle, #fdf1d6); }\n.app-status--danger { color: var(--bs-danger-text-emphasis, #8e1f2a); background-color: var(--bs-danger-bg-subtle, #fbe8ea); }\n.app-status--progress { background: var(--bs-success-bg-subtle, #e6f4ec); color: var(--bs-success-text-emphasis, #0f5a36); }"
     },
     {
       "name": "Summary Ledger",
       "kind": "custom",
       "refersTo": "",
-      "description": "Summary disclosures start closed at every count. Comma-separated names clip with an ellipsis; the heading carries the count. Wider relationships can start open. Illustrative state list.",
-      "html": "<details class=\"ds-ledger\"><summary class=\"ds-ledger-toggle\"><span class=\"ds-ledger-label\">States <span class=\"ds-count\">16</span></span><span class=\"ds-ledger-preview\" aria-hidden=\"true\">Alabama, Alaska, American Samoa, Arizona, Arkansas, California, Colorado, Connecticut, Delaware, Federated States of Micronesia, Florida, Georgia, Guam, Indiana, Louisiana, Ohio</span><svg class=\"ds-chevron\" aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\"><path d=\"m6 3 5 5-5 5\"/></svg></summary><div class=\"ds-ledger-body\" tabindex=\"0\" role=\"region\" aria-label=\"States\"><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Alabama</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Alaska</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">American Samoa</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Arizona</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Arkansas</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">California</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Colorado</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Connecticut</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Delaware</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Federated States of Micronesia</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Florida</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Georgia</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Guam</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Indiana</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Louisiana</a></article><article class=\"ds-ledger-row\"><a class=\"ds-ledger-name\" href=\"#\">Ohio</a></article></div><p class=\"ds-ledger-scroll-status\">16 states \u00b7 scroll within list</p></details>",
-      "css": ".ds-ledger{font:14px system-ui;width:320px;min-width:0;background:#fff;color:#232a36}.ds-ledger-toggle{display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.625rem 0.75rem; color: #151a23; text-align: left; background-color: transparent; border: 0; border-radius: 0.25rem;}.ds-ledger-toggle:hover{background-color: #eaf0fd;}.ds-ledger-toggle:focus-visible{outline: none; box-shadow: 0 0 0 0.1875rem rgba(34, 80, 196, 0.28);}.ds-ledger-label{display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-weight: 600; color: #151a23;}.ds-ledger-preview{grid-column: 1; display: none; min-width: 0; overflow: hidden; font-size: 0.8125rem; font-weight: 400; color: #5d6675; text-overflow: ellipsis; white-space: nowrap;}.ds-count{font-size: 0.8125rem; font-weight: 500; color: #5d6675; font-variant-numeric: tabular-nums;}.ds-ledger-body{display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; max-height: 16rem; overflow-y: auto; font-size: 0.875rem;}.ds-ledger-body:focus-visible{outline: 2px solid #2250c4; outline-offset: 2px;}.ds-ledger-row{min-width: 0; padding: 0.75rem; border-bottom: 1px solid #d4dbe3;}.ds-ledger-name{font-size: 0.875rem; font-weight: 500; color: #151a23; overflow-wrap: anywhere;}.ds-ledger-scroll-status{margin: 0; padding: 0.5rem 0; border-top: 1px solid #d4dbe3; color: #5d6675; font-size: 0.8125rem; font-variant-numeric: tabular-nums;}.ds-ledger-toggle{background:#f0f2f5;list-style:none;cursor:pointer}.ds-ledger-toggle::-webkit-details-marker{display:none}.ds-ledger-preview{display:block}.ds-ledger[open] .ds-ledger-preview{display:none}.ds-chevron{grid-column:2;grid-row:1/span 2}.ds-ledger[open] .ds-chevron{transform:rotate(90deg)}.ds-ledger-body{max-height:160px;scrollbar-gutter:stable;scrollbar-color:#8c959f #f0f2f5}.ds-ledger-name{color:#151a23;text-decoration:underline;text-underline-offset:.2em}.ds-ledger-name:hover{color:#2250c4}"
+      "description": "Summary disclosures start closed with a clipped record-name preview. The count sits beside the heading. Named View and Add links stay outside the disclosure toggle. A caption accompanies overflowing lists.",
+      "html": "<div class=\"app-ledger\"><details><summary class=\"app-ledger-toggle\"><span class=\"app-ledger-label\">States <span class=\"app-count\">8</span></span><span class=\"app-ledger-preview\" aria-hidden=\"true\">Alabama, Alaska, Arizona, Arkansas, California, Colorado, Connecticut, Delaware</span><svg class=\"bi bi-chevron-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></summary><div class=\"app-ledger-scroll-frame has-more-below\"><div class=\"app-ledger-body is-scrollable\" tabindex=\"0\" role=\"region\" aria-label=\"States\" aria-describedby=\"states-scroll-status\"><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">Alabama</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">Alaska</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">Arizona</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">Arkansas</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">California</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">Colorado</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">Connecticut</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article><article class=\"app-ledger-row app-ledger-row--simple app-ledger-row--link\"><a class=\"app-ledger-name\" href=\"#\">Delaware</a><svg class=\"bi bi-chevron-right app-ledger-chevron\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path fill-rule=\"evenodd\" d=\"M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708\"/></svg></article></div></div><p class=\"app-ledger-scroll-status\" id=\"states-scroll-status\">1–6 of 8 · more below</p></details><div class=\"app-ledger-header-actions\"><a class=\"app-ledger-action\" href=\"#\" aria-label=\"View states\" title=\"View states\"><svg class=\"bi bi-eye\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8C2.69 5.88 5.07 3.5 8 3.5S13.31 5.88 14.827 8C13.31 10.12 10.93 12.5 8 12.5S2.69 10.12 1.173 8M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0-1a2 2 0 1 1 0-4 2 2 0 0 1 0 4\"/></svg></a></div></div>",
+      "css": ".app-ledger { width: 100%; min-width: 0; container-type: inline-size; container-name: ledger; background-color: var(--bs-body-bg, #fff); border: 1px solid var(--app-line, #d4dbe3); border-radius: var(--bs-border-radius, 0.375rem); }\n.app-ledger-label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--app-ink, #000e2f); }\n.app-ledger-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.625rem 0.75rem; color: var(--app-ink, #000e2f); text-align: left; background-color: transparent; border: 0; border-radius: var(--bs-border-radius-sm, 0.25rem); }\n.app-ledger-toggle:hover { background-color: var(--app-surface-inset, #eef0f4); }\n.app-ledger-toggle:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.app-ledger-toggle > .bi-chevron-right { grid-column: 2; grid-row: 1 / span 2; font-size: 1rem; transform: rotate(90deg); }\n.app-ledger-preview { grid-column: 1; display: none; min-width: 0; overflow: hidden; font-size: 0.8125rem; font-weight: 400; color: var(--app-muted, #5d6675); text-overflow: ellipsis; white-space: nowrap; }\n.app-ledger-header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; }\n.app-ledger-action { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; color: var(--app-ink, #000e2f); background: var(--bs-body-bg, #fff); border: 1px solid var(--app-control-border, #8c959f); border-radius: var(--bs-border-radius, 0.375rem); box-shadow: var(--app-shadow-button, 0 1px 2px rgb(0 14 47 / 0.08)); }\n.app-ledger-action:hover { color: var(--app-ink, #000e2f); background: var(--app-surface-inset, #eef0f4); border-color: var(--app-muted, #5d6675); }\n.app-ledger-action:active { background: var(--app-press, #e3e7ed); }\n.app-ledger-action:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.app-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.125rem; padding: 0 0.375rem; border-radius: 50rem; background-color: var(--bs-secondary-bg-subtle, #eceef2); color: var(--bs-secondary-text-emphasis, #434b59); font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }\n.app-ledger-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; max-height: var(--app-ledger-height, 16rem); overflow-y: auto; font-size: 0.875rem; }\n.app-ledger-body.is-scrollable { padding-right: 0.5rem; scrollbar-gutter: stable; scrollbar-width: auto; scrollbar-color: var(--app-control-border, #8c959f) var(--app-surface-fill, #f0f2f5); }\n.app-ledger-body:focus-visible { outline: 2px solid var(--app-accent, #116e88); outline-offset: 2px; }\n.app-ledger-scroll-frame { position: relative; min-width: 0; }\n.app-ledger-scroll-frame.has-more-below::after { content: ''; position: absolute; right: 0.5rem; bottom: 0; left: 0; height: 0.375rem; box-shadow: 0 -4px 6px -4px rgb(var(--app-shadow-rgb, 0 14 47) / 0.35); pointer-events: none; }\n.app-ledger-scroll-status { margin: 0; padding: 0.5rem 0.75rem; border-top: 1px solid var(--app-line, #d4dbe3); color: var(--app-muted, #5d6675); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }\n.app-ledger-row { position: relative; min-width: 0; padding: 0.75rem; border-bottom: 1px solid var(--app-line, #d4dbe3); }\n.app-ledger-row--simple { min-height: 2.5rem; padding-top: 0.5rem; padding-bottom: 0.5rem; }\n.app-ledger-row--link { padding-right: 2rem; }\n.app-ledger-row--link:hover,\n.app-ledger-row--link:focus-within { background-color: var(--app-surface-inset, #eef0f4); }\n.app-ledger-row--link .app-ledger-name::after { content: ''; position: absolute; inset: 0; z-index: 1; cursor: pointer; }\n.app-ledger-row--link .app-ledger-name:focus-visible { outline: none; }\n.app-ledger-row--link .app-ledger-name:focus-visible::after { outline: 2px solid var(--app-accent, #116e88); outline-offset: -2px; }\n.app-ledger-chevron { position: absolute; top: 50%; right: 0.75rem; transform: translateY(-50%); color: var(--bs-secondary-color, #5d6675); font-size: 0.75rem; }\n .app-ledger { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); position: relative; width: min(100%, 22.5rem); }\n .app-ledger-toggle { font: inherit; box-sizing: border-box; list-style: none; cursor: pointer; }\n .app-ledger-toggle::-webkit-details-marker { display: none; }\n .app-ledger-toggle :is(.app-ledger-label, .app-ledger-preview) { padding-right: 3.25rem; }\n details:not([open]) .app-ledger-preview { display: block; }\n details:not([open]) .app-ledger-toggle > .bi-chevron-right { transform: rotate(0); }\n details[open] .app-ledger-toggle { border-bottom: 1px solid var(--app-line, #d4dbe3); }\n .app-ledger-header-actions { position: absolute; top: 0; right: 2.75rem; padding: 0; }\n .app-link, .app-row-link, .app-ledger-name[href] { font-weight: 500; color: var(--app-ink, #000e2f); text-decoration: underline; text-decoration-color: var(--app-control-border, #8c959f); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }\n.app-link:hover, .app-row-link:hover, .app-ledger-name[href]:hover { color: var(--app-accent, #116e88); text-decoration-color: var(--app-accent, #116e88); }\n.app-ledger-body::-webkit-scrollbar { width: 0.5rem; }"
     },
     {
       "name": "Confirmation Dialog",
       "kind": "custom",
       "refersTo": "",
-      "description": "Shared record-aware confirmation: semantic icon, explicit consequence and action, Cancel-first focus, native modal semantics and 140ms reduced-motion-aware entry in the app.",
-      "html": "<dialog class=\"ds-confirm\" open data-confirm-dialog aria-labelledby=\"ds-confirm-title\" aria-describedby=\"ds-confirm-record ds-confirm-message\">\n    <button type=\"button\" class=\"btn-close ds-confirm-close\" data-confirm-close aria-label=\"Close confirmation\"></button>\n    <div class=\"ds-confirm-body\">\n        <div class=\"ds-confirm-heading\">\n            <span class=\"ds-confirm-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7\"/></svg></span>\n            <h2 id=\"ds-confirm-title\">Delete logging field?</h2>\n        </div>\n        <p id=\"ds-confirm-record\" class=\"ds-confirm-record\">Participant count</p>\n        <p id=\"ds-confirm-message\" class=\"ds-confirm-message\">This action cannot be undone.</p>\n    </div>\n    <form method=\"dialog\" class=\"ds-confirm-actions\">\n        <button type=\"submit\" class=\"btn btn-outline-secondary\" value=\"cancel\" autofocus>Cancel</button>\n        <button type=\"submit\" class=\"btn btn-danger\" value=\"confirm\" data-confirm-accept>Delete field</button>\n    </form>\n</dialog>\n",
-      "css": ".ds-confirm-open {\n    overflow: hidden;\n}\n\n.ds-confirm-dialog {\n    position: fixed;\n    inset: 0;\n    width: min(30rem, calc(100% - 2rem));\n    max-height: calc(100dvh - 2rem);\n    margin: auto;\n    padding: 0;\n    overflow: hidden;\n    color: #232a36;\n    background: var(--bs-body-bg);\n    border: 0;\n    border-radius: 0.5rem;\n    box-shadow: 0 0.5rem 1.5rem rgba(21, 26, 35, 0.12), 0 0.125rem 0.375rem rgba(21, 26, 35, 0.06);\n}\n\n.ds-confirm-dialog[open] {\n    display: flex;\n    flex-direction: column;\n    animation: app-confirm-in 140ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n\n.ds-confirm-dialog::backdrop {\n    background: rgba(21, 26, 35, 0.35);\n}\n\n.ds-confirm-body {\n    min-height: 0;\n    padding: 1.5rem;\n    overflow: auto;\n}\n\n.ds-confirm-heading {\n    display: flex;\n    align-items: center;\n    gap: 0.75rem;\n    padding-right: 1.5rem;\n    margin-bottom: 1.25rem;\n}\n\n.ds-confirm-heading h2 {\n    margin: 0;\n    font-size: 1.25rem;\n    font-weight: 600;\n    line-height: 1.3;\n}\n\n.ds-confirm-icon {\n    display: inline-grid;\n    flex-shrink: 0;\n    place-items: center;\n    width: 2rem;\n    height: 2rem;\n    color: #8e1f2a;\n    background: #fbe8ea;\n    border-radius: 0.25rem;\n}\n\n.ds-confirm-dialog--primary .ds-confirm-icon {\n    color: #1a3e9a;\n    background: #eaf0fd;\n}\n\n.ds-confirm-record {\n    margin: 0 0 0.5rem;\n    overflow-wrap: anywhere;\n    font-weight: 600;\n}\n\n.ds-confirm-message {\n    margin: 0;\n    color: #5d6675;\n}\n\n.ds-confirm-close {\n    position: absolute;\n    top: 0.75rem;\n    right: 0.75rem;\n    padding: 0.625rem;\n}\n\n.ds-confirm-actions {\n    display: flex;\n    flex-shrink: 0;\n    flex-wrap: wrap;\n    justify-content: flex-end;\n    gap: 0.625rem;\n    margin: 0;\n    padding: 1rem 1.5rem;\n    border-top: 1px solid #d4dbe3;\n}\n\n@keyframes app-confirm-in {\n    from { opacity: 0; transform: translateY(0.25rem); }\n    to { opacity: 1; transform: translateY(0); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n    .ds-confirm-dialog[open] {\n        animation: none;\n    }\n}\n\n\n.ds-confirm{position:relative;inset:auto;width:440px;max-width:100%;max-height:none;margin:0;background:#fff;font:14px/1.5 system-ui;animation:none}.ds-confirm .btn{font:600 14px system-ui;min-height:38px;padding:8px 14px;border:1px solid #8c959f;border-radius:0.375rem;background:#fff;color:#151a23;box-shadow:0 1px 2px rgba(21, 26, 35, 0.08)}.ds-confirm .btn-danger{background:#c62d3a;border-color:#c62d3a;color:#fff}.ds-confirm .btn-close{width:20px;height:20px;border:0;background:transparent}.ds-confirm .btn-close::before{content:\"\u00d7\";font-size:24px;line-height:20px;color:#5d6675}"
+      "description": "The shared dialog names the record and consequence, focuses Cancel first and uses a 200ms entrance. Unsaved changes use the same dialog with an exit icon and Keep editing as the safe default.",
+      "html": "<dialog class=\"app-confirm-dialog\" open aria-labelledby=\"app-confirm-title\" aria-describedby=\"app-confirm-record app-confirm-message\"><form method=\"dialog\"><button type=\"submit\" class=\"btn-close app-confirm-close\" value=\"cancel\" aria-label=\"Close confirmation\"><svg class=\"bi bi-x-lg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M2.146 2.146a.5.5 0 0 1 .708 0L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854a.5.5 0 0 1 0-.708\"/></svg></button></form><div class=\"app-confirm-body\"><div class=\"app-confirm-heading\"><span class=\"app-confirm-icon\" aria-hidden=\"true\"><svg class=\"bi bi-trash3\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M11 1.5v1h3.5a.5.5 0 0 1 0 1H14l-.9 10.3A2 2 0 0 1 11.1 16H4.9a2 2 0 0 1-2-1.8L2 3.5h-.5a.5.5 0 0 1 0-1H5v-1A1.5 1.5 0 0 1 6.5 0h3A1.5 1.5 0 0 1 11 1.5m-5 0v1h4v-1a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 0-.5.5m7 2H3l.9 10.6a1 1 0 0 0 1 .9h6.2a1 1 0 0 0 1-.9zM5.5 5a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-1 0v-7a.5.5 0 0 1 .5-.5m5 0a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-1 0v-7a.5.5 0 0 1 .5-.5M8 5a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-1 0v-7A.5.5 0 0 1 8 5\"/></svg></span><h2 id=\"app-confirm-title\">Delete logging field?</h2></div><p id=\"app-confirm-record\" class=\"app-confirm-record\">Participant count</p><p id=\"app-confirm-message\" class=\"app-confirm-message\">This action cannot be undone.</p></div><form method=\"dialog\" class=\"app-confirm-actions\"><button type=\"submit\" class=\"btn btn-outline-secondary\" value=\"cancel\" autofocus>Cancel</button><button type=\"submit\" class=\"btn btn-danger\" value=\"confirm\">Delete</button></form></dialog>",
+      "css": ".app-confirm-dialog { position: fixed; inset: 0; width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: hidden; color: var(--bs-body-color, #232a36); background: var(--bs-body-bg, #fff); border: 0; border-radius: var(--bs-border-radius-lg, 0.5rem); box-shadow: var(--app-shadow-pop, 0 0.5rem 1.5rem rgb(0 14 47 / 0.12), 0 0.125rem 0.375rem rgb(0 14 47 / 0.06)); }\n.app-confirm-dialog[open] { display: flex; flex-direction: column; animation: app-confirm-in var(--app-duration-move, 200ms) var(--app-ease, cubic-bezier(0.16, 1, 0.3, 1)); }\n.app-confirm-dialog::backdrop { background: rgb(var(--app-shadow-rgb, 0 14 47) / 0.35); }\n.app-confirm-body { min-height: 0; padding: 1.5rem; overflow: auto; }\n.app-confirm-heading { display: flex; align-items: center; gap: 0.75rem; padding-right: 1.5rem; margin-bottom: 1.25rem; }\n.app-confirm-heading h2 { margin: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.3; }\n.app-confirm-icon { display: inline-grid; flex-shrink: 0; place-items: center; width: 2rem; height: 2rem; color: var(--bs-danger-text-emphasis, #8e1f2a); background: var(--bs-danger-bg-subtle, #fbe8ea); border-radius: var(--bs-border-radius-sm, 0.25rem); }\n.app-confirm-record { margin: 0 0 0.5rem; overflow-wrap: anywhere; font-weight: 600; }\n.app-confirm-message { margin: 0; color: var(--app-muted, #5d6675); }\n.app-confirm-close { position: absolute; top: 0.75rem; right: 0.75rem; padding: 0.625rem; }\n.app-confirm-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; gap: 0.625rem; margin: 0; padding: 1rem 1.5rem; border-top: 1px solid var(--app-line, #d4dbe3); }\n.app-confirm-dialog { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); position: relative; inset: auto; width: min(30rem, 100%); margin: 0; }\n.btn-close { border: 0; border-radius: var(--bs-border-radius, 0.375rem); background: none; color: var(--app-muted, #5d6675); cursor: pointer; }\n.btn-close:hover { color: var(--app-ink, #000e2f); }\n.btn-close:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n@keyframes app-confirm-in { from { opacity: 0; transform: translateY(0.25rem); } to { opacity: 1; transform: translateY(0); } }\n@media (prefers-reduced-motion: reduce) { .app-confirm-dialog[open] { animation: none; } }\n.btn { display: inline-block; font: 500 0.875rem/1.5 system-ui; text-align: center; text-decoration: none; padding: 0.40625rem 0.875rem; border: 1px solid var(--bs-btn-border-color); border-radius: var(--bs-border-radius, 0.375rem); color: var(--bs-btn-color); background: var(--bs-btn-bg, var(--bs-body-bg, #fff)); box-shadow: var(--app-shadow-button, 0 1px 2px rgb(0 14 47 / 0.08)); cursor: pointer; }\n.btn:hover { color: var(--bs-btn-hover-color, var(--bs-btn-color)); background: var(--bs-btn-hover-bg); border-color: var(--bs-btn-hover-border-color); }\n.btn:active { color: var(--bs-btn-active-color, var(--bs-btn-color)); background: var(--bs-btn-active-bg); border-color: var(--bs-btn-active-border-color); }\n.btn:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.btn:disabled { opacity: .65; box-shadow: none; cursor: default; }\n@media (prefers-reduced-motion: no-preference) { .btn { transition: color 150ms ease-in-out, background-color 150ms ease-in-out, border-color 150ms ease-in-out, box-shadow 150ms ease-in-out; } }\n@media (pointer: coarse) { .btn { min-height: 2.5rem; box-sizing: border-box; } }\n.btn-outline-secondary {  --bs-btn-color: var(--app-ink, #000e2f); --bs-btn-border-color: var(--app-control-border, #8c959f); --bs-btn-hover-color: var(--app-ink, #000e2f); --bs-btn-hover-bg: var(--app-surface-inset, #eef0f4); --bs-btn-hover-border-color: var(--app-muted, #5d6675); --bs-btn-active-color: var(--app-ink, #000e2f); --bs-btn-active-bg: var(--app-press, #e3e7ed); --bs-btn-active-border-color: var(--app-muted, #5d6675); --bs-btn-disabled-color: var(--app-muted, #5d6675); --bs-btn-disabled-border-color: var(--app-control-border, #8c959f); }\n.btn-danger { --bs-btn-color: var(--bs-white, #fff);  --bs-btn-bg: var(--bs-danger, #c62d3a); --bs-btn-border-color: var(--bs-danger, #c62d3a); --bs-btn-hover-bg: #a82430; --bs-btn-hover-border-color: #a82430; --bs-btn-active-bg: var(--bs-danger-text-emphasis, #8e1f2a); --bs-btn-active-border-color: var(--bs-danger-text-emphasis, #8e1f2a); --bs-btn-disabled-bg: var(--bs-danger, #c62d3a); --bs-btn-disabled-border-color: var(--bs-danger, #c62d3a); }"
     },
     {
-      "name": "Ledger Header Actions",
+      "name": "Deliverable Status Bar",
       "kind": "custom",
       "refersTo": "",
-      "description": "Approved option A: a named 44px View/Add icon link sits left of the independent disclosure chevron. Hover/focus tooltips and a visible focus outline accompany native links; empty groups retain permitted Add actions without a disclosure.",
-      "html": "<section class=\"ds-ledger\"><div class=\"ds-ledger-head ds-ledger-head--collapsible\"><h3 class=\"ds-ledger-heading\"><button type=\"button\" class=\"ds-ledger-toggle collapsed\" aria-expanded=\"false\"><span class=\"ds-ledger-label\">FOCUS - DEJ <span class=\"ds-count\">4</span></span><span class=\"ds-ledger-preview\" aria-hidden=\"true\">Emily Rodriguez, David Thompson, Jennifer Martinez, Sarah Johnson</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" aria-hidden=\"true\"><path d=\"m6 3 5 5-5 5\"/></svg></button></h3><div class=\"ds-ledger-header-actions\"><a href=\"#\" class=\"ds-ledger-action\" aria-label=\"View FOCUS - DEJ\" title=\"View FOCUS - DEJ\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg></a></div></div></section>",
-      "css": ".ds-ledger-head{position: relative; display: flex; align-items: stretch; gap: 0.5rem; min-height: 2.75rem; background-color: #f0f2f5; border-radius: 0.25rem;}.ds-ledger-heading{flex: 1 1 auto; min-width: 0; margin: 0; font-size: 0.875rem;}.ds-ledger-label{display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-weight: 600; color: #151a23;}.ds-ledger-toggle{display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.625rem 0.75rem; color: #151a23; text-align: left; background-color: transparent; border: 0; border-radius: 0.25rem;}.ds-ledger-toggle:hover{background-color: #eaf0fd;}.ds-ledger-toggle:focus-visible{outline: none; box-shadow: 0 0 0 0.1875rem rgba(34, 80, 196, 0.28);}.ds-ledger-preview{grid-column: 1; display: none; min-width: 0; overflow: hidden; font-size: 0.8125rem; font-weight: 400; color: #5d6675; text-overflow: ellipsis; white-space: nowrap;}.ds-ledger-toggle.collapsed .ds-ledger-preview:not([hidden]){display: block;}.ds-ledger-header-actions{display: flex; flex: 0 0 auto; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem;}.ds-ledger-head--collapsible > .ds-ledger-header-actions{position: absolute; top: 50%; right: 2.75rem; padding: 0; transform: translateY(-50%);}.ds-ledger-head--collapsible:has(> .ds-ledger-header-actions) :is(.ds-ledger-label, .ds-ledger-preview){padding-right: var(--app-ledger-action-space, 3.25rem);}.ds-ledger-head--collapsible:has(> .ds-ledger-header-actions > :nth-child(2)){--app-ledger-action-space: 6.5rem;}.ds-ledger-action{display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; color: #1a3e9a; background: var(--bs-body-bg); border: 1px solid #8c959f; border-radius: 0.375rem;}.ds-ledger-action:hover{color: #1a3e9a; background: #eaf0fd; border-color: #2250c4;}.ds-ledger-action:focus-visible{outline: 2px solid #2250c4; outline-offset: 2px;}.ds-ledger{width:360px;max-width:100%;font:14px/1.5 system-ui;color:#151a23}.ds-ledger-toggle svg{grid-column:2;grid-row:1 / span 2}.ds-ledger-action{background:#fff;box-shadow:0 1px 2px rgba(21, 26, 35, 0.08)}.ds-ledger-action svg{width:16px;height:16px}.ds-count{font-weight:400;color:#5d6675}.ds-ledger button,.ds-ledger a{font:inherit}.ds-ledger button{cursor:pointer}"
+      "description": "Progress and Setup each have a bar sized by their share of deliverables and a text legend in the same order.",
+      "html": "<div class=\"app-deliverable-status\"><div class=\"app-deliverable-status-segment\" style=\"flex: 7 1 0\"><span class=\"app-deliverable-status-label\" id=\"deliverable-status-progress\">Progress</span><div class=\"app-deliverable-status-bar\" aria-hidden=\"true\"><span class=\"app-status-block--danger\" style=\"flex: 1\"></span><span class=\"app-status-block--warning\" style=\"flex: 1\"></span><span class=\"app-status-block--progress\" style=\"flex: 2\"></span><span class=\"app-status-block--success\" style=\"flex: 2\"></span><span class=\"app-status-block--neutral\" style=\"flex: 1\"></span></div><ul aria-labelledby=\"deliverable-status-progress\"><li><span class=\"app-status app-status--danger\">1 Off track</span></li><li><span class=\"app-status app-status--warning\">1 Needs attention</span></li><li><span class=\"app-status app-status--progress\">2 Progress made</span></li><li><span class=\"app-status app-status--success\">2 On track</span></li><li><span class=\"app-status app-status--neutral\">1 No progress made</span></li></ul></div><div class=\"app-deliverable-status-segment\" style=\"flex: 2 1 0\"><span class=\"app-deliverable-status-label\" id=\"deliverable-status-setup\">Setup</span><div class=\"app-deliverable-status-bar\" aria-hidden=\"true\"><span class=\"app-status-block--warning\" style=\"flex: 1\"></span><span class=\"app-status-block--neutral\" style=\"flex: 1\"></span></div><ul aria-labelledby=\"deliverable-status-setup\"><li><span class=\"app-status app-status--warning\"><svg class=\"bi bi-exclamation-triangle-fill\" width=\"12\" height=\"12\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M7.938 2.016a.13.13 0 0 1 .125 0 .15.15 0 0 1 .054.057l6.857 11.667a.2.2 0 0 1 .002.2.16.16 0 0 1-.06.06H1.084a.16.16 0 0 1-.06-.06.2.2 0 0 1 .002-.2L7.883 2.073a.15.15 0 0 1 .055-.057M8 1c-.391 0-.78.196-1.012.588L.165 13.255C-.29 14.035.244 15 1.083 15h13.834c.84 0 1.373-.966.918-1.745L9.012 1.588A1.17 1.17 0 0 0 8 1m0 4a.905.905 0 0 0-.9.995l.35 3.507a.553.553 0 0 0 1.1 0l.35-3.507A.905.905 0 0 0 8 5m0 8a1 1 0 1 0 0-2 1 1 0 0 0 0 2\"/></svg>1 No assignees</span></li><li><span class=\"app-status app-status--neutral\">1 No target</span></li></ul></div></div>",
+      "css": ".app-deliverable-status { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); }\n.app-deliverable-status ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }\n.app-deliverable-status { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin-bottom: 1rem; }\n.app-deliverable-status-segment { min-width: min(100%, 13rem); }\n.app-deliverable-status-segment > .app-deliverable-status-bar { margin-bottom: 0.5rem; }\n.app-deliverable-status-label { display: block; margin-bottom: 0.375rem; color: var(--app-muted, #5d6675); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }\n.app-deliverable-status-bar { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; }\n.app-status-block--danger { background: var(--bs-danger, #c62d3a); }\n.app-status-block--warning { background: var(--bs-warning, #b7791f); }\n.app-status-block--progress { background: var(--app-progress, #7fbf99); }\n.app-status-block--success { background: var(--bs-success, #157347); }\n.app-status-block--neutral { background: var(--app-line-strong, #cfd5dd); }\n.app-status { font-family: system-ui; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.375rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 500; line-height: 1; white-space: nowrap; border-radius: var(--bs-border-radius-sm, 0.25rem); }\n.app-status--success { color: var(--bs-success-text-emphasis, #0f5a36); background-color: var(--bs-success-bg-subtle, #e6f4ec); }\n.app-status--neutral { color: var(--bs-secondary-text-emphasis, #434b59); background-color: var(--bs-secondary-bg-subtle, #eceef2); }\n.app-status--warning { color: var(--bs-warning-text-emphasis, #7a4a06); background-color: var(--bs-warning-bg-subtle, #fdf1d6); }\n.app-status--danger { color: var(--bs-danger-text-emphasis, #8e1f2a); background-color: var(--bs-danger-bg-subtle, #fbe8ea); }\n.app-status--progress { background: var(--bs-success-bg-subtle, #e6f4ec); color: var(--bs-success-text-emphasis, #0f5a36); }"
     },
     {
-      "name": "Unsaved Changes Warning",
+      "name": "Row Actions Menu",
       "kind": "custom",
       "refersTo": "",
-      "description": "Shared confirmation for dirty-form ordinary same-tab links and Cancel, using an exit icon and Keep editing as the safe default. Refresh/tab close retain the browser warning. Modified/new-tab links and same-document anchors pass through.",
-      "html": "<dialog class=\"ds-confirm\" open data-confirm-dialog aria-labelledby=\"ds-confirm-title\" aria-describedby=\"ds-confirm-record ds-confirm-message\">\n    <button type=\"button\" class=\"btn-close ds-confirm-close\" data-confirm-close aria-label=\"Close confirmation\"></button>\n    <div class=\"ds-confirm-body\">\n        <div class=\"ds-confirm-heading\">\n            <span class=\"ds-confirm-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><path d=\"M14 8V4H4v16h10v-4M10 12h11m-4-4 4 4-4 4\"/></svg></span>\n            <h2 id=\"ds-confirm-title\">Leave without saving?</h2>\n        </div>\n        <p id=\"ds-confirm-record\" class=\"ds-confirm-record\">Connecticut TAN2 Technical Assistance</p>\n        <p id=\"ds-confirm-message\" class=\"ds-confirm-message\">Your changes have not been saved. Leaving will discard them.</p>\n    </div>\n    <form method=\"dialog\" class=\"ds-confirm-actions\">\n        <button type=\"submit\" class=\"btn btn-outline-secondary\" value=\"cancel\" autofocus>Keep editing</button>\n        <button type=\"submit\" class=\"btn btn-danger\" value=\"confirm\" data-confirm-accept>Discard changes</button>\n    </form>\n</dialog>\n",
-      "css": ".ds-confirm-open {\n    overflow: hidden;\n}\n\n.ds-confirm-dialog {\n    position: fixed;\n    inset: 0;\n    width: min(30rem, calc(100% - 2rem));\n    max-height: calc(100dvh - 2rem);\n    margin: auto;\n    padding: 0;\n    overflow: hidden;\n    color: #232a36;\n    background: var(--bs-body-bg);\n    border: 0;\n    border-radius: 0.5rem;\n    box-shadow: 0 0.5rem 1.5rem rgba(21, 26, 35, 0.12), 0 0.125rem 0.375rem rgba(21, 26, 35, 0.06);\n}\n\n.ds-confirm-dialog[open] {\n    display: flex;\n    flex-direction: column;\n    animation: app-confirm-in 140ms cubic-bezier(0.16, 1, 0.3, 1);\n}\n\n.ds-confirm-dialog::backdrop {\n    background: rgba(21, 26, 35, 0.35);\n}\n\n.ds-confirm-body {\n    min-height: 0;\n    padding: 1.5rem;\n    overflow: auto;\n}\n\n.ds-confirm-heading {\n    display: flex;\n    align-items: center;\n    gap: 0.75rem;\n    padding-right: 1.5rem;\n    margin-bottom: 1.25rem;\n}\n\n.ds-confirm-heading h2 {\n    margin: 0;\n    font-size: 1.25rem;\n    font-weight: 600;\n    line-height: 1.3;\n}\n\n.ds-confirm-icon {\n    display: inline-grid;\n    flex-shrink: 0;\n    place-items: center;\n    width: 2rem;\n    height: 2rem;\n    color: #8e1f2a;\n    background: #fbe8ea;\n    border-radius: 0.25rem;\n}\n\n.ds-confirm-dialog--primary .ds-confirm-icon {\n    color: #1a3e9a;\n    background: #eaf0fd;\n}\n\n.ds-confirm-record {\n    margin: 0 0 0.5rem;\n    overflow-wrap: anywhere;\n    font-weight: 600;\n}\n\n.ds-confirm-message {\n    margin: 0;\n    color: #5d6675;\n}\n\n.ds-confirm-close {\n    position: absolute;\n    top: 0.75rem;\n    right: 0.75rem;\n    padding: 0.625rem;\n}\n\n.ds-confirm-actions {\n    display: flex;\n    flex-shrink: 0;\n    flex-wrap: wrap;\n    justify-content: flex-end;\n    gap: 0.625rem;\n    margin: 0;\n    padding: 1rem 1.5rem;\n    border-top: 1px solid #d4dbe3;\n}\n\n@keyframes app-confirm-in {\n    from { opacity: 0; transform: translateY(0.25rem); }\n    to { opacity: 1; transform: translateY(0); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n    .ds-confirm-dialog[open] {\n        animation: none;\n    }\n}\n\n\n.ds-confirm{position:relative;inset:auto;width:440px;max-width:100%;max-height:none;margin:0;background:#fff;font:14px/1.5 system-ui;animation:none}.ds-confirm .btn{font:600 14px system-ui;min-height:38px;padding:8px 14px;border:1px solid #8c959f;border-radius:0.375rem;background:#fff;color:#151a23;box-shadow:0 1px 2px rgba(21, 26, 35, 0.08)}.ds-confirm .btn-danger{background:#c62d3a;border-color:#c62d3a;color:#fff}.ds-confirm .btn-close{width:20px;height:20px;border:0;background:transparent}.ds-confirm .btn-close::before{content:\"\u00d7\";font-size:24px;line-height:20px;color:#5d6675}"
+      "description": "The row overflow menu uses the popover shadow and a neutral item hover. Delete appears last after a divider and opens a confirmation in the app.",
+      "html": "<div class=\"dropdown\"><button class=\"btn btn-sm btn-link app-row-actions-toggle\" type=\"button\" aria-expanded=\"true\" aria-label=\"Agreement actions\"><svg class=\"bi bi-three-dots\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M3 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3m5 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3m5 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3\"/></svg></button><ul class=\"dropdown-menu show\"><li><a href=\"#\" class=\"dropdown-item\">View</a></li><li><a href=\"#\" class=\"dropdown-item\">Edit</a></li><li><a href=\"#\" class=\"dropdown-item\">Duplicate</a></li><li><hr class=\"dropdown-divider\"></li><li><button type=\"button\" class=\"dropdown-item text-danger\">Delete</button></li></ul></div>",
+      "css": ".dropdown { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); }\n.btn-link { background: transparent; box-shadow: none; border-radius: var(--bs-border-radius, 0.375rem); cursor: pointer; }\n.app-row-actions-toggle { display: inline-grid; place-items: center; width: 2rem; height: 2rem; padding: 0; color: var(--bs-secondary-color, #5d6675); border: 0; }\n.app-row-actions-toggle:hover,\n.app-row-actions-toggle[aria-expanded=\"true\"] { color: var(--app-ink, #000e2f); /* Raised chip: the hovered row already uses the inset fill. */ background-color: var(--bs-body-bg, #fff); box-shadow: 0 0 0 1px var(--app-line-strong, #cfd5dd), 0 1px 2px rgb(0 14 47 / 0.08); }\n.app-row-actions-toggle:active { background-color: var(--app-press, #e3e7ed); }\n.app-row-actions-toggle:focus-visible, .dropdown-item:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.dropdown-menu { min-width: 10rem; margin: 0.25rem 0 0; padding: 0.25rem; list-style: none; background: var(--bs-body-bg, #fff); border: 1px solid var(--app-line, #d4dbe3); border-radius: var(--bs-border-radius-lg, 0.5rem); box-shadow: var(--app-shadow-pop, 0 0.5rem 1.5rem rgb(0 14 47 / 0.12), 0 0.125rem 0.375rem rgb(0 14 47 / 0.06)); }\n.dropdown-item { display: block; width: 100%; box-sizing: border-box; padding: 0.4375rem 1rem; border: 0; border-radius: var(--bs-border-radius-sm, 0.25rem); background: transparent; color: var(--app-ink, #000e2f); text-decoration: none; text-align: left; font: inherit; cursor: pointer; }\n.dropdown-item:hover { background: var(--app-surface-inset, #eef0f4); }\n.dropdown-divider { margin: 0.5rem 0; border: 0; border-top: 1px solid var(--app-line, #d4dbe3); }\n.text-danger { color: var(--bs-danger, #c62d3a); }"
     }
   ],
   "narrative": {
     "northStar": "The Working Ledger",
-    "overview": "**Creative North Star: \"The Working Ledger\"**\n\nA calm, orderly interface for working with agreements, activities, organizations and the records that connect them. Enterprise structure with minimal surfaces: a cool neutral ramp, one cobalt accent, internal hairline dividers, a modest 4/6/8 radius scale and 14px system type. White working surfaces separate from the canvas through soft elevation; card titles stay white and buttons stay flat, without gloss or gradients.\n\nThe look was chosen for the Operate mode PRODUCT.md describes: scanability and consistency beat expression. Color is spent in two places only. The accent marks actions, the current place and focus; status (success, warning, danger, neutral) is the only other place color carries meaning, and it always comes with text.",
+    "overview": "A calm, orderly interface for working with agreements, activities, organizations and the records that connect them. Enterprise structure with minimal surfaces: the Innovations brand palette (navy ink, a steel-tinted canvas, one steel accent with a teal focus ring) over a cool neutral ramp, internal hairline dividers, a modest 4/6/8 radius scale and 14px system type. White working surfaces separate from the canvas through soft elevation; card titles stay white and buttons stay flat, without gloss or gradients.\n\nThe look was chosen for the Operate mode PRODUCT.md describes: scanability and consistency beat expression. Color is spent in two places only. The accent marks actions, the current place and focus; status (success, warning, danger, neutral) is the only other place color carries meaning, and it always comes with text.",
     "keyCharacteristics": [
       "Cool grey canvas, white working surfaces and white card titles; soft card elevation with stronger shadows for overlays.",
-      "One cobalt accent for actions, selection and focus; semantic color only for status.",
-      "Linked record chips use cobalt ink on white with a visible outline and no link icon; non-clickable categories use muted filled tags.",
-      "Dense but calm tables: one-line cells, 48\u201356px rows, a visible \"+N\" instead of a wall of chips.",
+      "One steel accent for actions and selection, a teal focus ring; semantic color only for status.",
+      "Linked record chips use deep-steel ink on white with a visible outline and no link icon; non-clickable categories use muted filled tags.",
+      "Dense but calm tables: one-line cells, 48–56px rows, a visible \"+N\" instead of a wall of chips.",
       "14px system type, tabular numerals in tables, 36px controls (32px small, 40px on touch)."
     ],
     "rules": [
       {
+        "name": "The Status Bar Order",
+        "body": "Stacked status bars (an agreement's deliverable health) draw progress tone blocks in one fixed order: danger, warning, progress, success, neutral. Setup gaps (No assignees, No target) are configuration problems, not progress, so the bar splits into two labeled groups side by side (stacked on phones): **Progress** (the tones above) and **Setup** (solid amber for No assignees, the neutral grey for No target). Each group has a small muted label, its own bar sized by its share of deliverables, and its chips directly underneath. No assignees carries a filled warning icon, also in the Flagged list, so it keeps a flagged item's urgency without reading as slow progress. Neutral is the line-strong grey. Empty blocks draw nothing, and the status chips below the bar are its legend and text equivalent, in the same order. No hatching or texture. The palette passes the dataviz validator for colour-vision separation; the grey block's low contrast is covered by the chip labels.",
+        "section": "colors"
+      },
+      {
         "name": "The One Accent Rule",
-        "body": "Cobalt means \"act here\" or \"you are here\". Never use it to decorate, and never use a second hue for record kinds; kind is shown by label and icon.",
+        "body": "Steel means \"act here\" or \"you are here\". Never use it to decorate, and never use a second hue for record kinds; kind is shown by label and icon.",
         "section": "colors"
       },
       {
@@ -686,16 +746,27 @@
         "name": "The Useful Facts Rule",
         "body": "Do not fill a header strip for symmetry. Created, updated, added and joined dates are bookkeeping metadata and stay out of the record display. Relationship counts already visible in the wider panel headings do not need repeating above the page. Projects, programs, states and teams can have no facts strip at all; keep useful business dates on agreements and activities.",
         "section": "components"
+      },
+      {
+        "name": "The Record Bar",
+        "body": "A show page with tabs puts its tabs and actions in one record bar under the header, not in the title row: a full-width white card (card shadow, 8px radius, 44px high) with the house underline tabs on the left (muted at rest, ink semibold with a 2px steel rule on the card's bottom edge when current) and small action buttons on the right after a hairline (the primary action, Edit, ⋯). Tabs carry no counts. When the header scrolls away the bar sticks 0.5rem below the top with a hairline border and a heavy shadow (`0 12px 32px rgb(0 14 47 / .2), 0 2px 8px rgb(0 14 47 / .12)`, heavier than menus because it sits over moving content), and the record icon and truncated title (at most 40% of the bar) grow in on the left over 150ms, pushing the tabs right once; the title is hidden from assistive technology because the h1 already names the record. No transition under reduced motion. The bar sits above page content and below open menus, the sidebar, drawers and the confirm dialog. The agreement page uses it today; pages without tabs will probably get an actions-only bar when they are redesigned.",
+        "section": "components"
+      },
+      {
+        "name": "The Row Signifier Rule",
+        "body": "A row that opens one record has an underlined name stretched across the row, a light trailing chevron (`bi-chevron-right`) and a full-row hover fill; tags and inner links sit above the stretched link. A row that opens nothing is plain body text with no chevron and no hover. A row with several destinations (a candidate and their certificates) keeps separate underlined links and has no row chevron (`multi-link`). The arrow (`bi-arrow-right`) is only for section links such as \"View all activity →\".",
+        "section": "components"
       }
     ],
     "dos": [
       "**Do** reuse the shared page header, form shell, section card and field components.",
       "**Do** use outlined linked chips in tables and wrapping title links in ledgers; restricted records remain plain text.",
-      "**Do** use status chips (tint, dot and text) for state, and nothing else for color.",
+      "**Do** use status chips (tint and text) for state, and nothing else for color.",
       "**Do** keep help and metadata subordinate with small muted text.",
       "**Do** put row actions in the three-dots menu and keep Delete last, in red, behind a confirm.",
       "**Do** keep controls on white surfaces so the 3:1 outline holds.",
-      "**Do** preserve visible focus rings and the shared save-status announcement."
+      "**Do** preserve visible focus rings and the shared save-status announcement.",
+      "**Do** show counts as the neutral count badge beside a heading, with the lock badge for restricted records."
     ],
     "donts": [
       "**Don't** add a second accent hue, per-record-kind colors, gradients or gloss.",
@@ -704,7 +775,11 @@
       "**Don't** mix header-style cards with section-card form sections on the same form.",
       "**Don't** add in-card submit/cancel controls to forms; the header owns them.",
       "**Don't** introduce a per-page form shell, inline `<style>` blocks or off-palette hex values; add to `app.css` using the tokens.",
-      "**Don't** replace ordinary sentence-case labels with tracked uppercase styling."
+      "**Don't** replace ordinary sentence-case labels with tracked uppercase styling, and don't put a small label (eyebrow) above a heading.",
+      "**Don't** give cards, rows, callouts, alerts or form sections a colored or ruled left edge. The only side rule is the staff-group guide rule.",
+      "**Don't** use Unicode glyphs (✓, ›, →) or emoji as icons; use Bootstrap Icons. `›` as a text separator in type paths is fine.",
+      "**Don't** use hatching, stripes or other texture on surfaces or status.",
+      "**Don't** put counts on tabs, links or \"Show all\"; don't show a status as anything but a status chip."
     ]
   }
 }

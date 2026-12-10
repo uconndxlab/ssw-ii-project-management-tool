@@ -162,7 +162,6 @@
             name="is_full_width"
             id="is_full_width"
             label="Full width"
-            help="Use a full row when this field is shown on an activity form."
             :checked="old('is_full_width', $field?->is_full_width ?? false)"
             class="mb-0"
         />

@@ -74,7 +74,7 @@
 
 <div data-certificate-editor data-errors='@json($errors->keys())'>
     <x-section-tabs :tabs="['basics' => 'Basics', 'initial' => 'Initial requirements', 'renewal' => 'Renewal', 'review' => 'Review rules']" label="Certificate sections" class="mb-3">
-    <p class="text-muted small">Move between sections freely. All changes are saved together with the certificate.</p>
+    <p class="text-muted small">Changes in every section save with the certificate.</p>
     <div id="section-basics" data-section="basics">
 <x-section-card title="Basics">
     <x-form-field label="Name" for="name" name="name" :required="true">
@@ -148,10 +148,9 @@
     </div>
     @foreach(['initial' => 'Initial requirements', 'renewal' => 'Renewal'] as $phase => $phaseLabel)
         <div id="section-{{ $phase }}" data-section="{{ $phase }}" hidden>
-            <x-section-card :title="$phaseLabel" :subtitle="$phase === 'initial' ? 'Every standalone requirement and every group must be satisfied.' : 'Configure renewal rules here. Renewal processing comes in a later release.'">
+            <x-section-card :title="$phaseLabel" :subtitle="$phase === 'initial' ? 'Every standalone requirement and every group must be satisfied.' : null">
                 @if($phase === 'renewal')
                     <x-form-switch name="renewal_matches_initial" label="Follow initial requirements" help="Linked: changes to initial requirements also change the renewal rules." :checked="$renewalMatchesInitial" />
-                    <p class="text-muted" data-cert-linked-note @if(!$renewalMatchesInitial) hidden @endif>Renewal uses the initial requirements above, including their groups, filters and counting windows.</p>
                     <div class="d-flex flex-wrap gap-2 mb-3" data-cert-renewal-actions @if($renewalMatchesInitial) hidden @endif>
                         <button type="button" class="btn btn-outline-primary btn-sm" data-cert-copy>Copy initial as independent rules</button>
                         <button type="button" class="btn btn-outline-danger btn-sm" data-cert-clear>Clear renewal rules</button>
@@ -182,13 +181,13 @@
         </div>
     @endforeach
     <div id="section-review" data-section="review" hidden>
-        <x-section-card title="Review rules" subtitle="Review the configuration before saving. These are rules, not candidate progress.">
+        <x-section-card title="Review rules">
             <div data-cert-review></div>
         </x-section-card>
     </div>
     <div class="border rounded p-3 my-3 bg-white" data-cert-roles hidden>
         <h3 class="h6">Certificate-specific roles</h3>
-        <p class="text-muted small">Available only on this certificate. Global roles stay available in each role selector. Changes here are saved with the certificate.</p>
+        <p class="text-muted small">Added to the global roles, for this certificate only.</p>
         <div data-cert-role-rows>
             @foreach($roleRows as $roleIndex => $row)
                 @include('admin.certificates.partials.role-row')

@@ -304,7 +304,7 @@
                     @else
                         <tr class="deliverable-empty-row">
                             <td colspan="5" class="text-center text-muted py-4 small">
-                                Click "+ Add Deliverable" to create a deliverable for this agreement.
+                                No deliverables yet.
                             </td>
                         </tr>
                     @endif
@@ -314,7 +314,7 @@
 
         <div class="d-flex justify-content-end align-items-center mb-3">
             <button type="button" class="btn btn-sm btn-outline-primary" id="deliverable-add-button-bottom">
-                + Add Deliverable
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add deliverable
             </button>
         </div>
 

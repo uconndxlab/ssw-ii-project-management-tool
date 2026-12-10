@@ -163,8 +163,11 @@ function initializeCertificationAssignments() {
             const identityButton = row.querySelector('[data-edit-identity]');
             identityButton.hidden = !record || !record.can_edit_identity || removed;
             identityButton.textContent = identityEditing ? 'Finish person edit' : 'Edit shared person details';
-            row.querySelector('[data-person-guidance]').textContent = record
-                ? (identityEditing ? 'Changes affect this person on every agreement. A valid email is required.' : 'Person details are shared. Edit assignments below or explicitly change their details.')
+            const guidance = row.querySelector('[data-person-guidance]');
+            guidance.hidden = Boolean(record && !identityEditing);
+            guidance.parentElement.classList.toggle('mb-2', !guidance.hidden || !identityButton.hidden);
+            guidance.textContent = record
+                ? (identityEditing ? 'Changes affect this person on every agreement. A valid email is required.' : '')
                 : 'Enter a name and email for a new candidate.';
             const match = !record && email.value.trim() ? people.find(p => p.active && p.email && p.email.toLowerCase() === email.value.trim().toLowerCase()) : null;
             const matchPanel = row.querySelector('[data-email-match]');

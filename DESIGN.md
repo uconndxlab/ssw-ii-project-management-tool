@@ -186,7 +186,7 @@ This file replaces the earlier scan of the stock-Bootstrap implementation. Sourc
 The client-supplied Innovations palette over a cool, low-chroma neutral ramp, with a single steel accent. Primary and accent colors come from that palette; tertiary colors are reserved for future charts and reports. Frontmatter values are normative; Bootstrap's `--bs-*` variables and the `--app-*` properties in `app.css` carry them.
 
 ### Primary
-- **Steel** (`accent`, #116E88): primary buttons, the current sidebar section's icon and left rule, selected radio-card borders and the active page in pagination. White text on it is 5.8:1.
+- **Steel** (`accent`, #116E88): primary buttons, the current sidebar section's icon, selected radio-card borders and the active page in pagination. White text on it is 5.8:1.
 - **Teal** (`focus`, #0A9AA8): the focus ring only. It is 3.4:1 on white, so never use it for text or as a fill behind white text.
 - **Deep / Ink Steel** (`accent-hover` #01495E, `accent-active` #022F3D): hover and pressed states of accent buttons and links.
 - **Steel Mist / Steel Ink** (`accent-subtle`, `accent-line`, `accent-ink`): the current sidebar section, hovered linked chips, the "+N" button and selected options.

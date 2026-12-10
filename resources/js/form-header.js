@@ -77,8 +77,8 @@ if (header) {
 
         saveButtons.forEach((button) => button.addEventListener('click', save));
 
-        // Forms sync themselves on load with synthetic input/change events; those only count once the person
-        // has pointed or typed somewhere on the page (editors also fire them to report real edits).
+        // Forms sync themselves with synthetic input/change events; those only count once the person has pointed or
+        // typed somewhere (editors also fire them to report real edits), and never while a background response syncs.
         let interacted = false;
         const noteInteraction = () => {
             interacted = true;
@@ -86,8 +86,21 @@ if (header) {
         document.addEventListener('pointerdown', noteInteraction, { capture: true, once: true });
         document.addEventListener('keydown', noteInteraction, { capture: true, once: true });
 
+        let syncing = false;
+        const noteBackgroundSync = (event) => {
+            if (event.detail.requestConfig?.triggeringEvent?.isTrusted) {
+                return;
+            }
+
+            syncing = true;
+            queueMicrotask(() => { syncing = false; });
+        };
+        for (const eventName of ['htmx:afterSwap', 'htmx:afterRequest', 'htmx:afterSettle']) {
+            document.addEventListener(eventName, noteBackgroundSync, true);
+        }
+
         const markDirty = (event) => {
-            if (event?.isTrusted === false && !interacted) {
+            if (event?.isTrusted === false && (!interacted || syncing)) {
                 return;
             }
             if (!dirty) {

@@ -9,8 +9,7 @@
 
 <div data-certification-duty-ledger>
     <p class="form-text mt-0">
-        Coach and manager duties govern certification actions within their scope.
-        They do not change access privileges or grant visibility.
+        Duties allow certification actions. They don't grant access to records.
     </p>
 
     <x-form-subsection title="Coach">

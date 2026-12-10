@@ -36,7 +36,7 @@
             </select>
         </x-form-field>
         <div data-cert-kind-details @if($kind === '') hidden @endif>
-            <x-form-field label="Requirement name" :for="'req-'.$reqIndex.'-label'" :name="$prefix.'.label'" help="Give this requirement a short, recognizable name.">
+            <x-form-field label="Requirement name" :for="'req-'.$reqIndex.'-label'" :name="$prefix.'.label'">
                 <input class="form-control" id="req-{{ $reqIndex }}-label" name="{{ $field }}[label]" value="{{ $row['label'] ?? '' }}" maxlength="255" data-cert-label>
             </x-form-field>
             <div data-cert-for="activity_count tool_submission training_sections">
@@ -44,7 +44,7 @@
                     <div class="col-md-4">
                         <x-form-field label="Target" :for="'req-'.$reqIndex.'-target'" :name="$prefix.'.target_count'">
                             <input type="number" class="form-control" id="req-{{ $reqIndex }}-target" name="{{ $field }}[target_count]" value="{{ $row['target_count'] ?? 1 }}" min="1" data-cert-target>
-                            <div class="form-text" data-cert-target-help></div>
+                            <div class="form-text" data-cert-target-help hidden>Counts recorded completion units, not the number of activities.</div>
                         </x-form-field>
                     </div>
                     <div class="col-md-8">
@@ -93,7 +93,7 @@
                 </x-form-field>
                 <x-form-field label="Work lookback override (months)" :for="'req-'.$reqIndex.'-window'" :name="$prefix.'.window_months'" help="Blank inherits the certificate default. This controls eligible work, not award validity.">
                     <input type="number" class="form-control" id="req-{{ $reqIndex }}-window" name="{{ $field }}[window_months]" value="{{ $row['window_months'] ?? '' }}" min="1" data-cert-window>
-                    <div class="form-text" data-cert-effective-window></div>
+                    <div class="form-text" data-cert-effective-window hidden></div>
                 </x-form-field>
             </div>
             <div data-cert-for="tool_submission training_sections">
@@ -119,7 +119,7 @@
             <div data-cert-for="tool_submission">
                 <fieldset class="border rounded p-3 mb-3">
                     <legend class="float-none w-auto fs-6 px-1">Submission coverage and quotas</legend>
-                    <p class="text-muted small">All rules use the same eligible submission pool. One submission can count toward the total, its phase coverage, and a review or observation quota. Tool phases describe submissions; initial and renewal are certificate stages.</p>
+                    <p class="text-muted small">One submission can count toward the total, coverage and a quota.</p>
                     <div data-cert-rules>
                         @foreach($isTrainingKind ? [] : ($row['dimension_rules'] ?? []) as $ruleIndex => $rule)
                             @include('admin.certificates.partials.dimension-rule-row', ['row' => $rule])
@@ -168,7 +168,7 @@
                             <span>of the checked sections</span>
                         </div>
                     </x-form-field>
-                    <p class="small text-muted mb-0">Sections count across all eligible submissions of this training. With “Scored sections need a Pass”, a scored section counts once any submission records a Pass.</p>
+                    <p class="small text-muted mb-0">Sections count across all submissions. A scored section counts once any submission passes it.</p>
                 </fieldset>
             </div>
             <x-form-field label="Group" :for="'req-'.$reqIndex.'-group'" :name="$prefix.'.group_index'">
@@ -178,7 +178,7 @@
                 </select>
                 <button type="button" class="btn btn-sm btn-link px-0" data-cert-new-group>Place in a new group</button>
             </x-form-field>
-            <x-form-field label="Threshold guidance" :for="'req-'.$reqIndex.'-threshold'" :name="$prefix.'.threshold_note'" help="Recorded guidance only. Coaches judge passing; scores are not calculated automatically.">
+            <x-form-field label="Threshold guidance" :for="'req-'.$reqIndex.'-threshold'" :name="$prefix.'.threshold_note'" help="Guidance for coaches. Scores aren't calculated.">
                 <input class="form-control" id="req-{{ $reqIndex }}-threshold" name="{{ $field }}[threshold_note]" value="{{ $row['threshold_note'] ?? '' }}" maxlength="255" data-cert-threshold>
             </x-form-field>
             <x-form-field label="Author notes" :for="'req-'.$reqIndex.'-notes'" :name="$prefix.'.notes'">
@@ -186,6 +186,5 @@
             </x-form-field>
         </div>
         <button type="button" class="btn btn-outline-secondary btn-sm" data-cert-done>Done editing requirement</button>
-        <span class="text-muted small ms-2">Save the certificate to keep changes.</span>
     </div>
 </article>

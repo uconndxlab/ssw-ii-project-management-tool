@@ -67,7 +67,7 @@
                             />
                         </x-form-field>
 
-                        <x-form-field label="Additional users" name="user_ids" help="Users who are not covered by a selected team." class="mb-0">
+                        <x-form-field label="Additional users" name="user_ids" class="mb-0">
                             <x-token-picker
                                 picker-id="agreement-{{ $agreement ? 'edit' : 'create' }}-users"
                                 name="user_ids[]"
@@ -102,7 +102,6 @@
                                 <i class="bi bi-x-circle-fill text-danger" data-membership-requirement-icon aria-hidden="true"></i>
                                 <div>
                                     <div>Select at least one principal investigator.</div>
-                                    <div class="text-muted">Use the PI toggle on a selected user in the roster.</div>
                                 </div>
                             </div>
                         </div>

@@ -39,7 +39,7 @@
         </div>
         <button type="button" class="btn btn-outline-primary flex-shrink-0" data-kfs-add-button>Add KFS</button>
     </div>
-    <div class="form-text mt-2">1–7 character alphanumeric KFS numbers.</div>
+    <div class="form-text mt-2">Use 1–7 letters or digits.</div>
     <div class="text-danger small mt-2 d-none" data-kfs-inline-error></div>
 
     @error('kfs_numbers')

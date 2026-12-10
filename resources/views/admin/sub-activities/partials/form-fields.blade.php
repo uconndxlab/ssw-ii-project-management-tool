@@ -83,7 +83,7 @@
                 <option value="hours" {{ $durationUnit === 'hours' ? 'selected' : '' }}>Hours</option>
             </select>
         </div>
-        <div id="duration-source" class="form-text" aria-live="polite">No duration inherits the activity type’s duration. A duration set here overrides the type’s.</div>
+        <div id="duration-source" class="form-text" aria-live="polite">Choose No duration to use the activity type's duration.</div>
         @error('duration_unit')
             <div class="text-danger small mt-1">{{ $message }}</div>
         @enderror

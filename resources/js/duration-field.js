@@ -14,7 +14,7 @@ if (select && input) {
             const label = type?.dataset.durationLabel;
             source.textContent = label
                 ? (select.value === 'none' ? 'No duration here: uses ' : 'Overrides ') + type.textContent.trim() + "'s " + label + '.'
-                : 'No duration inherits the activity type’s duration. A duration set here overrides the type’s.';
+                : "Choose No duration to use the activity type's duration.";
         }
     }
 
