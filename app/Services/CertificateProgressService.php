@@ -28,7 +28,7 @@ class CertificateProgressService
      */
     public function evaluate(CertificateEnrollment $enrollment, ?CarbonInterface $previousAwardDate = null): array
     {
-        $enrollment->load(['certificate.programs', 'certificate.requirements.dimensionRules.dimension.options', 'certificate.requirements.certificationInstrument', 'certificate.requirements.activityType', 'certificate.requirements.subActivity', 'certificate.requirementGroups', 'attestations.satisfiedBy']);
+        $enrollment->load(['certificate.programs', 'certificate.requirements.dimensionRules.dimension.options', 'certificate.requirements.certificationInstrument', 'certificate.requirements.activityType', 'certificate.requirements.subActivity', 'certificate.requirements.certificationRole', 'certificate.requirementGroups', 'attestations.satisfiedBy']);
         $certificate = $enrollment->certificate;
         if ($certificate === null) {
             throw new \LogicException('Enrollment certificate is missing.');
@@ -38,7 +38,7 @@ class CertificateProgressService
         $requirements = $certificate->requirements->where('phase', $phase);
         $tags = ActivityCertificationCandidate::query()
             ->where('certification_candidate_id', $enrollment->certification_candidate_id)
-            ->with(['activity.programs', 'activity.activityType', 'activity.subActivity', 'submissions.dimensionValues'])
+            ->with(['activity.programs', 'activity.activityType', 'activity.subActivity', 'role', 'submissions.dimensionValues'])
             ->get();
         $blocked = $enrollment->cycle > 1 && $previousAwardDate === null;
         $results = $requirements->mapWithKeys(function (CertificateRequirement $requirement) use ($enrollment, $tags, $previousAwardDate, $blocked): array {
@@ -98,7 +98,7 @@ class CertificateProgressService
                 $blocked => 'The previous award date is needed for this cycle.',
                 $activity->cancelled => 'Activity is cancelled.',
                 $activity->not_yet_complete => 'Activity is not yet complete.',
-                $requirement->certification_role_id !== null && $tag->certification_role_id !== $requirement->certification_role_id => 'Activity role does not match.',
+                $requirement->certificationRole !== null && $tag->role?->nameKey() !== $requirement->certificationRole->nameKey() => 'Activity role does not match.',
                 $certificate->program_scope_mode !== ProgramScopeMode::All && ($certificate->program_scope_mode === ProgramScopeMode::None || array_intersect($activity->programs->modelKeys(), $certificate->programs->modelKeys()) === []) => 'Activity programs do not overlap this certificate.',
                 $windowStart !== null && $activity->engagement_date->lt($windowStart) => 'Before the rolling window.',
                 $previousAwardDate !== null && $enrollment->cycle > 1 && $activity->engagement_date->toDateString() <= $previousAwardDate->toDateString() => 'On or before the previous award date.',

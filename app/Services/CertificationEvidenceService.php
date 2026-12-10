@@ -413,7 +413,7 @@ class CertificationEvidenceService
                         'url' => $access->canView($actor, $enrollment) ? route('certificate-enrollments.show', $enrollment) : null,
                         'requirements' => $certificate->requirements->where('phase', $phase)->map(fn ($requirement) => [
                             'type_id' => $requirement->activity_type_id, 'family_id' => $requirement->contact_family_id, 'sub_id' => $requirement->sub_activity_id,
-                            'role_id' => $requirement->certification_role_id, 'role_name' => $requirement->certificationRole?->name,
+                            'role_id' => $requirement->certification_role_id, 'role_name' => $requirement->certificationRole?->name, 'role_key' => $requirement->certificationRole?->nameKey(),
                             'tool_id' => $requirement->certification_instrument_id, 'kind' => $requirement->kind->value,
                             'label' => $details ? $requirement->label : null,
                             'guidance' => $details ? $requirement->threshold_note : null,

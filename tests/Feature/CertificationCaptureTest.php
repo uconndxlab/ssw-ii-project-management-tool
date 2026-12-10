@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Activity;
+use App\Models\Certificate;
+use App\Models\CertificateEnrollment;
 use App\Models\CertificateRequirement;
 use App\Models\CertificationCandidate;
 use App\Models\CertificationInstrument;
@@ -9,6 +11,7 @@ use App\Models\CertificationInstrumentSubmission;
 use App\Models\CertificationRole;
 use App\Models\Program;
 use App\Models\UserCertificationDuty;
+use App\Services\CertificateProgressService;
 
 function logCertificationFixture(array $f, array $payload): Activity
 {
@@ -193,6 +196,33 @@ test('new roles must be required for the candidate classification and scope', fu
     CertificateRequirement::factory()->for($f['certificate'])->activityCount()->create(['activity_type_id' => $f['type']->id, 'certification_role_id' => $role->id]);
     $activity = logCertificationFixture($f, $payload);
     expect($activity->certificationCandidates->first()->certification_role_id)->toBe($role->id);
+});
+
+test('a same-named role from either certificate credits every certificate that requires it', function () {
+    $this->travelTo(now()->setDate(2026, 10, 26)->startOfDay());
+    $f = certificationActivityFixture();
+    $otherCertificate = Certificate::factory()->forProgram($f['program'])->create();
+    $attendeeA = CertificationRole::factory()->create(['name' => 'Attendee', 'certificate_id' => $f['certificate']->id]);
+    $attendeeB = CertificationRole::factory()->create(['name' => 'Attendee', 'certificate_id' => $otherCertificate->id]);
+    $requirementA = CertificateRequirement::factory()->for($f['certificate'])->activityCount()->create(['activity_type_id' => $f['type']->id, 'certification_role_id' => $attendeeA->id]);
+    $requirementB = CertificateRequirement::factory()->for($otherCertificate)->activityCount()->create(['activity_type_id' => $f['type']->id, 'certification_role_id' => $attendeeB->id]);
+    $bothEnrollmentB = CertificateEnrollment::factory()->create(['certificate_id' => $otherCertificate->id, 'certification_candidate_id' => $f['candidate']->id, 'sponsoring_agreement_id' => $f['agreement']->id]);
+    $onlyB = CertificationCandidate::factory()->create();
+    $f['agreement']->certificationCandidates()->create(['certification_candidate_id' => $onlyB->id, 'program_id' => $f['program']->id]);
+    $onlyBEnrollment = CertificateEnrollment::factory()->create(['certificate_id' => $otherCertificate->id, 'certification_candidate_id' => $onlyB->id, 'sponsoring_agreement_id' => $f['agreement']->id]);
+    $payload = $f['payload'];
+    $payload['certification_candidates'][0]['certification_role_id'] = $attendeeA->id;
+    $payload['certification_candidates'][1] = ['certification_candidate_id' => $onlyB->id, 'agreement_id' => $f['agreement']->id, 'completion_units' => 1, 'certification_role_id' => $attendeeA->id];
+
+    $this->actingAs($f['actor'])->post(route('activities.store'), $payload)->assertSessionHasErrors('certification_candidates.1.certification_role_id');
+
+    $payload['certification_candidates'][1]['certification_role_id'] = $attendeeB->id;
+    logCertificationFixture($f, $payload);
+    $progress = app(CertificateProgressService::class);
+
+    expect($progress->evaluate($f['enrollment']->fresh())['requirements'][$requirementA->id]['count'])->toBe(1)
+        ->and($progress->evaluate($bothEnrollmentB->fresh())['requirements'][$requirementB->id]['count'])->toBe(1)
+        ->and($progress->evaluate($onlyBEnrollment->fresh())['requirements'][$requirementB->id]['count'])->toBe(1);
 });
 
 test('evidence protects a started enrollment from the assignment removal shortcut', function () {
