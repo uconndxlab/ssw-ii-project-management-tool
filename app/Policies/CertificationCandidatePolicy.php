@@ -22,4 +22,10 @@ class CertificationCandidatePolicy
     {
         return app(CertificationAssignmentSyncService::class)->canEditCandidate($user, $candidate);
     }
+
+    /** Deleting wipes the candidate's tags, submissions and certificate history, so only system admins may. */
+    public function delete(User $user, CertificationCandidate $candidate): bool
+    {
+        return $user->access()->isSystemAdmin();
+    }
 }

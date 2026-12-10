@@ -48,6 +48,12 @@ class CertificationCandidate extends Model
         return $this->hasMany(AgreementCertificationCandidate::class);
     }
 
+    /** @return HasMany<ActivityCertificationCandidate, $this> */
+    public function activityTags(): HasMany
+    {
+        return $this->hasMany(ActivityCertificationCandidate::class);
+    }
+
     /** @return HasMany<CertificateEnrollment, $this> */
     public function enrollments(): HasMany
     {

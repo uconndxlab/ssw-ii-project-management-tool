@@ -558,6 +558,18 @@ main {
     margin-top: 0.25rem;
 }
 
+.app-confirm-message + .app-confirm-details {
+    margin-top: 0.5rem;
+}
+
+.app-confirm-type {
+    margin-top: 1rem;
+}
+
+.app-confirm-type strong {
+    overflow-wrap: anywhere;
+}
+
 .app-confirm-record {
     margin: 0 0 0.5rem;
     overflow-wrap: anywhere;

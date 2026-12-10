@@ -1,9 +1,14 @@
 const dialog = document.querySelector('[data-confirm-dialog]');
 const acceptButton = dialog.querySelector('[data-confirm-accept]');
 const approvedButtons = new WeakSet();
+const typeField = dialog.querySelector('[data-confirm-type]');
+const typeInput = typeField.querySelector('input');
+let openCount = 0;
 
 // tone: danger (default), warning or primary. details: optional bullet lines shown under the message.
-window.appConfirm = ({ title, record = '', message = '', details = [], action = 'Continue', cancelLabel = 'Cancel', icon = null, tone = 'danger', trigger = document.activeElement }) => {
+// detailsUrl (opt-in): fetch the bullet lines as JSON `{ details: [...] }` when the dialog opens.
+// typeToConfirm (opt-in): the confirm button stays disabled until this exact text is typed.
+window.appConfirm = ({ title, record = '', message = '', details = [], detailsUrl = null, typeToConfirm = '', action = 'Continue', cancelLabel = 'Cancel', icon = null, tone = 'danger', trigger = document.activeElement }) => {
     if (dialog.open) {
         return Promise.resolve(false);
     }
@@ -11,13 +16,42 @@ window.appConfirm = ({ title, record = '', message = '', details = [], action = 
     const returnFocus = trigger?.closest('.dropdown')?.querySelector('[data-bs-toggle="dropdown"]') ?? trigger;
     const destructive = tone === 'danger';
     const detailList = dialog.querySelector('#app-confirm-details');
+    const showDetails = (lines) => {
+        detailList.replaceChildren(...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
+        detailList.hidden = lines.length === 0;
+    };
+    const thisOpen = ++openCount;
+    let detailsReady = !detailsUrl;
+    const syncAccept = () => {
+        acceptButton.disabled = !detailsReady || (typeToConfirm !== '' && typeInput.value.trim() !== typeToConfirm.trim());
+    };
     dialog.querySelector('#app-confirm-title').textContent = title;
     dialog.querySelector('#app-confirm-record').textContent = record;
     dialog.querySelector('#app-confirm-record').hidden = !record;
     dialog.querySelector('#app-confirm-message').textContent = message;
     dialog.querySelector('#app-confirm-message').hidden = !message;
-    detailList.replaceChildren(...details.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
-    detailList.hidden = details.length === 0;
+    showDetails(detailsUrl ? ['Checking what is linked…'] : details);
+    typeField.hidden = typeToConfirm === '';
+    typeField.querySelector('[data-confirm-type-name]').textContent = typeToConfirm;
+    typeInput.value = '';
+    typeInput.oninput = syncAccept;
+    syncAccept();
+    if (detailsUrl) {
+        fetch(detailsUrl, { headers: { Accept: 'application/json' } })
+            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
+            .then((data) => {
+                if (thisOpen === openCount) {
+                    showDetails(data.details ?? []);
+                    detailsReady = true;
+                    syncAccept();
+                }
+            })
+            .catch(() => {
+                if (thisOpen === openCount) {
+                    showDetails(['Couldn’t check what is linked. Close this and try again.']);
+                }
+            });
+    }
     dialog.querySelector('[data-confirm-icon]').className = `bi ${icon ?? { danger: 'bi-trash3', warning: 'bi-exclamation-triangle' }[tone] ?? 'bi-files'}`;
     dialog.classList.toggle('app-confirm-dialog--primary', tone === 'primary');
     dialog.classList.toggle('app-confirm-dialog--warning', tone === 'warning');
@@ -37,7 +71,7 @@ window.appConfirm = ({ title, record = '', message = '', details = [], action = 
 
         document.body.classList.add('app-confirm-open');
         dialog.showModal();
-        dialog.querySelector('[value="cancel"]').focus();
+        (typeToConfirm ? typeInput : dialog.querySelector('[value="cancel"]')).focus();
     });
 };
 
@@ -66,6 +100,8 @@ document.addEventListener('submit', async (event) => {
         title: button.dataset.confirmTitle,
         record: button.dataset.confirmRecord,
         message: button.dataset.confirmMessage,
+        detailsUrl: button.dataset.confirmDetailsUrl,
+        typeToConfirm: button.dataset.confirmType,
         action: button.dataset.confirmAction,
         tone: button.dataset.confirmTone,
         trigger: button,

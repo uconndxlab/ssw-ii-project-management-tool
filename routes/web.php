@@ -94,8 +94,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/certification-tools/{path?}', fn (?string $path = null) => redirect('/certification-instruments'.($path ? '/'.$path : '').(request()->getQueryString() ? '?'.request()->getQueryString() : ''), 301))->where('path', '.*');
     Route::resource('certification-instruments', CertificationInstrumentController::class)->except(['show']);
     Route::resource('certificates', CertificateController::class);
+    Route::get('/certification-candidates/{certificationCandidate}/delete-impact', [CertificationCandidateController::class, 'deleteImpact'])->name('certification-candidates.delete-impact');
     Route::resource('certification-candidates', CertificationCandidateController::class)
-        ->only(['index', 'show', 'edit', 'update'])
+        ->only(['index', 'show', 'edit', 'update', 'destroy'])
         ->parameters(['certification-candidates' => 'certificationCandidate']);
     Route::get('/certificate-enrollments/{certificateEnrollment}/history', [CertificateLifecycleController::class, 'editHistory'])->name('certificate-enrollments.history.edit');
     Route::put('/certificate-enrollments/{certificateEnrollment}/history', [CertificateLifecycleController::class, 'updateHistory'])->name('certificate-enrollments.history.update');

@@ -7,7 +7,11 @@
         </div>
         <p id="app-confirm-record" class="app-confirm-record"></p>
         <p id="app-confirm-message" class="app-confirm-message"></p>
-        <ul id="app-confirm-details" class="app-confirm-details" hidden></ul>
+        <ul id="app-confirm-details" class="app-confirm-details" aria-live="polite" hidden></ul>
+        <div class="app-confirm-type" data-confirm-type hidden>
+            <label for="app-confirm-type-input" class="form-label">Type <strong data-confirm-type-name></strong> to confirm</label>
+            <input type="text" id="app-confirm-type-input" class="form-control" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </div>
     </div>
     <form method="dialog" class="app-confirm-actions">
         <button type="submit" class="btn btn-outline-secondary" value="cancel" autofocus>Cancel</button>
