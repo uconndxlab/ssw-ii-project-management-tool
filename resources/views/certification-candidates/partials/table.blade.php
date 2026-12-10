@@ -53,8 +53,18 @@
                                 @can('update', $candidate)
                                 <a href="{{ route('certification-candidates.edit', $candidate) }}" class="dropdown-item"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Edit candidate</a>
                                 @endcan
+                                @can('delete', $candidate)
+                                <hr class="dropdown-divider">
+                                @include('certification-candidates.partials.delete-button', ['formId' => 'candidate-'.$candidate->id.'-delete'])
+                                @endcan
                             </div>
                         </div>
+                        @can('delete', $candidate)
+                        <form id="candidate-{{ $candidate->id }}-delete" method="POST" action="{{ route('certification-candidates.destroy', $candidate) }}" class="d-none">
+                            @csrf
+                            @method('DELETE')
+                        </form>
+                        @endcan
                     </td>
                 </tr>
                 @empty

@@ -118,6 +118,26 @@ class LoggingFieldController extends Controller
     }
 
     /**
+     * Names that differ only in case or punctuation ("Reason for delay:" vs "Reason for delay") share a slug,
+     * which is unique in the database, so check it here instead of letting the insert fail.
+     */
+    private function validateSlugIsFree(\Illuminate\Validation\Validator $validator, mixed $name, ?int $ignoreId = null): void
+    {
+        if ($validator->errors()->has('name') || ! is_string($name)) {
+            return;
+        }
+
+        $existingName = LoggingField::query()
+            ->where('slug', Str::slug($name))
+            ->when($ignoreId !== null, fn (Builder $query) => $query->whereKeyNot($ignoreId))
+            ->value('name');
+
+        if ($existingName !== null) {
+            $validator->errors()->add('name', "This name is too close to the existing logging field “{$existingName}”. Use a different name.");
+        }
+    }
+
+    /**
      * @param  Builder<LoggingField>  $query
      * @param  'asc'|'desc'  $direction
      */
@@ -207,6 +227,7 @@ class LoggingFieldController extends Controller
         ]);
 
         $validator->after(function ($validator) use ($request) {
+            $this->validateSlugIsFree($validator, $request->input('name'));
             ProjectProgramScope::validateModeSelection(
                 $validator,
                 $request->input('program_scope_mode', ProgramScopeMode::All->value),
@@ -341,7 +362,8 @@ class LoggingFieldController extends Controller
             'program_ids.*' => ['distinct', 'exists:programs,id'],
         ]);
 
-        $validator->after(function ($validator) use ($request) {
+        $validator->after(function ($validator) use ($request, $loggingField) {
+            $this->validateSlugIsFree($validator, $request->input('name'), $loggingField->id);
             ProjectProgramScope::validateModeSelection(
                 $validator,
                 $request->input('program_scope_mode', ProgramScopeMode::All->value),

@@ -15,12 +15,14 @@ class ActivityActionLogService
         ActivityAction $action,
         ?Activity $related = null,
         ?User $user = null,
+        ?string $note = null,
     ): ActivityActionLog {
         return ActivityActionLog::query()->create([
             'activity_id' => $activity->id,
             'user_id' => ($user ?? Auth::user())?->id,
             'action' => $action,
             'related_activity_id' => $related?->id,
+            'note' => $note,
         ]);
     }
 }

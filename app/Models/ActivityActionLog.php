@@ -18,6 +18,7 @@ class ActivityActionLog extends Model
         'user_id',
         'action',
         'related_activity_id',
+        'note',
     ];
 
     protected function casts(): array
