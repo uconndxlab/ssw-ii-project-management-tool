@@ -575,6 +575,23 @@ class UserAccess
     }
 
     /**
+     * Activity lists also include every activity on an agreement you can view. Opening one still needs
+     * applyActivityVisibility() (ActivityPolicy::view).
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    public function applyActivityListVisibility(Builder $query): Builder
+    {
+        if ($this->hasSystemView()) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $builder) => $this->applyActivityVisibility($builder)
+            ->orWhereHas('agreements', fn (Builder $agreements) => $this->applyAgreementVisibility($agreements)));
+    }
+
+    /**
      * Shared by list visibility and My role projections. Optional ids narrow a privilege to its named scope.
      *
      * @param  list<int>|null  $programIds

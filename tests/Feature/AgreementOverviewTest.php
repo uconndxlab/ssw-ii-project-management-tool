@@ -101,7 +101,7 @@ it('stretches the monthly timeline and includes restricted activities in its tot
     expect(array_sum(array_column($timeline['buckets'], 'count')))->toBe(2);
     expect(array_column($timeline['buckets'], 'key'))->toBe(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08']);
     expect($timeline['today_offset'])->toBe(195 / 243); // Jan 1 → Jul 15 of a Jan 1 → Sep 1 range
-    expect($overview->restrictedActivityCount())->toBe(1)->toBe($agreement->activities()->count() - $agreement->activities()->visibleTo($user)->count());
+    expect($overview->restrictedActivityCount())->toBe(1); // $user cannot view the agreement, so the other activity stays hidden
 });
 
 it('uses monthly buckets through 24 months and quarterly buckets beyond', function (string $end, string $granularity, int $count) {

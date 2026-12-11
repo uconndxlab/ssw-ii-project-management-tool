@@ -66,8 +66,9 @@ class ActivityController extends Controller
             $this->authorize('view', Agreement::query()->findOrFail($request->integer('agreement_id')));
         }
 
+        // Lists include every activity on an agreement you can view; rows link only where you can open the activity.
         $query = Activity::query()
-            ->visibleTo($this->actor())
+            ->tap(fn ($builder) => $this->actor()->access()->applyActivityListVisibility($builder))
             ->with(['agreements.organizations', 'agreements.states', 'user', 'participants:id', 'subActivity', 'activityType', 'organizations', 'states', 'programs.projects']);
 
         // Search

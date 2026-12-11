@@ -23,9 +23,11 @@
                     <th class="text-nowrap">
                         <x-table-sort-link column="date" label="Date" :sort="$s" :direction="$d" :url="$url('date')" :target="$activityTarget" :push-url="!$embedded" />
                     </th>
-                    <th>
-                        <x-table-sort-link column="agreement" label="Agreement" :sort="$s" :direction="$d" :url="$url('agreement')" :target="$activityTarget" :push-url="!$embedded" />
-                    </th>
+                    @unless($agreementContext)
+                        <th>
+                            <x-table-sort-link column="agreement" label="Agreement" :sort="$s" :direction="$d" :url="$url('agreement')" :target="$activityTarget" :push-url="!$embedded" />
+                        </th>
+                    @endunless
                     <th>
                         <x-table-sort-link column="activity_type" label="Activity Type" :sort="$s" :direction="$d" :url="$url('activity_type')" :target="$activityTarget" :push-url="!$embedded" />
                     </th>
@@ -50,8 +52,9 @@
             <tbody>
                 @forelse($activities as $activity)
                 <tr>
+                    @php $canView = $activity->isLinkable(); @endphp
                     <td class="text-nowrap app-card-lead">
-                        @if($activity->isLinkable())
+                        @if($canView)
                             <a href="{{ route('activities.show', $activity) }}" class="app-link--strong app-row-link">{{ $activity->engagement_date->format('M d, Y') }}</a>
                         @else
                             {{ $activity->engagement_date->format('M d, Y') }}
@@ -60,17 +63,19 @@
                             <x-status-badge :active="false" inactive-label="Cancelled" tone="danger" class="ms-1" />
                         @endif
                     </td>
-                    <td data-label="Agreement">
-                        <x-table-badge-list
-                            kind="agreement"
-                            :items="$activity->agreements->map(fn ($agreement) => [
-                                'name' => $agreement->name,
-                                'href' => $agreement->isLinkable() ? route('agreements.show', $agreement) : null,
-                            ])"
-                            href-key="href"
-                            container-class="app-chip-list app-chip-list--primary"
-                        />
-                    </td>
+                    @unless($agreementContext)
+                        <td data-label="Agreement">
+                            <x-table-badge-list
+                                kind="agreement"
+                                :items="$activity->agreements->map(fn ($agreement) => [
+                                    'name' => $agreement->name,
+                                    'href' => $agreement->isLinkable() ? route('agreements.show', $agreement) : null,
+                                ])"
+                                href-key="href"
+                                container-class="app-chip-list app-chip-list--primary"
+                            />
+                        </td>
+                    @endunless
                     <td data-label="Type">
                         <span class="app-tag">{{ $activity->classificationLabel() }}</span>
                     </td>
@@ -99,10 +104,13 @@
                             $canDuplicate = auth()->user()->can('duplicate', $activity);
                             $canEditCertification = $activity->certification_candidates_count > 0 && auth()->user()->access()->isCertificationCoachOnActivity($activity);
                         @endphp
+                        @if($canView || $canUpdate || $canDelete || $canEditCertification)
                         <div class="dropdown app-row-actions d-inline-block">
                             <button type="button" class="btn btn-sm btn-link app-row-actions-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Activity actions for {{ $activity->engagement_date->format('M d, Y') }}"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
                             <div class="dropdown-menu dropdown-menu-end">
-                            <a href="{{ route('activities.show', $activity) }}" class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>View activity</a>
+                            @if($canView)
+                                <a href="{{ route('activities.show', $activity) }}" class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>View activity</a>
+                            @endif
                             <x-activity-action-log-button :activity="$activity" menu />
                             @if($canUpdate)
                                 <a href="{{ route('activities.edit', $activity) }}" class="dropdown-item"><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Edit activity</a>
@@ -132,6 +140,7 @@
                             @endif
                             </div>
                         </div>
+                        @endif
                         @if($canDuplicate)
                             <form id="{{ $actionKey }}-duplicate" method="POST" action="{{ route('activities.duplicate', $activity) }}" class="d-none">
                                 @csrf
@@ -146,7 +155,7 @@
                     </td>
                 </tr>
                 @empty
-                <x-table-empty :colspan="$agreementContext ? 9 : 8" plural="activities" :index-route="$embedded ? null : 'activities.index'">
+                <x-table-empty :colspan="8" plural="activities" :index-route="$embedded ? null : 'activities.index'">
                     <p class="text-muted mb-2">No activities found.</p>
                     <a href="{{ route('activities.create') }}" class="btn btn-sm btn-primary">Log Activity</a>
                 </x-table-empty>
