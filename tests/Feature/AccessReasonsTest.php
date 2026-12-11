@@ -184,7 +184,7 @@ test('reason overflow follows the house menu pattern with one tag and a complete
     expect(Blade::render('<x-access-reason-list />'))->toContain('<span class="text-muted">—</span>');
 });
 
-test('embedded activity tables retain agreements and my role for agreement and candidate contexts', function (string $context) {
+test('embedded activity tables keep my role and show agreements only outside the agreement tab', function (string $context) {
     $actor = createSystemAdmin();
     $agreement = Agreement::factory()->create();
     $activity = Activity::factory()->create();
@@ -196,8 +196,11 @@ test('embedded activity tables retain agreements and my role for agreement and c
         $query = ['embedded' => 1, 'certification_candidate_id' => $candidate->id];
     }
 
-    $this->actingAs($actor)->withHeader('HX-Request', 'true')->get(route('activities.index', $query))
-        ->assertOk()->assertSee('data-label="Agreement"', false)->assertSee('My role')->assertSee($agreement->name)->assertSee('System admin');
+    $response = $this->actingAs($actor)->withHeader('HX-Request', 'true')->get(route('activities.index', $query))
+        ->assertOk()->assertSee('My role')->assertSee('System admin');
+    $context === 'candidate'
+        ? $response->assertSee('data-label="Agreement"', false)->assertSee($agreement->name)
+        : $response->assertDontSee('data-label="Agreement"', false);
 })->with(['agreement', 'candidate']);
 
 test('index query count stays fixed from two to eight rows including my role tags', function (string $class, string $route, string $profile) {

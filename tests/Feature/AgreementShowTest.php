@@ -4,6 +4,8 @@ use App\Models\Activity;
 use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\Organization;
+use App\Models\User;
+use App\Support\AgreementOverview;
 
 it('shows agreement sections and reporting downloads to system admins', function () {
     $agreement = Agreement::factory()->create();
@@ -60,26 +62,31 @@ it('filters sorts and pages the embedded list within its agreement', function ()
         ->assertSee('data-table-filter-ignore="embedded,agreement_id"', false)
         ->assertDontSee('hx-push-url="true"', false)
         ->assertDontSee('Filter by agreement')
-        ->assertSee('data-label="Agreement"', false);
+        ->assertDontSee('data-label="Agreement"', false);
 
     $this->get(route('activities.index', $parameters + ['page' => 2]), ['HX-Request' => 'true'])
         ->assertOk()
         ->assertViewHas('activities', fn ($activities) => $activities->count() === 2 && $activities->currentPage() === 2);
 });
 
-it('keeps embedded activity visibility identical to the activities index', function () {
-    [, $program] = createProjectWithProgram();
-    $agreement = Agreement::factory()->hasAttached($program)->create();
-    $viewer = createProgramViewer($program);
-    Activity::factory()->count(2)->hasAttached($agreement)->hasAttached($program)->create();
-    $this->actingAs($viewer);
-    $index = $this->get(route('activities.index', ['agreement_id' => $agreement->id]));
-    $index->assertOk();
-    $expectedIds = $index->viewData('activities')->pluck('id')->all();
+it('lists every agreement activity to agreement staff on both activity lists but links only the ones they can view', function () {
+    $staff = User::factory()->create();
+    $agreement = Agreement::factory()->hasAttached($staff)->create();
+    $own = Activity::factory()->for($staff)->hasAttached($agreement)->create();
+    $others = Activity::factory()->hasAttached($agreement)->create();
+    Activity::factory()->create();
 
-    $this->get(route('activities.index', ['embedded' => 1, 'agreement_id' => $agreement->id]), ['HX-Request' => 'true'])
-        ->assertOk()
-        ->assertViewHas('activities', fn ($activities) => $activities->pluck('id')->all() === $expectedIds);
+    $response = $this->actingAs($staff)
+        ->get(route('activities.index', ['embedded' => 1, 'agreement_id' => $agreement->id]), ['HX-Request' => 'true']);
+
+    $response->assertOk()
+        ->assertViewHas('activities', fn ($activities) => $activities->pluck('id')->sort()->values()->all() === [$own->id, $others->id])
+        ->assertSee('href="'.route('activities.show', $own).'"', false)
+        ->assertDontSee('href="'.route('activities.show', $others).'"', false);
+    $this->get(route('activities.show', $others))->assertForbidden();
+    $this->get(route('activities.index'))
+        ->assertViewHas('activities', fn ($activities) => $activities->pluck('id')->sort()->values()->all() === [$own->id, $others->id]);
+    expect((new AgreementOverview($agreement, $staff))->restrictedActivityCount())->toBe(0);
 });
 
 it('links viewable organizations and shows restricted organization names in embedded agreement activities', function () {
@@ -97,7 +104,6 @@ it('links viewable organizations and shows restricted organization names in embe
     $response->assertOk()
         ->assertSee('sort=organization', false)
         ->assertSee('data-label="Organizations"', false)
-        ->assertSee('data-label="Agreement"', false)
         ->assertSee($visible->name)
         ->assertSee('href="'.route('organizations.show', $visible).'"', false)
         ->assertSee($restricted->name)

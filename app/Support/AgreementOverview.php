@@ -191,7 +191,7 @@ final class AgreementOverview
 
     public function restrictedActivityCount(): int
     {
-        return max(0, $this->agreement->activities()->count() - $this->agreement->activities()->visibleTo($this->actor)->count());
+        return max(0, $this->agreement->activities()->count() - $this->actor->access()->applyActivityListVisibility($this->agreement->activities()->getQuery())->count());
     }
 
     /** @return Collection<int, array{user: User, teams: list<string>, is_pi: bool, href: ?string}> */
