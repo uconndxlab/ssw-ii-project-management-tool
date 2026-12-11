@@ -78,7 +78,7 @@ it('gates candidate name links independently from the agreement', function (bool
     }
 })->with([true, false]);
 
-it('shows restricted activity and certificate badges without exposing their names', function () {
+it('hides no activities from agreement members and shows restricted certificate badges without names', function () {
     [, $program] = createProjectWithProgram();
     [, $otherProgram] = createProjectWithProgram();
     $agreement = Agreement::factory()->hasAttached($program)->hasAttached($otherProgram)->create();
@@ -90,7 +90,7 @@ it('shows restricted activity and certificate badges without exposing their name
     $member = User::factory()->create();
     $agreement->users()->attach($member);
     $this->actingAs($member)->get(route('agreements.show', $agreement))->assertOk()
-        ->assertSee("You don't have access to 1 activity", false)->assertSee('1 restricted');
+        ->assertDontSee("You don't have access to 1 activity", false)->assertDontSee('1 restricted');
     $this->actingAs(createProgramViewer($program))->get(route('agreements.show', $agreement))->assertOk()
         ->assertSee("You don't have access to 1 certificate", false)->assertSee('1 restricted')->assertDontSee('Restricted certificate name');
 });
