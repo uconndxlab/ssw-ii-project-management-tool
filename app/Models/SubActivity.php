@@ -6,6 +6,7 @@ use App\Enums\ProgramScopeMode;
 use App\Models\Concerns\HasProgramScope;
 use App\Models\Concerns\VisibleToUser;
 use App\Models\Contracts\HasPrograms;
+use App\Support\TextSort;
 use Database\Factories\SubActivityFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -67,7 +68,7 @@ class SubActivity extends Model implements HasPrograms
             ->withPivot('is_required', 'sort_order')
             ->withTimestamps()
             ->orderBy('sub_activity_logging_field_assignments.sort_order', 'asc')
-            ->orderBy('name', 'asc');
+            ->orderBy(TextSort::lower('name'), 'asc');
     }
 
     /** @return BelongsToMany<Program, $this> */

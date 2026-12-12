@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\State;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,11 +28,11 @@ class StateController extends Controller
 
         switch ($sort) {
             case 'organizations':
-                $query->orderBy('organizations_count', $direction)->orderBy('name', 'asc');
+                $query->orderBy('organizations_count', $direction)->orderBy(TextSort::lower('name'), 'asc');
                 break;
 
             case 'agreements':
-                $query->orderBy('agreements_count', $direction)->orderBy('name', 'asc');
+                $query->orderBy('agreements_count', $direction)->orderBy(TextSort::lower('name'), 'asc');
                 break;
 
             case 'created':
@@ -40,7 +41,7 @@ class StateController extends Controller
 
             case 'name':
             default:
-                $query->orderBy('name', $direction);
+                $query->orderBy(TextSort::lower('name'), $direction);
                 break;
         }
 
@@ -99,7 +100,7 @@ class StateController extends Controller
                 $staffMembersMap[$user->id]->via_agreements->push($agreement->name);
             }
         }
-        $staffMembers = collect($staffMembersMap)->sortBy('name');
+        $staffMembers = collect($staffMembersMap)->sortBy('name', SORT_STRING | SORT_FLAG_CASE);
 
         $recentActivities = $state->activities()
             ->visibleTo($this->actor())

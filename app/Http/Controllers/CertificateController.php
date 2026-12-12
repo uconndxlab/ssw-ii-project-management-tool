@@ -23,6 +23,7 @@ use App\Support\Authorization\CertificateProgressAccess;
 use App\Support\Authorization\ScopeSync;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,8 +77,8 @@ class CertificateController extends Controller
         $direction = $request->input('direction', 'asc') === 'desc' ? 'desc' : 'asc';
 
         match ($sort) {
-            'active' => $query->orderBy('certificates.active', $direction)->orderBy('certificates.name'),
-            default => $query->orderBy('certificates.sort_order')->orderBy('certificates.name', $direction),
+            'active' => $query->orderBy('certificates.active', $direction)->orderBy(TextSort::lower('certificates.name')),
+            default => $query->orderBy('certificates.sort_order')->orderBy(TextSort::lower('certificates.name'), $direction),
         };
 
         $certificates = $query->paginate(TablePagination::perPage($request))->withQueryString();
@@ -86,8 +87,8 @@ class CertificateController extends Controller
             return view('admin.certificates.partials.table', compact('certificates', 'sort', 'direction'));
         }
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         return view('admin.certificates.index', compact(
             'certificates',
@@ -274,24 +275,24 @@ class CertificateController extends Controller
      */
     private function sharedFormData(?Certificate $certificate = null): array
     {
-        $contactFamilies = ContactFamily::orderBy('sort_order')->orderBy('name')->get();
-        $activityTypes = ActivityType::orderBy('sort_order')->orderBy('name')->get();
+        $contactFamilies = ContactFamily::orderBy('sort_order')->orderBy(TextSort::lower('name'))->get();
+        $activityTypes = ActivityType::orderBy('sort_order')->orderBy(TextSort::lower('name'))->get();
         $subActivities = SubActivity::query()
             ->where(fn ($query) => $query->active()->orWhereIn('id', $certificate?->requirements()->pluck('sub_activity_id') ?? []))
-            ->orderBy('sort_order')->orderBy('name')->get();
+            ->orderBy('sort_order')->orderBy(TextSort::lower('name'))->get();
         $certificationInstruments = CertificationInstrument::query()
             ->where(fn ($query) => $query->notRetired()->orWhereIn('id', $certificate?->requirements()->pluck('certification_instrument_id') ?? []))
             ->visibleTo($this->actor())
             ->with(['dimensions.options', 'programs:id'])
             ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
         $globalRoles = CertificationRole::whereNull('certificate_id')->orderBy('sort_order')->get();
         $otherCertificatesQuery = Certificate::query()->visibleTo($this->actor());
         if ($certificate !== null) {
             $otherCertificatesQuery->whereKeyNot($certificate->id);
         }
-        $otherCertificates = $otherCertificatesQuery->orderBy('name')->get(['id', 'name']);
+        $otherCertificates = $otherCertificatesQuery->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         return compact('contactFamilies', 'activityTypes', 'subActivities', 'certificationInstruments', 'globalRoles', 'otherCertificates');
     }

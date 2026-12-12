@@ -40,7 +40,7 @@
                     collapsible
                     class="w-100"
                 >
-                    @forelse($state->organizations->sortBy('name') as $org)
+                    @forelse($state->organizations->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $org)
                         <x-relationship-list-item
                             :href="route('organizations.show', $org)"
                             :title="$org->name"
@@ -61,7 +61,7 @@
                     collapsible
                     class="w-100"
                 >
-                    @forelse($state->agreements->sortBy('name') as $agreement)
+                    @forelse($state->agreements->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $agreement)
                         <x-relationship-list-item
                             :href="$agreement->isLinkable() ? route('agreements.show', $agreement) : null"
                             :title="$agreement->name"

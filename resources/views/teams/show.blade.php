@@ -18,7 +18,7 @@
                     <div><dt>Agreements</dt><dd>{{ $team->agreements->count() }}</dd></div>
                 </dl>
                 <x-relationship-scroll-panel title="Agreements" kind="agreement" :count="$team->agreements->count()" collapsible collapsed class="mt-3">
-                    @foreach($team->agreements->sortBy('name') as $agreement)
+                    @foreach($team->agreements->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $agreement)
                         <x-relationship-ledger-row :title="$agreement->name" :href="$agreement->isLinkable() ? route('agreements.show', $agreement) : null" />
                     @endforeach
                 </x-relationship-scroll-panel>

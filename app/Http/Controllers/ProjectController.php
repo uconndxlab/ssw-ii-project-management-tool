@@ -9,6 +9,7 @@ use App\Models\Program;
 use App\Models\Project;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,16 +40,16 @@ class ProjectController extends Controller
 
         switch ($sort) {
             case 'status':
-                $query->orderBy('active', $direction)->orderBy('name', 'asc');
+                $query->orderBy('active', $direction)->orderBy(TextSort::lower('name'), 'asc');
                 break;
 
             case 'programs':
-                $query->orderBy('programs_count', $direction)->orderBy('name', 'asc');
+                $query->orderBy('programs_count', $direction)->orderBy(TextSort::lower('name'), 'asc');
                 break;
 
             case 'name':
             default:
-                $query->orderBy('name', $direction);
+                $query->orderBy(TextSort::lower('name'), $direction);
                 break;
         }
 
@@ -108,7 +109,7 @@ class ProjectController extends Controller
         $agreements = $programs
             ->flatMap(fn ($program) => $program->agreementsForDisplay())
             ->unique('id')
-            ->sortBy('name')
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
             ->values();
 
         /** @var Collection<int, Organization> $organizations */
@@ -117,7 +118,7 @@ class ProjectController extends Controller
             ->flatMap(fn ($o) => $o->states)
             ->merge($agreements->flatMap(fn ($a) => $a->states))
             ->unique('id')
-            ->sortBy('name');
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE);
 
         return view('projects.show', compact('project', 'recentActivities', 'agreements', 'states'));
     }

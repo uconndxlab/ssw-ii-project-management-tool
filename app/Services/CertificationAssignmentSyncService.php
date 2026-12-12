@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Support\Authorization\CertificationAccess;
 use App\Support\CarbonDate;
 use App\Support\ProjectProgramScope;
+use App\Support\TextSort;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -51,7 +52,7 @@ class CertificationAssignmentSyncService
             ->visibleTo($actor)
             ->with('programs:id')
             ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get()
             ->filter(fn (Certificate $certificate) => ProjectProgramScope::scopedEntityVisibleToCertificatePrograms(
                 $certificate->program_scope_mode,
@@ -81,7 +82,7 @@ class CertificationAssignmentSyncService
         return User::query()->active()->whereIn('id', $userIds)
             ->visibleTo($actor)
             ->with(['certificationDuties', 'programs'])
-            ->orderBy('name')->get();
+            ->orderBy(TextSort::lower('name'))->get();
     }
 
     /**
@@ -92,7 +93,7 @@ class CertificationAssignmentSyncService
      */
     public function reachableCandidates(User $actor): Collection
     {
-        $query = CertificationCandidate::query()->active()->orderBy('name');
+        $query = CertificationCandidate::query()->active()->orderBy(TextSort::lower('name'));
 
         if (! $actor->access()->isSystemAdmin()) {
             $query->whereHas(

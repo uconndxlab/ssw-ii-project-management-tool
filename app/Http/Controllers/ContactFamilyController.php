@@ -12,6 +12,7 @@ use App\Models\Project;
 use App\Support\Authorization\ScopeSync;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -60,8 +61,8 @@ class ContactFamilyController extends Controller
             return view('admin.contact-families.partials.table', compact('contactFamilies', 'sort', 'direction'));
         }
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         return view('admin.contact-families.index', compact(
             'contactFamilies',
@@ -79,12 +80,12 @@ class ContactFamilyController extends Controller
     private function applyContactFamilyIndexSort(Builder $query, string $sort, string $direction): void
     {
         match ($sort) {
-            'name' => $query->orderBy('contact_families.name', $direction),
-            'activity_types' => $query->orderBy('activity_types_count', $direction)->orderBy('contact_families.name'),
-            'active' => $query->orderBy('contact_families.active', $direction)->orderBy('contact_families.name'),
-            'projects' => $query->orderByRaw($this->minContactFamilyProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('contact_families.name'),
-            'programs' => $query->orderByRaw($this->minContactFamilyProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('contact_families.name'),
-            default => $query->orderBy('contact_families.sort_order', $direction)->orderBy('contact_families.name'),
+            'name' => $query->orderBy(TextSort::lower('contact_families.name'), $direction),
+            'activity_types' => $query->orderBy('activity_types_count', $direction)->orderBy(TextSort::lower('contact_families.name')),
+            'active' => $query->orderBy('contact_families.active', $direction)->orderBy(TextSort::lower('contact_families.name')),
+            'projects' => $query->orderByRaw($this->minContactFamilyProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('contact_families.name')),
+            'programs' => $query->orderByRaw($this->minContactFamilyProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('contact_families.name')),
+            default => $query->orderBy('contact_families.sort_order', $direction)->orderBy(TextSort::lower('contact_families.name')),
         };
     }
 
@@ -94,7 +95,7 @@ class ContactFamilyController extends Controller
     private function minContactFamilyProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM projects p
             INNER JOIN program_project pp ON pp.project_id = p.id
             INNER JOIN contact_family_program cfp ON cfp.program_id = pp.program_id AND cfp.contact_family_id = contact_families.id
@@ -107,7 +108,7 @@ class ContactFamilyController extends Controller
     private function minContactFamilyProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM programs p
             INNER JOIN contact_family_program cfp ON cfp.program_id = p.id AND cfp.contact_family_id = contact_families.id
         ), '')";

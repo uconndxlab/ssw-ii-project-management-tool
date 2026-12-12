@@ -74,7 +74,7 @@
             }
 
             if ($usesTeamExpansion) {
-                $teamUserNames = $team->users->sortBy('name')->pluck('name')->values()->all();
+                $teamUserNames = $team->users->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->pluck('name')->values()->all();
                 $groupedUserIds = $groupedUserIds->merge($team->users->pluck('id')->map(fn ($id) => (int) $id));
             } else {
                 $teamUserNames = $assignedUserIds

@@ -7,6 +7,7 @@ use App\Models\Concerns\HasProgramScope;
 use App\Models\Concerns\VisibleToUser;
 use App\Models\Contracts\HasPrograms;
 use App\Models\Pivots\AgreementLoggingFieldPivot;
+use App\Support\TextSort;
 use Database\Factories\LoggingFieldFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -99,7 +100,7 @@ class LoggingField extends Model implements HasPrograms
      */
     public function scopeOrdered(Builder $query): Builder
     {
-        return $query->orderBy('sort_order', 'asc')->orderBy('name', 'asc');
+        return $query->orderBy('sort_order', 'asc')->orderBy(TextSort::lower('name'), 'asc');
     }
 
     /**
@@ -173,6 +174,7 @@ class LoggingField extends Model implements HasPrograms
             'decimal' => 'Decimal',
             'text' => 'Text',
             'textarea' => 'Textarea',
+            'date' => 'Date',
             self::FIELD_TYPE_CHECKBOX => 'Checkbox',
             self::FIELD_TYPE_MULTISELECT => 'Multiselect',
             self::FIELD_TYPE_SELECT => 'Select',

@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Support\Authorization\ScopeSync;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -99,9 +100,9 @@ class LoggingFieldController extends Controller
 
         $loggingFields = $query->paginate(TablePagination::perPage($request))->withQueryString();
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterContactFamilies = ContactFamily::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterContactFamilies = ContactFamily::query()->orderBy('sort_order')->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         if ($request->header('HX-Request')) {
             return view('logging-fields.partials.table', compact('loggingFields', 'sort', 'direction'));
@@ -144,18 +145,18 @@ class LoggingFieldController extends Controller
     private function applyLoggingFieldIndexSort(Builder $query, string $sort, string $direction): void
     {
         match ($sort) {
-            'name' => $query->orderBy('logging_fields.name', $direction),
-            'field_type' => $query->orderBy('logging_fields.field_type', $direction)->orderBy('logging_fields.name'),
+            'name' => $query->orderBy(TextSort::lower('logging_fields.name'), $direction),
+            'field_type' => $query->orderBy('logging_fields.field_type', $direction)->orderBy(TextSort::lower('logging_fields.name')),
             'availability' => $query->orderBy('logging_fields.available_in_agreements', $direction)
                 ->orderBy('logging_fields.available_in_contact_families', $direction)
                 ->orderBy('logging_fields.available_in_activities', $direction)
                 ->orderBy('logging_fields.available_in_sub_activities', $direction)
-                ->orderBy('logging_fields.name'),
-            'is_active' => $query->orderBy('logging_fields.is_active', $direction)->orderBy('logging_fields.name'),
-            'sort_order' => $query->orderBy('logging_fields.sort_order', $direction)->orderBy('logging_fields.name'),
-            'projects' => $query->orderByRaw($this->minLoggingFieldProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('logging_fields.name'),
-            'programs' => $query->orderByRaw($this->minLoggingFieldProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('logging_fields.name'),
-            default => $query->orderBy('logging_fields.sort_order', $direction)->orderBy('logging_fields.name'),
+                ->orderBy(TextSort::lower('logging_fields.name')),
+            'is_active' => $query->orderBy('logging_fields.is_active', $direction)->orderBy(TextSort::lower('logging_fields.name')),
+            'sort_order' => $query->orderBy('logging_fields.sort_order', $direction)->orderBy(TextSort::lower('logging_fields.name')),
+            'projects' => $query->orderByRaw($this->minLoggingFieldProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('logging_fields.name')),
+            'programs' => $query->orderByRaw($this->minLoggingFieldProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('logging_fields.name')),
+            default => $query->orderBy('logging_fields.sort_order', $direction)->orderBy(TextSort::lower('logging_fields.name')),
         };
     }
 
@@ -165,7 +166,7 @@ class LoggingFieldController extends Controller
     private function minLoggingFieldProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM projects p
             INNER JOIN program_project pp ON pp.project_id = p.id
             INNER JOIN logging_field_program lfp ON lfp.program_id = pp.program_id AND lfp.logging_field_id = logging_fields.id
@@ -178,7 +179,7 @@ class LoggingFieldController extends Controller
     private function minLoggingFieldProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM programs p
             INNER JOIN logging_field_program lfp ON lfp.program_id = p.id AND lfp.logging_field_id = logging_fields.id
         ), '')";
@@ -488,7 +489,7 @@ class LoggingFieldController extends Controller
         ] as $key => [$records, $label, $route]) {
             $visible = [];
             $scopeRecords = [];
-            foreach ($records->sortBy('name') as $record) {
+            foreach ($records->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $record) {
                 $scope = [
                     'id' => $record->id,
                     'scope_mode' => ProjectProgramScope::normalizeMode($record->program_scope_mode, $record::class)->value,

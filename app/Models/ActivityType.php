@@ -6,6 +6,7 @@ use App\Enums\ProgramScopeMode;
 use App\Models\Concerns\HasProgramScope;
 use App\Models\Concerns\VisibleToUser;
 use App\Models\Contracts\HasPrograms;
+use App\Support\TextSort;
 use Database\Factories\ActivityTypeFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -57,7 +58,7 @@ class ActivityType extends Model implements HasPrograms
     /** @return HasMany<SubActivity, $this> */
     public function subActivities(): HasMany
     {
-        return $this->hasMany(SubActivity::class)->orderBy('sort_order')->orderBy('name');
+        return $this->hasMany(SubActivity::class)->orderBy('sort_order')->orderBy(TextSort::lower('name'));
     }
 
     /** @return HasMany<Activity, $this> */
@@ -73,7 +74,7 @@ class ActivityType extends Model implements HasPrograms
             ->withPivot('is_required', 'sort_order')
             ->withTimestamps()
             ->orderBy('activity_type_logging_field_assignments.sort_order', 'asc')
-            ->orderBy('name', 'asc');
+            ->orderBy(TextSort::lower('name'), 'asc');
     }
 
     /** @return BelongsToMany<Program, $this> */

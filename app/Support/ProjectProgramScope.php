@@ -92,7 +92,7 @@ class ProjectProgramScope
                     $query->orWhereIn('id', $existingProjectIds);
                 }
             })
-            ->orderBy('name');
+            ->orderBy(TextSort::lower('name'));
 
         $constrainPrograms = function ($query) use ($existingProgramIds) {
             $query->where(function ($programQuery) use ($existingProgramIds) {
@@ -101,7 +101,7 @@ class ProjectProgramScope
                 if ($existingProgramIds !== []) {
                     $programQuery->orWhereIn('programs.id', $existingProgramIds);
                 }
-            })->orderBy('programs.name');
+            })->orderBy(TextSort::lower('programs.name'));
         };
 
         if (! $access->isSystemAdmin()) {
@@ -138,7 +138,7 @@ class ProjectProgramScope
                     $query->whereIn('programs.id', $allowedProgramIds);
                 }
 
-                $query->orderBy('programs.name');
+                $query->orderBy(TextSort::lower('programs.name'));
             };
         }
 
@@ -372,7 +372,7 @@ class ProjectProgramScope
         return Program::query()
             ->whereHas('projects', fn ($query) => $query->whereKey($project->id))
             ->whereDoesntHave('projects', fn ($query) => $query->where('projects.id', '!=', $project->id))
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
     }
 
@@ -518,7 +518,7 @@ class ProjectProgramScope
         }
 
         $programOptions = collect($programsById)
-            ->sortBy(fn ($program) => $program['name'])
+            ->sortBy(fn ($program) => mb_strtolower($program['name']))
             ->values()
             ->map(function ($program) use ($programBadgeClass, $selectedProjectIds, $scopeProjects) {
                 $contextProjectIds = collect($program['projectIds'])

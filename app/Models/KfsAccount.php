@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Pivots\AgreementOrganizationKfsAccountPivot;
+use App\Support\TextSort;
 use Database\Factories\KfsAccountFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,7 +28,7 @@ class KfsAccount extends Model
      */
     public function scopeOrdered(Builder $query): Builder
     {
-        return $query->orderBy('number', 'asc');
+        return $query->orderBy(TextSort::lower('number'));
     }
 
     /** @return BelongsToMany<Agreement, $this> */

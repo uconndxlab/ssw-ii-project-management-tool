@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Authorization\ScopeSync;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -63,8 +64,8 @@ class TeamController extends Controller
 
         $teams = $query->paginate(TablePagination::perPage($request))->withQueryString();
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         if ($request->header('HX-Request')) {
             return view('teams.partials.table', compact('teams', 'sort', 'direction'));
@@ -81,10 +82,10 @@ class TeamController extends Controller
     {
         match ($sort) {
             'members' => $query->orderBy('users_count', $direction),
-            'active' => $query->orderBy('teams.active', $direction)->orderBy('teams.name', 'asc'),
+            'active' => $query->orderBy('teams.active', $direction)->orderBy(TextSort::lower('teams.name'), 'asc'),
             'projects' => $query->orderByRaw($this->minTeamProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
             'programs' => $query->orderByRaw($this->minTeamProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
-            default => $query->orderBy('teams.name', $direction),
+            default => $query->orderBy(TextSort::lower('teams.name'), $direction),
         };
     }
 
@@ -94,7 +95,7 @@ class TeamController extends Controller
     private function minTeamProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM projects p
             INNER JOIN program_project pp ON pp.project_id = p.id
             INNER JOIN team_program tp ON tp.program_id = pp.program_id AND tp.team_id = teams.id
@@ -107,7 +108,7 @@ class TeamController extends Controller
     private function minTeamProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM programs p
             INNER JOIN team_program tp ON tp.program_id = p.id AND tp.team_id = teams.id
         ), '')";
@@ -118,7 +119,7 @@ class TeamController extends Controller
         // Admin-only authorization
         $this->authorize('create', Team::class);
 
-        $users = User::query()->active()->orderBy('name', 'asc')->get();
+        $users = User::query()->active()->orderBy(TextSort::lower('name'), 'asc')->get();
         $projects = ProjectProgramScope::assignableProjectsWithProgramsFor($this->actor());
 
         return view('teams.create', compact('users', 'projects'));
@@ -236,7 +237,7 @@ class TeamController extends Controller
         // Admin-only authorization
         $this->authorize('update', $team);
 
-        $users = User::query()->active()->orderBy('name', 'asc')->get();
+        $users = User::query()->active()->orderBy(TextSort::lower('name'), 'asc')->get();
         $projects = ProjectProgramScope::assignableProjectsWithProgramsFor($this->actor(), $team);
         $team->load(['users', 'programs.projects']);
 
