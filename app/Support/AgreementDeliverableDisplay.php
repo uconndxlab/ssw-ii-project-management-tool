@@ -249,15 +249,15 @@ class AgreementDeliverableDisplay
                                                 ->values(),
                                         ];
                                     })
-                                    ->sortBy(fn (array $group) => $group['program_label'])
+                                    ->sortBy(fn (array $group) => mb_strtolower($group['program_label']))
                                     ->values(),
                             ];
                         })
-                        ->sortBy(fn (array $group) => $group['activity_type_label'])
+                        ->sortBy(fn (array $group) => mb_strtolower($group['activity_type_label']))
                         ->values(),
                 ];
             })
-            ->sortBy(fn (array $group) => $group['contact_family_label'])
+            ->sortBy(fn (array $group) => mb_strtolower($group['contact_family_label']))
             ->values();
     }
 
@@ -620,7 +620,7 @@ class AgreementDeliverableDisplay
                     ];
                 })
                 ->filter()
-                ->sortBy(fn (array $row) => $row['user']->name)
+                ->sortBy(fn (array $row) => mb_strtolower($row['user']->name))
                 ->values();
 
             $groupedUserIds = $groupedUserIds->merge($rows->pluck('user_id'));
@@ -646,7 +646,7 @@ class AgreementDeliverableDisplay
                     'recommended_target' => self::resolveUserPivotTarget($deliverable, (int) $user->id),
                 ];
             })
-            ->sortBy(fn (array $row) => $row['user']->name)
+            ->sortBy(fn (array $row) => mb_strtolower($row['user']->name))
             ->values();
 
         if ($standaloneRows->isNotEmpty()) {
@@ -687,12 +687,12 @@ class AgreementDeliverableDisplay
             $members = $agreementTeam !== null ? $agreementTeam->users : collect();
 
             if ($deliverable->user_grouping_mode === 'joint') {
-                $teamUsers = $members->sortBy('name')->values();
+                $teamUsers = $members->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
             } else {
                 $teamUsers = $assignedUsers
                     ->filter(fn (User $user) => (int) ($user->pivot->source_team_id ?? 0) === (int) $team->id
                         || $members->contains('id', $user->id))
-                    ->sortBy('name')
+                    ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
                     ->values();
             }
 
@@ -713,7 +713,7 @@ class AgreementDeliverableDisplay
                 $agreementMemberUserIds
             ))
             ->reject(fn (User $user) => $groupedUserIds->contains($user->id))
-            ->sortBy('name')
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
             ->values();
 
         if ($standaloneUsers->isNotEmpty()) {
@@ -777,7 +777,7 @@ class AgreementDeliverableDisplay
                     ];
                 })
                 ->filter()
-                ->sortBy(fn (array $row) => $row['user']->name)
+                ->sortBy(fn (array $row) => mb_strtolower($row['user']->name))
                 ->values();
 
             $groupedUserIds = $groupedUserIds->merge($rows->pluck('user_id'));
@@ -808,7 +808,7 @@ class AgreementDeliverableDisplay
                     'source_assignment_type' => $user->pivot?->source_team_id ? 'team' : 'user',
                 ];
             })
-            ->sortBy(fn (array $row) => $row['user']->name)
+            ->sortBy(fn (array $row) => mb_strtolower($row['user']->name))
             ->values();
 
         if ($standaloneRows->isNotEmpty()) {
@@ -989,7 +989,7 @@ class AgreementDeliverableDisplay
             })
             ->filter()
             ->filter(fn (array $row) => (float) $row['completed_value'] > 0)
-            ->sortBy(fn (array $row) => $row['user']->name ?? '')
+            ->sortBy(fn (array $row) => mb_strtolower($row['user']->name ?? ''))
             ->values();
     }
 
@@ -1133,7 +1133,7 @@ class AgreementDeliverableDisplay
                 ];
             })
             ->filter()
-            ->sortBy(fn (array $summary) => $summary['user']->name)
+            ->sortBy(fn (array $summary) => mb_strtolower($summary['user']->name))
             ->values();
     }
 

@@ -14,7 +14,7 @@
             'search' => $normalizeKfs($account->number),
         ])
         ->unique('value')
-        ->sortBy('label')
+        ->sortBy('label', SORT_STRING | SORT_FLAG_CASE)
         ->values();
 @endphp
 

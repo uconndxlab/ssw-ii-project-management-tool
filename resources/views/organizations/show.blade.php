@@ -52,7 +52,7 @@
             collapsible
             :collapsed="true"
             class="mt-3">
-            @forelse($organization->states->sortBy('name') as $state)
+            @forelse($organization->states->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $state)
                 <x-relationship-ledger-row
                     :title="$state->name"
                     :href="route('states.show', $state)"
@@ -66,7 +66,7 @@
         </x-relationship-scroll-panel>
 
         <x-relationship-scroll-panel title="Associated users" kind="user" :count="$organization->users->count()" collapsible collapsed class="mt-3">
-            @foreach($organization->users->sortBy('name') as $user)
+            @foreach($organization->users->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $user)
                 <x-relationship-ledger-row :title="$user->name" :href="\App\Support\UserProfileLink::route($user)" :subtitle="$user->email" />
             @endforeach
         </x-relationship-scroll-panel>

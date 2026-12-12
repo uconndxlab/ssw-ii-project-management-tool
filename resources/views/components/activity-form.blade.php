@@ -225,7 +225,7 @@
     $availableProjects = $agreements
         ->flatMap(fn ($agreement) => $agreement->projects)
         ->unique('id')
-        ->sortBy('name')
+        ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
         ->values();
     $savedParticipantIds = $isEditMode && $activity
         ? $activity->participants
@@ -293,7 +293,7 @@
         $participantOptions = $participantOptions
             ->concat($historicalParticipantOptions)
             ->unique('value')
-            ->sortBy('label')
+            ->sortBy('label', SORT_STRING | SORT_FLAG_CASE)
             ->values();
     }
 

@@ -44,6 +44,8 @@ class AgreementDuplicationService
                 'extension_end_date' => $source->extension_end_date,
                 'time_tracking_mode' => $source->time_tracking_mode,
                 'require_payor' => $source->require_payor,
+                'coi_required' => $source->coi_required,
+                'coi_approved' => $source->coi_approved,
                 'require_payee' => $source->require_payee,
             ]);
 

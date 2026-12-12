@@ -330,7 +330,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     groupedUserIds.add(String(memberId));
 
                     return userName(memberId);
-                }).filter(Boolean).sort();
+                }).filter(Boolean).sort(function (left, right) { return left.localeCompare(right, undefined, { sensitivity: 'base' }); });
             } else {
                 teamUserNames = assignedUserIds
                     .filter(function (userId) { return memberIds.map(String).includes(String(userId)); })
@@ -340,7 +340,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         return userName(userId);
                     })
                     .filter(Boolean)
-                    .sort();
+                    .sort(function (left, right) { return left.localeCompare(right, undefined, { sensitivity: 'base' }); });
             }
 
             groups.push({ team_name: teamName, users: teamUserNames });
@@ -350,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function () {
             .filter(function (userId) { return !groupedUserIds.has(String(userId)); })
             .map(function (userId) { return userName(userId); })
             .filter(Boolean)
-            .sort();
+            .sort(function (left, right) { return left.localeCompare(right, undefined, { sensitivity: 'base' }); });
 
         if (standaloneUsers.length > 0) {
             groups.push({ team_name: null, users: standaloneUsers });

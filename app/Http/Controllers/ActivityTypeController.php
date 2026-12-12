@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Support\Authorization\ScopeSync;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -79,10 +80,10 @@ class ActivityTypeController extends Controller
         }
 
         $contactFamilies = ContactFamily::query()->orderBy('sort_order', 'asc')
-            ->orderBy('name', 'asc')
+            ->orderBy(TextSort::lower('name'), 'asc')
             ->get(['id', 'name']);
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         if ($request->header('HX-Request') === 'true' && $request->input('partial') === 'filters') {
             return view('admin.activity-types.partials.filters', compact(
@@ -114,39 +115,39 @@ class ActivityTypeController extends Controller
             case 'contact_family':
                 $query->join('contact_families', 'activity_types.contact_family_id', '=', 'contact_families.id')
                     ->select('activity_types.*')
-                    ->orderBy('contact_families.name', $direction)
+                    ->orderBy(TextSort::lower('contact_families.name'), $direction)
                     ->orderBy('contact_families.sort_order', $direction)
-                    ->orderBy('activity_types.name', $direction);
+                    ->orderBy(TextSort::lower('activity_types.name'), $direction);
                 break;
 
             case 'duration_days':
                 $query->orderBy('activity_types.duration_days', $direction)
-                    ->orderBy('activity_types.name');
+                    ->orderBy(TextSort::lower('activity_types.name'));
                 break;
 
             case 'duration_hours':
                 $query->orderBy('activity_types.duration_hours', $direction)
-                    ->orderBy('activity_types.name');
+                    ->orderBy(TextSort::lower('activity_types.name'));
                 break;
 
             case 'active':
                 $query->orderBy('activity_types.active', $direction)
-                    ->orderBy('activity_types.name');
+                    ->orderBy(TextSort::lower('activity_types.name'));
                 break;
 
             case 'projects':
                 $query->orderByRaw($this->minActivityTypeProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))
-                    ->orderBy('activity_types.name');
+                    ->orderBy(TextSort::lower('activity_types.name'));
                 break;
 
             case 'programs':
                 $query->orderByRaw($this->minActivityTypeProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))
-                    ->orderBy('activity_types.name');
+                    ->orderBy(TextSort::lower('activity_types.name'));
                 break;
 
             case 'name':
             default:
-                $query->orderBy('activity_types.name', $direction);
+                $query->orderBy(TextSort::lower('activity_types.name'), $direction);
                 break;
         }
     }
@@ -157,7 +158,7 @@ class ActivityTypeController extends Controller
     private function minActivityTypeProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM projects p
             INNER JOIN program_project pp ON pp.project_id = p.id
             INNER JOIN activity_type_program atp ON atp.program_id = pp.program_id AND atp.activity_type_id = activity_types.id
@@ -170,7 +171,7 @@ class ActivityTypeController extends Controller
     private function minActivityTypeProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM programs p
             INNER JOIN activity_type_program atp ON atp.program_id = p.id AND atp.activity_type_id = activity_types.id
         ), '')";
@@ -179,7 +180,7 @@ class ActivityTypeController extends Controller
     public function create(): View
     {
         $this->authorize('create', ActivityType::class);
-        $contactFamilies = ContactFamily::query()->orderBy('sort_order', 'asc')->orderBy('name', 'asc')->get();
+        $contactFamilies = ContactFamily::query()->orderBy('sort_order', 'asc')->orderBy(TextSort::lower('name'), 'asc')->get();
         $activityTypeLoggingFields = LoggingField::active()
             ->ordered()
             ->where('available_in_activities', true)
@@ -241,7 +242,7 @@ class ActivityTypeController extends Controller
     public function edit(ActivityType $activityType): View
     {
         $this->authorize('update', $activityType);
-        $contactFamilies = ContactFamily::query()->orderBy('sort_order', 'asc')->orderBy('name', 'asc')->get();
+        $contactFamilies = ContactFamily::query()->orderBy('sort_order', 'asc')->orderBy(TextSort::lower('name'), 'asc')->get();
         $activityTypeLoggingFields = LoggingField::active()
             ->ordered()
             ->where('available_in_activities', true)
@@ -341,7 +342,7 @@ class ActivityTypeController extends Controller
         $query = ActivityType::query()->where('contact_family_id', $contactFamilyId)
             ->where('active', true)
             ->orderBy('sort_order')
-            ->orderBy('name');
+            ->orderBy(TextSort::lower('name'));
 
         if ($agreementIds->isNotEmpty()) {
             $deliverables = AgreementDeliverable::query()

@@ -6,6 +6,7 @@ use App\Enums\ProgramScopeMode;
 use App\Models\Concerns\HasProgramScope;
 use App\Models\Concerns\VisibleToUser;
 use App\Models\Contracts\HasPrograms;
+use App\Support\TextSort;
 use Database\Factories\ContactFamilyFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -46,7 +47,7 @@ class ContactFamily extends Model implements HasPrograms
     /** @return HasMany<ActivityType, $this> */
     public function activityTypes(): HasMany
     {
-        return $this->hasMany(ActivityType::class)->orderBy('sort_order')->orderBy('name');
+        return $this->hasMany(ActivityType::class)->orderBy('sort_order')->orderBy(TextSort::lower('name'));
     }
 
     /** @return BelongsToMany<LoggingField, $this> */
@@ -56,7 +57,7 @@ class ContactFamily extends Model implements HasPrograms
             ->withPivot('is_required', 'sort_order')
             ->withTimestamps()
             ->orderBy('contact_family_logging_field_assignments.sort_order', 'asc')
-            ->orderBy('name', 'asc');
+            ->orderBy(TextSort::lower('name'), 'asc');
     }
 
     /** @return BelongsToMany<LoggingField, $this> */

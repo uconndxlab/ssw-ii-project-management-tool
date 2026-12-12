@@ -275,7 +275,7 @@ class User extends Authenticatable implements HasPrograms
                 $teamOnlyProjects->put($project->id, $project);
             }
         }
-        $teamOnlyProjects = $teamOnlyProjects->sortBy('name')->values();
+        $teamOnlyProjects = $teamOnlyProjects->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
 
         $teamOnlyPrograms = collect();
         foreach ($this->teams as $team) {
@@ -286,7 +286,7 @@ class User extends Authenticatable implements HasPrograms
                 $teamOnlyPrograms->put($program->id, $program);
             }
         }
-        $teamOnlyPrograms = $teamOnlyPrograms->sortBy('name')->values();
+        $teamOnlyPrograms = $teamOnlyPrograms->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
 
         $viaTeamAgreements = [];
         foreach ($this->teams as $team) {
@@ -307,18 +307,18 @@ class User extends Authenticatable implements HasPrograms
 
         $viaTeamAgreementRows = collect($viaTeamAgreements)
             ->map(function (array $row) {
-                $row['teams'] = $row['teams']->unique('id')->sortBy('name')->values();
+                $row['teams'] = $row['teams']->unique('id')->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
 
                 return $row;
             })
-            ->sortBy(fn (array $row) => $row['agreement']->name)
+            ->sortBy(fn (array $row) => mb_strtolower($row['agreement']->name))
             ->values();
 
         $allProjects = $directProjects->merge($teamOnlyProjects)->unique('id');
         $allPrograms = $directPrograms->merge($teamOnlyPrograms)->unique('id');
         $allAgreements = $directAgreements->merge($viaTeamAgreementRows->pluck('agreement'))->unique('id');
 
-        $indexProjects = $directProjects->sortBy('name')->map(fn ($project) => [
+        $indexProjects = $directProjects->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->map(fn ($project) => [
             'model' => $project,
             'viaTeam' => false,
             'teamNames' => null,
@@ -328,7 +328,7 @@ class User extends Authenticatable implements HasPrograms
             'teamNames' => $this->teamsProvidingRelation('projects', $project->id)->pluck('name')->join(', '),
         ]))->values();
 
-        $indexPrograms = $directPrograms->sortBy('name')->map(fn ($program) => [
+        $indexPrograms = $directPrograms->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->map(fn ($program) => [
             'model' => $program,
             'viaTeam' => false,
             'teamNames' => null,
@@ -340,9 +340,9 @@ class User extends Authenticatable implements HasPrograms
 
         return [
             'direct' => [
-                'projects' => $directProjects->sortBy('name')->values(),
-                'programs' => $directPrograms->sortBy('name')->values(),
-                'agreements' => $directAgreements->sortBy('name')->values(),
+                'projects' => $directProjects->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values(),
+                'programs' => $directPrograms->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values(),
+                'agreements' => $directAgreements->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values(),
             ],
             'viaTeams' => [
                 'projects' => $teamOnlyProjects,
@@ -371,6 +371,6 @@ class User extends Authenticatable implements HasPrograms
     {
         return $this->teams->filter(function ($team) use ($relation, $entityId) {
             return $team->{$relation}->contains('id', $entityId);
-        })->sortBy('name')->values();
+        })->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
     }
 }

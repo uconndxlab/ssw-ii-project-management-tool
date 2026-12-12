@@ -15,6 +15,7 @@ use App\Support\Authorization\ScopeSync;
 use App\Support\CarbonDate;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -88,9 +89,9 @@ class OrganizationController extends Controller
             return view('organizations.partials.table', compact('organizations', 'sort', 'direction'));
         }
 
-        $states = State::orderBy('name', 'asc')->get(['id', 'name']);
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $states = State::orderBy(TextSort::lower('name'), 'asc')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         // HTMX: filters only
         if ($request->header('HX-Request') === 'true' && $request->input('partial') === 'filters') {
@@ -145,7 +146,7 @@ class OrganizationController extends Controller
                 $teamMembersMap[$user->id]->via_agreements->push($agreement->name);
             }
         }
-        $teamMembers = collect($teamMembersMap)->sortBy('name');
+        $teamMembers = collect($teamMembersMap)->sortBy('name', SORT_STRING | SORT_FLAG_CASE);
 
         // YTD activities
         $ytdActivities = $allActivities->filter(fn ($e) => CarbonDate::parse($e->engagement_date)?->year === now()->year);
@@ -180,9 +181,9 @@ class OrganizationController extends Controller
     public function create(): View
     {
         $this->authorize('create', Organization::class);
-        $states = State::orderBy('name', 'asc')->get();
+        $states = State::orderBy(TextSort::lower('name'), 'asc')->get();
         $projects = ProjectProgramScope::assignableProjectsWithProgramsFor($this->actor());
-        $users = User::query()->active()->orderBy('name', 'asc')->get();
+        $users = User::query()->active()->orderBy(TextSort::lower('name'), 'asc')->get();
 
         return view('organizations.create', compact('states', 'projects', 'users'));
     }
@@ -218,9 +219,9 @@ class OrganizationController extends Controller
     {
         $this->authorize('update', $organization);
         $organization->load(['states', 'programs.projects', 'users', 'contacts'])->loadCount('agreements');
-        $states = State::orderBy('name', 'asc')->get();
+        $states = State::orderBy(TextSort::lower('name'), 'asc')->get();
         $projects = ProjectProgramScope::assignableProjectsWithProgramsFor($this->actor(), $organization);
-        $users = User::query()->active()->orderBy('name', 'asc')->get();
+        $users = User::query()->active()->orderBy(TextSort::lower('name'), 'asc')->get();
 
         return view('organizations.edit', compact('organization', 'states', 'projects', 'users'));
     }
@@ -358,7 +359,7 @@ class OrganizationController extends Controller
                     $query->where('organizations.id', '!=', $organization->id);
                 }
             })
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get(['id', 'name']);
 
         if ($overlappingStates->isEmpty()) {
@@ -428,14 +429,14 @@ class OrganizationController extends Controller
     private function applyOrganizationIndexSort(Builder $query, string $sort, string $direction): void
     {
         match ($sort) {
-            'po' => $query->orderByRaw("COALESCE(organizations.po_number, '')".($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('organizations.name', 'asc'),
-            'states' => $query->orderByRaw($this->minOrganizationStateNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('organizations.name', 'asc'),
-            'projects' => $query->orderByRaw($this->minOrganizationProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('organizations.name', 'asc'),
-            'programs' => $query->orderByRaw($this->minOrganizationProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('organizations.name', 'asc'),
-            'status', 'active' => $query->orderBy('organizations.active', $direction)->orderBy('organizations.name', 'asc'),
-            'agreements' => $query->orderBy('agreements_count', $direction)->orderBy('organizations.name', 'asc'),
-            'created' => $query->orderBy('organizations.created_at', $direction)->orderBy('organizations.name', 'asc'),
-            default => $query->orderBy('organizations.name', $direction),
+            'po' => $query->orderByRaw("COALESCE(organizations.po_number, '')".($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('organizations.name'), 'asc'),
+            'states' => $query->orderByRaw($this->minOrganizationStateNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('organizations.name'), 'asc'),
+            'projects' => $query->orderByRaw($this->minOrganizationProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('organizations.name'), 'asc'),
+            'programs' => $query->orderByRaw($this->minOrganizationProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('organizations.name'), 'asc'),
+            'status', 'active' => $query->orderBy('organizations.active', $direction)->orderBy(TextSort::lower('organizations.name'), 'asc'),
+            'agreements' => $query->orderBy('agreements_count', $direction)->orderBy(TextSort::lower('organizations.name'), 'asc'),
+            'created' => $query->orderBy('organizations.created_at', $direction)->orderBy(TextSort::lower('organizations.name'), 'asc'),
+            default => $query->orderBy(TextSort::lower('organizations.name'), $direction),
         };
     }
 
@@ -445,7 +446,7 @@ class OrganizationController extends Controller
     private function minOrganizationStateNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(s.name)
+            SELECT MIN(LOWER(s.name))
             FROM states s
             INNER JOIN organization_state os ON os.state_id = s.id AND os.organization_id = organizations.id
         ), '')";
@@ -457,7 +458,7 @@ class OrganizationController extends Controller
     private function minOrganizationProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM projects p
             INNER JOIN program_project pp ON pp.project_id = p.id
             INNER JOIN organization_program op ON op.program_id = pp.program_id AND op.organization_id = organizations.id
@@ -470,7 +471,7 @@ class OrganizationController extends Controller
     private function minOrganizationProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM programs p
             INNER JOIN organization_program op ON op.program_id = p.id AND op.organization_id = organizations.id
         ), '')";

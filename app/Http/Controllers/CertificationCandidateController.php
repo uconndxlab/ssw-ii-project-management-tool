@@ -17,6 +17,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Services\ActivityActionLogService;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -69,15 +70,15 @@ class CertificationCandidateController extends Controller
         }
         $sort = in_array($request->input('sort'), ['name', 'start_date', 'active'], true) ? $request->input('sort') : 'name';
         $direction = $request->input('direction') === 'desc' ? 'desc' : 'asc';
-        $candidates = $query->orderBy($sort, $direction)->orderBy('id')->paginate(TablePagination::perPage($request))->withQueryString();
+        $candidates = ($sort === 'name' ? $query->orderBy(TextSort::lower('name'), $direction) : $query->orderBy($sort, $direction))->orderBy('id')->paginate(TablePagination::perPage($request))->withQueryString();
         $rows = $this->rowData($candidates->getCollection(), $actor);
         if ($request->header('HX-Request')) {
             return view('certification-candidates.partials.table', compact('candidates', 'rows', 'sort', 'direction'));
         }
-        $filterCertificates = Certificate::query()->visibleTo($actor)->orderBy('name')->get();
-        $filterPrograms = Program::query()->visibleTo($actor)->orderBy('name')->get();
-        $filterProjects = Project::query()->visibleTo($actor)->orderBy('name')->get();
-        $filterCoaches = User::query()->whereIn('id', CertificateEnrollment::query()->where(fn (Builder $enrollments) => $this->visibleEnrollments($enrollments, $actor))->select('supervising_coach_user_id'))->orderBy('name')->get();
+        $filterCertificates = Certificate::query()->visibleTo($actor)->orderBy(TextSort::lower('name'))->get();
+        $filterPrograms = Program::query()->visibleTo($actor)->orderBy(TextSort::lower('name'))->get();
+        $filterProjects = Project::query()->visibleTo($actor)->orderBy(TextSort::lower('name'))->get();
+        $filterCoaches = User::query()->whereIn('id', CertificateEnrollment::query()->where(fn (Builder $enrollments) => $this->visibleEnrollments($enrollments, $actor))->select('supervising_coach_user_id'))->orderBy(TextSort::lower('name'))->get();
 
         return view('certification-candidates.index', compact('candidates', 'rows', 'sort', 'direction', 'filterCertificates', 'filterPrograms', 'filterProjects', 'filterCoaches'));
     }

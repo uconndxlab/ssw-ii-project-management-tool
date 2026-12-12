@@ -9,6 +9,7 @@ use App\Support\Authorization\ScopeSync;
 use App\Support\Authorization\UserAccess;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class ProgramController extends Controller
 
         switch ($sort) {
             case 'status':
-                $query->orderBy('active', $direction)->orderBy('name', 'asc');
+                $query->orderBy('active', $direction)->orderBy(TextSort::lower('name'), 'asc');
                 break;
 
             case 'created':
@@ -48,7 +49,7 @@ class ProgramController extends Controller
 
             case 'name':
             default:
-                $query->orderBy('name', $direction);
+                $query->orderBy(TextSort::lower('name'), $direction);
                 break;
         }
 
@@ -127,9 +128,9 @@ class ProgramController extends Controller
             ->flatMap(fn ($o) => $o->states)
             ->merge($agreements->flatMap(fn ($a) => $a->states))
             ->unique('id')
-            ->sortBy('name');
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE);
 
-        $organizations = $program->organizations->sortBy('name');
+        $organizations = $program->organizations->sortBy('name', SORT_STRING | SORT_FLAG_CASE);
 
         $activityCount = $program->activities()->count();
 
@@ -215,7 +216,7 @@ class ProgramController extends Controller
     {
         $access = UserAccess::for($this->actor());
 
-        $query = Project::query()->orderBy('name');
+        $query = Project::query()->orderBy(TextSort::lower('name'));
 
         if ($access->isSystemAdmin()) {
             $programId = $program?->id;

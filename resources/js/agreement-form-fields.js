@@ -211,3 +211,16 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     refreshAgreementScope();
 });
+
+document.addEventListener('DOMContentLoaded', function () {
+    const requiredSwitch = document.querySelector('[data-coi-required] input[type="checkbox"]');
+    const approvedField = document.querySelector('[data-coi-approved]');
+
+    if (!requiredSwitch || !approvedField) {
+        return;
+    }
+
+    requiredSwitch.addEventListener('change', function () {
+        approvedField.hidden = !requiredSwitch.checked;
+    });
+});
