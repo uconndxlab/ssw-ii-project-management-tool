@@ -4495,6 +4495,309 @@ a.app-row-link:focus-visible::after {
     overflow-wrap: anywhere;
 }
 
+/* Agreement report builder. Paper sheets sit on the canvas; chrome stays in the app shell. */
+.report-builder-shell {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.report-builder-shell ::selection {
+    background: var(--app-accent-press);
+    color: var(--app-ink);
+}
+
+.report-builder-bar {
+    position: sticky;
+    top: var(--app-topbar-height, 0px);
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 0;
+    background: var(--bs-body-bg);
+    border-bottom: 1px solid var(--app-line);
+}
+
+.report-builder-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 0.2rem;
+    color: var(--app-accent);
+    font-size: 0.8125rem;
+    text-decoration: none;
+}
+
+.report-builder-back:hover,
+.report-builder-back:focus-visible {
+    color: var(--app-accent-ink);
+}
+
+.report-builder-period,
+.report-builder-status {
+    color: var(--app-muted);
+    font-size: 0.8125rem;
+}
+
+.report-builder-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+}
+
+.report-builder-bar-actions,
+.report-paper-chrome-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.report-builder-workspace {
+    display: grid;
+    grid-template-columns: minmax(16rem, 18rem) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+    min-width: 0;
+}
+
+.report-builder-rail {
+    position: sticky;
+    top: calc(var(--app-topbar-height, 0px) + 5.75rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    max-height: calc(100dvh - var(--app-topbar-height, 0px) - 7rem);
+    padding: 0.75rem;
+    overflow: auto;
+    background: var(--bs-body-bg);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: var(--app-card-shadow);
+}
+
+.report-builder-canvas {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+    max-width: 100%;
+    padding-bottom: 2rem;
+}
+
+.report-add-menu {
+    width: min(22rem, calc(100vw - 2rem));
+    max-height: min(24rem, 70dvh);
+    overflow: auto;
+}
+
+.report-add-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    white-space: normal;
+}
+
+.report-add-option .bi {
+    margin-top: 0.15rem;
+    color: var(--app-accent);
+}
+
+.report-add-option-copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    gap: 0.1rem;
+}
+
+.report-add-option-description,
+.report-add-option-added,
+.report-outline-subtitle {
+    color: var(--app-muted);
+    font-size: 0.75rem;
+}
+
+.report-add-option-added {
+    margin-left: auto;
+}
+
+.report-outline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.report-outline-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem;
+    border-radius: var(--bs-border-radius);
+}
+
+.report-outline-item.is-active {
+    background: var(--app-accent-subtle);
+}
+
+.report-outline-jump {
+    flex: 1 1 7rem;
+    min-width: 0;
+    padding: 0.2rem 0.35rem;
+    color: var(--app-ink);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--bs-border-radius-sm);
+}
+
+.report-outline-label,
+.report-outline-subtitle {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.report-outline-label {
+    font-weight: 600;
+}
+
+.report-outline-actions {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.report-outline-icon,
+.report-outline-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: var(--app-ink);
+    background: transparent;
+    border: 0;
+    border-radius: var(--bs-border-radius-sm);
+}
+
+.report-outline-icon:hover,
+.report-outline-handle:hover,
+.report-outline-jump:hover {
+    background: var(--app-surface-inset);
+}
+
+.report-outline-icon:disabled {
+    opacity: 0.35;
+}
+
+.report-outline-icon-danger {
+    color: var(--bs-danger);
+}
+
+.report-outline-icon:focus-visible,
+.report-outline-handle:focus-visible,
+.report-outline-jump:focus-visible,
+.report-builder-back:focus-visible {
+    outline: var(--app-ring);
+    outline-offset: 2px;
+}
+
+.report-paper-sheet {
+    width: min(8.5in, 100%);
+    min-height: 11in;
+    max-width: 100%;
+    margin-inline: auto;
+    background: var(--bs-body-bg);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: var(--app-card-shadow);
+    scroll-margin-top: 5.5rem;
+}
+
+.report-paper-sheet--landscape {
+    width: min(11in, 100%);
+    min-height: 8.5in;
+}
+
+.report-paper-sheet.is-active {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 4px;
+}
+
+.report-paper-chrome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    color: var(--app-muted);
+    font-size: 0.8125rem;
+    border-bottom: 1px solid var(--app-line);
+}
+
+.report-paper-scope {
+    padding: 14mm;
+    overflow-x: auto;
+}
+
+.report-paper-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 11in;
+}
+
+.report-paper-empty p {
+    max-width: 38rem;
+    margin: 0;
+    color: var(--app-muted);
+}
+
+.report-drawer-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.report-drawer-nav .form-select {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+@media (max-width: 991.98px) {
+    .report-builder-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .report-builder-rail {
+        position: static;
+        max-height: none;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .report-builder-bar-actions,
+    .report-builder-bar-actions form,
+    .report-builder-bar-actions .btn {
+        width: 100%;
+    }
+}
+
 @media (max-width: 767.98px) {
     .app-access-reasons {
         flex-wrap: wrap;

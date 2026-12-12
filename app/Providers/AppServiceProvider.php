@@ -5,6 +5,15 @@ namespace App\Providers;
 use App\Models\User;
 use App\Support\Authorization\HydratedRecordIds;
 use App\Support\NightwatchSqlMessage;
+use App\Support\Reports\Modules\CertificationProgressModule;
+use App\Support\Reports\Modules\ContactDetailsModule;
+use App\Support\Reports\Modules\ContactListModule;
+use App\Support\Reports\Modules\ContactsByProviderModule;
+use App\Support\Reports\Modules\DeliverablePageModule;
+use App\Support\Reports\Modules\ImplementationSupportModule;
+use App\Support\Reports\Modules\StrengthsActionItemsModule;
+use App\Support\Reports\Modules\TitlePageModule;
+use App\Support\Reports\ReportModuleRegistry;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +30,19 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(HydratedRecordIds::class);
+        $this->app->singleton(ReportModuleRegistry::class, function (): ReportModuleRegistry {
+            $registry = new ReportModuleRegistry;
+            $registry->register(new TitlePageModule);
+            $registry->register(new DeliverablePageModule);
+            $registry->register(new ImplementationSupportModule);
+            $registry->register(new CertificationProgressModule);
+            $registry->register(new ContactsByProviderModule);
+            $registry->register(new StrengthsActionItemsModule);
+            $registry->register(new ContactListModule);
+            $registry->register(new ContactDetailsModule);
+
+            return $registry;
+        });
     }
 
     /**
@@ -54,7 +76,7 @@ class AppServiceProvider extends ServiceProvider
         Route::patterns(array_fill_keys([
             'activity', 'activity_type', 'agreement', 'agreementId', 'attachment', 'award',
             'certificate', 'certificateEnrollment', 'certificationCandidate', 'certification_instrument', 'contact_family',
-            'fieldId', 'logging_field', 'organization', 'program', 'project', 'requirement',
+            'fieldId', 'logging_field', 'organization', 'program', 'project', 'report', 'reportRequest', 'requirement',
             'state', 'team', 'user',
         ], '[0-9]+'));
     }

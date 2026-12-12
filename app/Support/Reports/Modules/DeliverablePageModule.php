@@ -1,0 +1,375 @@
+<?php
+
+namespace App\Support\Reports\Modules;
+
+use App\Models\Activity;
+use App\Models\ActivityType;
+use App\Models\Agreement;
+use App\Models\AgreementDeliverable;
+use App\Models\DeliverableContribution;
+use App\Models\SubActivity;
+use App\Support\ActivityTypeDuration;
+use App\Support\Reports\Contracts\ReportModule;
+use App\Support\Reports\MonthAxis;
+use App\Support\Reports\ReportContext;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+class DeliverablePageModule implements ReportModule
+{
+    use InterpretsReportConfig;
+
+    public function key(): string
+    {
+        return 'deliverable';
+    }
+
+    public function label(): string
+    {
+        return 'Deliverable Progress';
+    }
+
+    public function description(): string
+    {
+        return 'Contracted target, completion progress, and monthly activity matrix for one deliverable.';
+    }
+
+    public function icon(): string
+    {
+        return 'bi-bar-chart-steps';
+    }
+
+    public function allowsMultiple(): bool
+    {
+        return true;
+    }
+
+    public function orientation(): string
+    {
+        return 'landscape';
+    }
+
+    public function supports(Model $reportable): bool
+    {
+        return $reportable instanceof Agreement;
+    }
+
+    public function defaultConfig(ReportContext $context): array
+    {
+        $firstId = $context->agreement()->deliverables()
+            ->whereNull('retired_at')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->value('id');
+
+        return [
+            'deliverable_id' => is_numeric($firstId) ? (int) $firstId : null,
+            'heading_override' => '',
+            'window_start' => '',
+            'window_end' => '',
+            'show_breakdown_rows' => true,
+        ];
+    }
+
+    public function sanitizeConfig(array $config, ReportContext $context): array
+    {
+        return [
+            'deliverable_id' => $this->intOrNull($config['deliverable_id'] ?? null),
+            'heading_override' => $this->stringValue($config['heading_override'] ?? null),
+            'window_start' => $this->dateString($config['window_start'] ?? null),
+            'window_end' => $this->dateString($config['window_end'] ?? null),
+            'show_breakdown_rows' => $this->boolValue($config['show_breakdown_rows'] ?? true, true),
+        ];
+    }
+
+    public function resolveData(array $config, ReportContext $context): array
+    {
+        $config = $this->sanitizeConfig($config, $context);
+        $agreement = $context->agreement();
+        $deliverables = $this->activeDeliverables($agreement);
+        $selected = $this->selectedDeliverable($deliverables, $config['deliverable_id']);
+        [$from, $to] = $this->reportingWindow($config, $context);
+        $axis = MonthAxis::build($from, $to);
+
+        $options = $deliverables->map(fn (AgreementDeliverable $deliverable): array => [
+            'id' => $deliverable->id,
+            'label' => $deliverable->reportLabel(),
+        ])->values()->all();
+
+        $empty = [
+            'deliverable_options' => $options,
+            'deliverable' => null,
+            'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : 'Deliverable Progress',
+            'period_label' => $this->rangeLabel($from, $to),
+            'unit' => null,
+            'unit_label' => null,
+            'target' => 0.0,
+            'completed' => 0.0,
+            'percent' => null,
+            'axis' => $axis,
+            'rows' => [],
+            'monthly_totals' => $this->zeroMonths($axis),
+            'grand_total' => 0.0,
+            'show_breakdown_rows' => $config['show_breakdown_rows'],
+            'agreement_window_hint' => $this->agreementWindowHint($agreement),
+        ];
+
+        if (! $selected instanceof AgreementDeliverable) {
+            return $empty;
+        }
+
+        $unit = $this->creditUnit($selected);
+        $target = (float) ($selected->target_quantity ?? 0);
+        /** @var array<string, float> $zeros */
+        $zeros = $this->zeroMonths($axis);
+        /** @var array<string, float> $monthly */
+        $monthly = $zeros;
+        /** @var array<string, array{label: string, months: array<string, float>, total: float}> $grouped */
+        $grouped = [];
+        $completed = 0.0;
+
+        $contributions = $selected->contributions()
+            ->with([
+                'activity.activityType',
+                'activity.subActivity',
+                'activityHistory.activityType',
+                'activityHistory.subActivity',
+            ])
+            ->get();
+
+        foreach ($contributions as $contribution) {
+            if (! $this->contributionCounts($contribution, $context, $from, $to)) {
+                continue;
+            }
+
+            $amount = round($this->creditAmount($selected, $contribution, $unit), 2);
+            $completed = round($completed + $amount, 2);
+            $date = $this->contributionDate($contribution);
+            if (! $date instanceof Carbon) {
+                continue;
+            }
+
+            $monthKey = $date->format('Y-m');
+            if ($axis['months'] !== [] && ! array_key_exists($monthKey, $monthly)) {
+                continue;
+            }
+
+            $label = $this->rowLabel($contribution);
+            if (! isset($grouped[$label])) {
+                $grouped[$label] = [
+                    'label' => $label,
+                    'months' => $zeros,
+                    'total' => 0.0,
+                ];
+            }
+
+            if (array_key_exists($monthKey, $monthly)) {
+                $grouped[$label]['months'][$monthKey] = round($grouped[$label]['months'][$monthKey] + $amount, 2);
+                $monthly[$monthKey] = round($monthly[$monthKey] + $amount, 2);
+            }
+
+            $grouped[$label]['total'] = round($grouped[$label]['total'] + $amount, 2);
+        }
+
+        $rows = array_values($grouped);
+        usort($rows, fn (array $left, array $right): int => strcasecmp($left['label'], $right['label']));
+        $grand = round(array_sum(array_column($rows, 'total')), 2);
+
+        return [
+            'deliverable_options' => $options,
+            'deliverable' => [
+                'id' => $selected->id,
+                'label' => $selected->reportLabel(),
+                'program_name' => $selected->program?->name,
+            ],
+            'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportLabel(),
+            'period_label' => $this->rangeLabel($from, $to),
+            'unit' => $unit,
+            'unit_label' => $this->unitLabel($unit),
+            'target' => $target,
+            'completed' => $completed,
+            'percent' => $target > 0 ? round(($completed / $target) * 100, 1) : null,
+            'axis' => $axis,
+            'rows' => $rows,
+            'monthly_totals' => $monthly,
+            'grand_total' => $grand,
+            'show_breakdown_rows' => $config['show_breakdown_rows'],
+            'agreement_window_hint' => $this->agreementWindowHint($agreement),
+        ];
+    }
+
+    public function outlineSubtitle(array $config, ReportContext $context): ?string
+    {
+        $config = $this->sanitizeConfig($config, $context);
+        if ($config['heading_override'] !== '') {
+            return $config['heading_override'];
+        }
+
+        $selected = $this->selectedDeliverable(
+            $this->activeDeliverables($context->agreement()),
+            $config['deliverable_id'],
+        );
+
+        return $selected instanceof AgreementDeliverable
+            ? $selected->reportLabel()
+            : 'Deliverable Progress';
+    }
+
+    public function printView(): string
+    {
+        return 'reports.modules.print.deliverable';
+    }
+
+    public function editorView(): string
+    {
+        return 'reports.modules.editor.deliverable';
+    }
+
+    /**
+     * @return EloquentCollection<int, AgreementDeliverable>
+     */
+    private function activeDeliverables(Agreement $agreement): EloquentCollection
+    {
+        return $agreement->deliverables()
+            ->with(['program', 'contactFamily', 'activityType', 'subActivity'])
+            ->whereNull('retired_at')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @param  EloquentCollection<int, AgreementDeliverable>  $deliverables
+     */
+    private function selectedDeliverable(EloquentCollection $deliverables, ?int $id): ?AgreementDeliverable
+    {
+        if ($id !== null) {
+            $match = $deliverables->firstWhere('id', $id);
+            if ($match instanceof AgreementDeliverable) {
+                return $match;
+            }
+        }
+
+        $first = $deliverables->first();
+
+        return $first instanceof AgreementDeliverable ? $first : null;
+    }
+
+    private function creditUnit(AgreementDeliverable $deliverable): string
+    {
+        if ($deliverable->metric_type !== 'time') {
+            return 'completions';
+        }
+
+        if (($deliverable->time_basis ?? 'observed') === 'allotted'
+            && ActivityTypeDuration::resolveAllottedTimeUnitForDeliverable($deliverable) === ActivityTypeDuration::UNIT_DAYS) {
+            return 'days';
+        }
+
+        return 'hours';
+    }
+
+    private function creditAmount(AgreementDeliverable $deliverable, DeliverableContribution $contribution, string $unit): float
+    {
+        $raw = match (true) {
+            $deliverable->metric_type === 'time' && ($deliverable->time_basis ?? 'observed') === 'allotted' && $unit === 'days' => $contribution->credited_allotted_days,
+            $deliverable->metric_type === 'time' && ($deliverable->time_basis ?? 'observed') === 'allotted' => $contribution->credited_allotted_hours,
+            $deliverable->metric_type === 'time' => $contribution->credited_hours,
+            default => $contribution->credited_units,
+        };
+
+        return (float) ($raw ?? 0);
+    }
+
+    private function unitLabel(string $unit): string
+    {
+        return match ($unit) {
+            'days' => 'Days',
+            'hours' => 'Hours',
+            default => 'Completions',
+        };
+    }
+
+    private function contributionCounts(DeliverableContribution $contribution, ReportContext $context, ?Carbon $from, ?Carbon $to): bool
+    {
+        if ($context->excludeCancelled && $contribution->cancelled) {
+            return false;
+        }
+
+        if ($context->excludeNotYetComplete && $contribution->not_yet_complete) {
+            return false;
+        }
+
+        $activity = $contribution->activity;
+        if ($context->excludeInternalOnly && $activity instanceof Activity && $activity->internal_only) {
+            return false;
+        }
+
+        if ($from === null && $to === null) {
+            return true;
+        }
+
+        $date = $this->contributionDate($contribution);
+        if (! $date instanceof Carbon) {
+            return false;
+        }
+
+        $day = $date->toDateString();
+        if ($from !== null && $day < $from->toDateString()) {
+            return false;
+        }
+
+        if ($to !== null && $day > $to->toDateString()) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function contributionDate(DeliverableContribution $contribution): ?Carbon
+    {
+        $activity = $contribution->activity;
+        if ($activity instanceof Activity) {
+            return $activity->engagement_date;
+        }
+
+        $historyDate = $contribution->activityHistory?->activity_date;
+        if ($historyDate === null || $historyDate === '') {
+            return null;
+        }
+
+        return Carbon::parse($historyDate)->startOfDay();
+    }
+
+    private function rowLabel(DeliverableContribution $contribution): string
+    {
+        $activity = $contribution->activity;
+        if (! $activity instanceof Activity) {
+            return 'Activity';
+        }
+
+        $activityType = $activity->activityType;
+        $type = $activityType instanceof ActivityType ? $activityType->name : 'Activity';
+        $subActivity = $activity->subActivity;
+        if (! $subActivity instanceof SubActivity) {
+            return $type;
+        }
+
+        return $type.' › '.$subActivity->name;
+    }
+
+    /**
+     * @param  array{months: list<array{key: string, year: int, month: int, label: string}>, years: list<array{year: int, colspan: int}>, truncated: bool}  $axis
+     * @return array<string, float>
+     */
+    private function zeroMonths(array $axis): array
+    {
+        $months = [];
+        foreach ($axis['months'] as $month) {
+            $months[$month['key']] = 0.0;
+        }
+
+        return $months;
+    }
+}

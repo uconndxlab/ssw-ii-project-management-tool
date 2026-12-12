@@ -327,6 +327,7 @@ class AgreementController extends Controller
             $reportData = [
                 'reportRequests' => $agreement->reportRequests()->with('user')->latest()->orderByDesc('id')->get(),
                 'reportActivityCount' => $agreement->activities()->count(),
+                'reports' => $agreement->reports()->with(['createdBy', 'updatedBy'])->latest('updated_at')->orderByDesc('id')->get(),
             ];
         }
 

@@ -15,7 +15,9 @@ it('shows agreement sections and reporting downloads to system admins', function
         ->assertSeeInOrder(['data-section-nav="overview"', 'data-section-nav="activity"', 'data-section-nav="deliverables"', 'data-section-nav="certification"', 'data-section-nav="reporting"'], false)
         ->assertSee('action="'.route('agreements.reports.store', $agreement).'"', false)
         ->assertSee('Download CSV')
-        ->assertSee('Requested reports');
+        ->assertSee('Agreement PDF Reports (Drafts)')
+        ->assertSee('Exported versions & requested reports')
+        ->assertSee('Basic activity export');
 });
 
 it('omits reporting navigation and downloads for agreement editors who are not system admins', function () {

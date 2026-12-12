@@ -1,0 +1,620 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ReportStatus;
+use App\Enums\ReportType;
+use App\Models\Agreement;
+use App\Models\Report;
+use App\Models\ReportRequest;
+use App\Services\PrivateFileService;
+use App\Support\Reports\Contracts\ReportModule;
+use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportExportService;
+use App\Support\Reports\ReportModuleRegistry;
+use App\Support\Reports\ReportPdfRenderer;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\Factory as ViewFactory;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class AgreementReportBuilderController extends Controller
+{
+    public function __construct(
+        private ReportModuleRegistry $modules,
+        private ReportPdfRenderer $renderer,
+        private ReportExportService $exports,
+        private PrivateFileService $files,
+    ) {}
+
+    public function store(Request $request, Agreement $agreement): RedirectResponse
+    {
+        $this->authorize('create', [Report::class, $agreement]);
+
+        [$start, $end] = Report::defaultReportingPeriodForAgreement($agreement);
+        $actor = $this->actor();
+        $report = Report::query()->create([
+            'reportable_type' => $agreement->getMorphClass(),
+            'reportable_id' => $agreement->getKey(),
+            'title' => $agreement->name,
+            'status' => ReportStatus::Draft,
+            'period_start' => $start,
+            'period_end' => $end,
+            'settings_json' => Report::defaultSettings(),
+            'blocks_json' => [],
+            'created_by_user_id' => $actor->id,
+            'updated_by_user_id' => $actor->id,
+        ]);
+
+        if ($request->boolean('starter')) {
+            $report->update([
+                'blocks_json' => $this->modules->starterBlocks(ReportContext::fromReport($report)),
+            ]);
+        }
+
+        return redirect()->route('agreements.report-builder.edit', [$agreement, $report]);
+    }
+
+    public function edit(Agreement $agreement, Report $report): View
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('view', $report);
+
+        return view('reports.builder', [
+            'agreement' => $agreement,
+            'report' => $report,
+            'blocks' => $this->renderer->resolveBlocks($report),
+            'modules' => $this->modules->forReportable($agreement),
+            'settings' => $report->effectiveSettings(),
+            'periodLabel' => $this->periodLabel($report),
+        ]);
+    }
+
+    public function update(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+            'settings' => ['sometimes', 'array'],
+            'settings.exclude_internal_only' => ['sometimes', 'boolean'],
+            'settings.exclude_cancelled' => ['sometimes', 'boolean'],
+            'settings.exclude_not_yet_complete' => ['sometimes', 'boolean'],
+        ], [
+            'title.required' => 'Enter a report title.',
+            'period_end.after_or_equal' => 'The period end must be on or after the period start.',
+        ]);
+
+        $settings = $report->effectiveSettings();
+        foreach (array_keys(Report::defaultSettings()) as $key) {
+            if ($request->exists('settings.'.$key)) {
+                $settings[$key] = $request->boolean('settings.'.$key);
+            }
+        }
+
+        $report->update([
+            'title' => $validated['title'],
+            'period_start' => $validated['period_start'] ?? null,
+            'period_end' => $validated['period_end'] ?? null,
+            'settings_json' => $settings,
+            'updated_by_user_id' => $this->actor()->id,
+        ]);
+
+        $fragments = $this->fragments($report);
+
+        return $this->respond($request, [
+            'title' => $fragments['title'],
+            'period_label' => $fragments['period_label'],
+            'outline_html' => $fragments['outline_html'],
+            'canvas_html' => $fragments['canvas_html'],
+            'saved_at' => now()->toIso8601String(),
+        ], 'Report settings saved');
+    }
+
+    public function applyStarter(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        $report->update([
+            'blocks_json' => $this->modules->starterBlocks(ReportContext::fromReport($report)),
+            'updated_by_user_id' => $this->actor()->id,
+        ]);
+
+        $fragments = $this->fragments($report);
+
+        return $this->respond($request, [
+            'outline_html' => $fragments['outline_html'],
+            'canvas_html' => $fragments['canvas_html'],
+            'block_count' => $fragments['block_count'],
+        ], 'Standard sections added');
+    }
+
+    public function addBlock(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        $validated = $request->validate([
+            'type' => ['required', 'string'],
+            'after_block_id' => ['nullable', 'string'],
+        ]);
+
+        $type = $validated['type'];
+        $module = $this->moduleForAgreement($agreement, $type);
+        $blocks = $report->blocks();
+
+        if (! $module->allowsMultiple()) {
+            foreach ($blocks as $block) {
+                if ($block['type'] === $type) {
+                    return $this->invalid($request, 'type', $module->label().' is already on this report.');
+                }
+            }
+        }
+
+        $afterId = $validated['after_block_id'] ?? null;
+        $index = count($blocks);
+        if (is_string($afterId) && $afterId !== '') {
+            $found = false;
+            foreach ($blocks as $position => $block) {
+                if ($block['id'] === $afterId) {
+                    $index = $position + 1;
+                    $found = true;
+                    break;
+                }
+            }
+
+            if (! $found) {
+                return $this->invalid($request, 'after_block_id', 'That section is not on this report.');
+            }
+        }
+
+        $created = $this->modules->makeBlock($type, ReportContext::fromReport($report));
+        array_splice($blocks, $index, 0, [$created]);
+        $this->saveBlocks($report, $blocks);
+        $fragments = $this->fragments($report);
+
+        return $this->respond($request, [
+            'block_id' => $created['id'],
+            'outline_html' => $fragments['outline_html'],
+            'canvas_html' => $fragments['canvas_html'],
+            'block_count' => $fragments['block_count'],
+        ], 'Section added');
+    }
+
+    public function editBlock(Agreement $agreement, Report $report, string $blockId): JsonResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        return response()->json($this->editorPayload($agreement, $report, $blockId));
+    }
+
+    public function updateBlock(Request $request, Agreement $agreement, Report $report, string $blockId): JsonResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        $validated = $request->validate([
+            'config' => ['present', 'array'],
+        ], [
+            'config.present' => 'Enter the section settings.',
+            'config.array' => 'Enter the section settings.',
+        ]);
+
+        $blocks = $report->blocks();
+        $index = $this->blockIndex($blocks, $blockId);
+        if (! $this->modules->has($blocks[$index]['type'])) {
+            abort(404);
+        }
+
+        $module = $this->modules->get($blocks[$index]['type']);
+
+        /** @var array<string, mixed> $config */
+        $config = [];
+        foreach ($validated['config'] as $key => $value) {
+            if (is_string($key)) {
+                $config[$key] = $value;
+            }
+        }
+
+        $sanitized = $module->sanitizeConfig($config, ReportContext::fromReport($report));
+        $updated = [];
+        foreach ($blocks as $position => $block) {
+            $updated[] = [
+                'id' => $block['id'],
+                'type' => $block['type'],
+                'config' => $position === $index ? $sanitized : $block['config'],
+            ];
+        }
+        $this->saveBlocks($report, $updated);
+        $report->refresh();
+        $resolved = $this->renderer->resolveBlocks($report);
+        $editor = $this->editorPayloadFromResolved($agreement, $report, $blockId, $resolved);
+        $fragments = $this->fragments($report, $resolved);
+
+        return $this->respond($request, [
+            'block_id' => $editor['block_id'],
+            'label' => $editor['label'],
+            'subtitle' => $editor['subtitle'],
+            'index' => $editor['index'],
+            'total' => $editor['total'],
+            'prev_block_id' => $editor['prev_block_id'],
+            'next_block_id' => $editor['next_block_id'],
+            'nav_items' => $editor['nav_items'],
+            'update_url' => $editor['update_url'],
+            'outline_html' => $fragments['outline_html'],
+            'canvas_html' => $fragments['canvas_html'],
+            'editor_html' => $editor['editor_html'],
+            'saved_at' => now()->toIso8601String(),
+        ], 'Section saved');
+    }
+
+    public function reorderBlocks(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        $validated = $request->validate([
+            'block_ids' => ['present', 'array'],
+            'block_ids.*' => ['required', 'string'],
+        ], [
+            'block_ids.present' => 'The section order does not match this report.',
+        ]);
+
+        /** @var list<string> $incoming */
+        $incoming = array_values($validated['block_ids']);
+        $blocks = $report->blocks();
+        $existing = array_column($blocks, 'id');
+        $existingSorted = $existing;
+        $incomingSorted = $incoming;
+        sort($existingSorted);
+        sort($incomingSorted);
+
+        if ($incomingSorted !== $existingSorted || count($incoming) !== count(array_unique($incoming))) {
+            return $this->invalid($request, 'block_ids', 'The section order does not match this report.');
+        }
+
+        /** @var array<string, array{id: string, type: string, config: array<string, mixed>}> $byId */
+        $byId = [];
+        foreach ($blocks as $block) {
+            $byId[$block['id']] = $block;
+        }
+
+        $ordered = [];
+        foreach ($incoming as $id) {
+            $ordered[] = $byId[$id];
+        }
+
+        $this->saveBlocks($report, $ordered);
+        $fragments = $this->fragments($report);
+
+        return $this->respond($request, [
+            'outline_html' => $fragments['outline_html'],
+            'canvas_html' => $fragments['canvas_html'],
+        ], 'Sections reordered');
+    }
+
+    public function destroyBlock(Request $request, Agreement $agreement, Report $report, string $blockId): JsonResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        $blocks = $report->blocks();
+        $index = $this->blockIndex($blocks, $blockId);
+        array_splice($blocks, $index, 1);
+        $this->saveBlocks($report, $blocks);
+        $fragments = $this->fragments($report);
+
+        return $this->respond($request, [
+            'outline_html' => $fragments['outline_html'],
+            'canvas_html' => $fragments['canvas_html'],
+            'block_count' => $fragments['block_count'],
+        ], 'Section removed');
+    }
+
+    public function duplicate(Agreement $agreement, Report $report): RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('duplicate', $report);
+
+        $copy = $this->exports->duplicateFromReport($report, $this->actor());
+
+        return redirect()
+            ->route('agreements.report-builder.edit', [$agreement, $copy])
+            ->with('success', 'Draft duplicated');
+    }
+
+    public function destroy(Agreement $agreement, Report $report): RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('delete', $report);
+
+        $report->delete();
+
+        return redirect()
+            ->to(route('agreements.show', $agreement).'#reporting')
+            ->with('success', 'Draft deleted');
+    }
+
+    public function export(Request $request, Agreement $agreement, Report $report): StreamedResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('export', $report);
+
+        if ($report->blocks() === []) {
+            return $this->invalid($request, 'blocks', 'Add at least one section before exporting.');
+        }
+
+        return $this->attachment($this->exports->export($report, $this->actor()));
+    }
+
+    public function downloadExport(Agreement $agreement, ReportRequest $reportRequest): StreamedResponse
+    {
+        abort_unless((int) $reportRequest->agreement_id === (int) $agreement->id, 404);
+        $this->authorize('download', $reportRequest);
+
+        return $this->attachment($reportRequest);
+    }
+
+    public function copyExport(Agreement $agreement, ReportRequest $reportRequest): RedirectResponse
+    {
+        abort_unless((int) $reportRequest->agreement_id === (int) $agreement->id, 404);
+        $this->authorize('duplicate', $reportRequest);
+        $this->authorize('create', [Report::class, $agreement]);
+        abort_unless($reportRequest->type === ReportType::AgreementReport, 404);
+
+        $copy = $this->exports->duplicateFromExport($reportRequest, $this->actor());
+
+        return redirect()
+            ->route('agreements.report-builder.edit', [$agreement, $copy])
+            ->with('success', 'Copied to a new draft');
+    }
+
+    private function scopedReport(Agreement $agreement, Report $report): void
+    {
+        abort_unless(
+            $report->reportable_type === $agreement->getMorphClass()
+            && (int) $report->reportable_id === (int) $agreement->id,
+            404,
+        );
+    }
+
+    private function moduleForAgreement(Agreement $agreement, string $type): ReportModule
+    {
+        if (! $this->modules->has($type) || ! $this->modules->get($type)->supports($agreement)) {
+            throw ValidationException::withMessages([
+                'type' => 'That section is not available for this agreement.',
+            ]);
+        }
+
+        return $this->modules->get($type);
+    }
+
+    /**
+     * @param  list<array{id: string, type: string, config: array<string, mixed>}>  $blocks
+     */
+    private function blockIndex(array $blocks, string $blockId): int
+    {
+        foreach ($blocks as $index => $block) {
+            if ($block['id'] === $blockId) {
+                return $index;
+            }
+        }
+
+        abort(404);
+    }
+
+    /**
+     * @param  list<array{id: string, type: string, config: array<string, mixed>}>  $blocks
+     */
+    private function saveBlocks(Report $report, array $blocks): void
+    {
+        $report->update([
+            'blocks_json' => $blocks,
+            'updated_by_user_id' => $this->actor()->id,
+        ]);
+    }
+
+    /**
+     * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}>|null  $resolved
+     * @return array{title: string, period_label: string, outline_html: string, canvas_html: string, block_count: int}
+     */
+    private function fragments(Report $report, ?array $resolved = null): array
+    {
+        if ($resolved === null) {
+            $report->refresh();
+            $blocks = $this->renderer->resolveBlocks($report);
+        } else {
+            $blocks = $resolved;
+        }
+
+        return [
+            'title' => $report->title,
+            'period_label' => $this->periodLabel($report),
+            'outline_html' => view('reports.partials.outline', ['blocks' => $blocks])->render(),
+            'canvas_html' => view('reports.partials.canvas', [
+                'report' => $report,
+                'blocks' => $blocks,
+            ])->render(),
+            'block_count' => count($blocks),
+        ];
+    }
+
+    /**
+     * @return array{block_id: string, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
+     */
+    private function editorPayload(Agreement $agreement, Report $report, string $blockId): array
+    {
+        $block = $this->renderer->resolveBlock($report, $blockId);
+        if ($block === null) {
+            abort(404);
+        }
+
+        $context = ReportContext::fromReport($report);
+        $registered = [];
+        foreach ($report->blocks() as $item) {
+            if (! $this->modules->has($item['type'])) {
+                continue;
+            }
+            $module = $this->modules->get($item['type']);
+            $registered[] = [
+                'id' => $item['id'],
+                'label' => $module->label(),
+                'subtitle' => $item['id'] === $block['id']
+                    ? $block['subtitle']
+                    : $module->outlineSubtitle($item['config'], $context),
+            ];
+        }
+
+        return $this->assembleEditorPayload($agreement, $report, $block, $registered);
+    }
+
+    /**
+     * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}>  $resolved
+     * @return array{block_id: string, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
+     */
+    private function editorPayloadFromResolved(Agreement $agreement, Report $report, string $blockId, array $resolved): array
+    {
+        $target = null;
+        $navMeta = [];
+        foreach ($resolved as $item) {
+            if ($item['id'] === $blockId) {
+                $target = $item;
+            }
+            $navMeta[] = [
+                'id' => $item['id'],
+                'label' => $item['module']->label(),
+                'subtitle' => $item['subtitle'],
+            ];
+        }
+
+        if ($target === null) {
+            abort(404);
+        }
+
+        return $this->assembleEditorPayload($agreement, $report, $target, $navMeta);
+    }
+
+    /**
+     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}  $block
+     * @param  list<array{id: string, label: string, subtitle: ?string}>  $navMeta
+     * @return array{block_id: string, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
+     */
+    private function assembleEditorPayload(Agreement $agreement, Report $report, array $block, array $navMeta): array
+    {
+        $index = null;
+        $nav = [];
+        foreach ($navMeta as $position => $item) {
+            if ($item['id'] === $block['id']) {
+                $index = $position;
+            }
+            $nav[] = [
+                'id' => $item['id'],
+                'label' => $item['label'],
+                'subtitle' => $item['subtitle'],
+                'index' => $position + 1,
+            ];
+        }
+
+        if (! is_int($index)) {
+            abort(404);
+        }
+
+        $previous = $index > 0 ? $navMeta[$index - 1]['id'] : null;
+        $following = $navMeta[$index + 1] ?? null;
+        $next = is_array($following) ? $following['id'] : null;
+
+        return [
+            'block_id' => $block['id'],
+            'type' => $block['type'],
+            'label' => $block['module']->label(),
+            'subtitle' => $block['subtitle'],
+            'index' => $index + 1,
+            'total' => count($navMeta),
+            'prev_block_id' => $previous,
+            'next_block_id' => $next,
+            'nav_items' => $nav,
+            'update_url' => route('agreements.report-builder.blocks.update', [$agreement, $report, $block['id']]),
+            'editor_html' => $this->editorHtml($block, $report),
+        ];
+    }
+
+    /**
+     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}  $block
+     */
+    private function editorHtml(array $block, Report $report): string
+    {
+        $views = app(ViewFactory::class);
+        $editorView = $block['module']->editorView();
+
+        if (! $views->exists($editorView)) {
+            abort(404);
+        }
+
+        return $views->make($editorView, [
+            'block' => $block,
+            'report' => $report,
+        ])->render();
+    }
+
+    private function periodLabel(Report $report): string
+    {
+        $start = $report->period_start?->format('F j, Y');
+        $end = $report->period_end?->format('F j, Y');
+
+        if ($start !== null && $end !== null) {
+            return $start.' to '.$end;
+        }
+
+        return $start ?? $end ?? 'No reporting period';
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function respond(Request $request, array $payload, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json($payload);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    private function attachment(ReportRequest $export): StreamedResponse
+    {
+        $path = $export->file_path;
+        abort_unless(is_string($path) && $path !== '' && $this->files->exists($path), 404);
+
+        $disk = $this->files->disk();
+        abort_unless($disk instanceof FilesystemAdapter, 404);
+
+        $name = $export->original_filename;
+        if (! is_string($name) || $name === '') {
+            $name = 'agreement-report.pdf';
+        }
+
+        return $disk->download($path, $name, [
+            'Content-Type' => 'application/pdf',
+        ]);
+    }
+
+    private function invalid(Request $request, string $key, string $message): RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            throw ValidationException::withMessages([
+                $key => $message,
+            ]);
+        }
+
+        return back()->with('error', $message);
+    }
+}

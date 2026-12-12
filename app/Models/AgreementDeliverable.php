@@ -26,6 +26,27 @@ class AgreementDeliverable extends Model
             : null;
     }
 
+    public function reportLabel(): string
+    {
+        $this->loadMissing(['program', 'activityType', 'subActivity', 'contactFamily']);
+
+        $core = $this->classificationLabel();
+        $family = $this->contactFamily?->name;
+
+        if (is_string($family) && $family !== '') {
+            $core = $core !== null ? $core.' / '.$family : $family;
+        }
+
+        $core ??= 'Deliverable';
+        $program = $this->program?->name;
+
+        if (is_string($program) && $program !== '') {
+            return $program.' — '.$core;
+        }
+
+        return $core;
+    }
+
     protected $fillable = [
         'agreement_id',
         'activity_type_id',
