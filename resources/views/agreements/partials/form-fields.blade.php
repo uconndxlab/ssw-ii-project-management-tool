@@ -4,6 +4,7 @@
 
     $agreement = $agreement ?? null;
     $agreementLoggingFieldCollection = $agreement?->agreementLoggingFields ?? collect();
+    $coiRequired = filter_var(old('coi_required', $agreement?->coi_required ?? false), FILTER_VALIDATE_BOOLEAN);
     $currentTimeTrackingMode = old('time_tracking_mode', $agreement?->time_tracking_mode?->value ?? 'none');
     $timeTrackingRequirements = collect(AgreementTimeTrackingRequirement::options());
     $selectedProjectIds = old(
@@ -197,7 +198,22 @@
             label="Active"
             help="Inactive agreements are hidden from lists and activity logging. Assignments and history are kept."
             :checked="old('active', $agreement?->active ?? true)"
+        />
+
+        <x-form-switch
+            name="coi_required"
+            label="COI Required"
+            :checked="$coiRequired"
+            data-coi-required
+        />
+
+        <x-form-switch
+            name="coi_approved"
+            label="COI Approved"
+            :checked="filter_var(old('coi_approved', $agreement?->coi_approved ?? false), FILTER_VALIDATE_BOOLEAN)"
             class="mb-0"
+            data-coi-approved
+            :hidden="! $coiRequired"
         />
     </x-form-options>
 </x-section-card>

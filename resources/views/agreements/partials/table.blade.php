@@ -83,7 +83,7 @@
                         @if($agreement->principalInvestigators->isEmpty())
                             <span class="text-muted">—</span>
                         @else
-                            {{ $agreement->principalInvestigators->sortBy('name')->pluck('name')->join(', ') }}
+                            {{ $agreement->principalInvestigators->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->pluck('name')->join(', ') }}
                         @endif
                     </td>
                     <td data-label="My role">

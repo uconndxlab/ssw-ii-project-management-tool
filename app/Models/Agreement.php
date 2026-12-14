@@ -10,6 +10,7 @@ use App\Models\Contracts\HasPrograms;
 use App\Models\Pivots\AgreementLoggingFieldPivot;
 use App\Models\Pivots\AgreementOrganizationKfsAccountPivot;
 use App\Models\Pivots\AgreementOrganizationPivot;
+use App\Support\TextSort;
 use Database\Factories\AgreementFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -42,6 +43,8 @@ class Agreement extends Model implements HasPrograms
         'time_tracking_mode',
         'require_payor',
         'require_payee',
+        'coi_required',
+        'coi_approved',
         'program_scope_mode',
     ];
 
@@ -56,6 +59,8 @@ class Agreement extends Model implements HasPrograms
             'time_tracking_mode' => AgreementTimeTrackingRequirement::class,
             'require_payor' => 'boolean',
             'require_payee' => 'boolean',
+            'coi_required' => 'boolean',
+            'coi_approved' => 'boolean',
             'program_scope_mode' => ProgramScopeMode::class,
         ];
     }
@@ -129,7 +134,7 @@ class Agreement extends Model implements HasPrograms
             ->using(AgreementLoggingFieldPivot::class)
             ->withTimestamps()
             ->orderBy('agreement_logging_field_assignments.sort_order', 'asc')
-            ->orderBy('name', 'asc');
+            ->orderBy(TextSort::lower('name'), 'asc');
     }
 
     /** @return BelongsToMany<LoggingField, $this, AgreementLoggingFieldPivot> */

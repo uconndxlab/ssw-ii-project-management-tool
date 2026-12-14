@@ -19,6 +19,7 @@ use App\Support\Authorization\ScopeSync;
 use App\Support\Authorization\UserAccess;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -97,8 +98,8 @@ class AdminUserController extends Controller
             return view('admin.users.partials.table', compact('users', 'sort', 'direction'));
         }
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         return view('admin.users.index', compact('users', 'sort', 'direction', 'filterProjects', 'filterPrograms'));
     }
@@ -110,17 +111,17 @@ class AdminUserController extends Controller
     private function applyUserIndexSort(Builder $query, string $sort, string $direction): void
     {
         match ($sort) {
-            'email' => $query->orderBy('users.email', $direction),
-            'po' => $query->orderByRaw("COALESCE(users.po_number, '')".($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy('users.name', 'asc'),
+            'email' => $query->orderBy(TextSort::lower('users.email'), $direction),
+            'po' => $query->orderByRaw("COALESCE(users.po_number, '')".($direction === 'desc' ? ' DESC' : ' ASC'))->orderBy(TextSort::lower('users.name'), 'asc'),
             'access_profile' => $query->orderBy('users.access_profile', $direction),
             'supervisor' => $query->orderBy(
                 User::query()->select('name')->whereColumn('id', 'users.supervisor_id'),
                 $direction
             ),
-            'active' => $query->orderBy('users.active', $direction)->orderBy('users.name', $direction),
+            'active' => $query->orderBy('users.active', $direction)->orderBy(TextSort::lower('users.name'), $direction),
             'projects' => $query->orderByRaw($this->minAssignedProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
             'programs' => $query->orderByRaw($this->minAssignedProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
-            default => $query->orderBy('users.name', $direction),
+            default => $query->orderBy(TextSort::lower('users.name'), $direction),
         };
     }
 
@@ -130,7 +131,7 @@ class AdminUserController extends Controller
     private function minAssignedProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(sorted.name) FROM (
+            SELECT MIN(LOWER(sorted.name)) FROM (
                 SELECT p.name
                 FROM projects p
                 INNER JOIN program_project pp ON pp.project_id = p.id
@@ -151,7 +152,7 @@ class AdminUserController extends Controller
     private function minAssignedProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(sorted.name) FROM (
+            SELECT MIN(LOWER(sorted.name)) FROM (
                 SELECT p.name
                 FROM programs p
                 INNER JOIN user_program up ON up.program_id = p.id AND up.user_id = users.id
@@ -195,8 +196,8 @@ class AdminUserController extends Controller
             return view('admin.users.partials.table', compact('users', 'sort', 'direction', 'superviseesIndex'));
         }
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         return view('admin.users.index', compact('users', 'sort', 'direction', 'filterProjects', 'filterPrograms', 'superviseesIndex'));
     }
@@ -312,7 +313,7 @@ class AdminUserController extends Controller
      */
     private function supervisorOptions(?User $user = null): Collection
     {
-        $query = User::query()->active()->where('is_supervisor', true)->orderBy('name', 'asc');
+        $query = User::query()->active()->where('is_supervisor', true)->orderBy(TextSort::lower('name'), 'asc');
 
         if ($user?->exists) {
             $query->whereKeyNot($user->id);
@@ -330,10 +331,10 @@ class AdminUserController extends Controller
 
         $projects = ProjectProgramScope::assignableProjectsWithProgramsFor($this->actor(), $user->exists ? $user : null);
 
-        $teams = Team::query()->orderBy('name')->get(['id', 'name']);
+        $teams = Team::query()->orderBy(TextSort::lower('name'))->get(['id', 'name']);
         $access = UserAccess::for($this->actor());
-        $ledgerProjects = Project::query()->orderBy('name');
-        $ledgerPrograms = Program::query()->orderBy('name');
+        $ledgerProjects = Project::query()->orderBy(TextSort::lower('name'));
+        $ledgerPrograms = Program::query()->orderBy(TextSort::lower('name'));
         if (! $access->isSystemAdmin()) {
             $ledgerProjects->whereIn('id', $access->adminProjectIds() ?: [0]);
             $ledgerPrograms->whereIn('id', $access->adminProgramIds() ?: [0]);

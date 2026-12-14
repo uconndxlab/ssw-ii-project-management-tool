@@ -84,6 +84,8 @@ class AgreementRequest extends FormRequest
             'time_tracking_mode' => ['required', Rule::in(array_merge(['none'], AgreementTimeTrackingRequirement::values()))],
             'require_payor' => ['nullable', 'boolean'],
             'require_payee' => ['nullable', 'boolean'],
+            'coi_required' => ['sometimes', 'boolean'],
+            'coi_approved' => ['sometimes', 'boolean'],
             'certification_candidates' => ['nullable', 'array'],
             'certification_candidates.*' => ['array'],
             'certification_candidates.*.id' => ['nullable', 'integer'],

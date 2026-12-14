@@ -78,6 +78,12 @@
                    name="{{ $inputName }}"
                    step="{{ $field->field_type === 'decimal' ? '0.01' : '1' }}"
                    value="{{ $resolvedValue }}">
+        @elseif($field->field_type === 'date')
+            <input type="date"
+                   class="form-control"
+                   id="{{ $inputId }}"
+                   name="{{ $inputName }}"
+                   value="{{ $resolvedValue }}">
         @else
             <input type="text"
                    class="form-control"

@@ -38,6 +38,7 @@ use App\Support\DeliverableAssignmentTargets;
 use App\Support\DeliverableHistoryScope;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -117,9 +118,9 @@ class AgreementController extends Controller
             return view('agreements.partials.table', compact('agreements', 'roleReasons', 'sort', 'direction'));
         }
 
-        $states = State::query()->get(['id', 'name'])->sortBy('name')->values();
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $states = State::query()->get(['id', 'name'])->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         if ($request->header('HX-Request') === 'true' && $request->input('partial') === 'filters') {
             return view('agreements.partials.filters', compact(
@@ -150,12 +151,12 @@ class AgreementController extends Controller
         match ($sort) {
             'start_date' => $query->orderBy('agreements.start_date', $direction),
             'end_date' => $query->orderBy('agreements.end_date', $direction),
-            'active' => $query->orderBy('agreements.active', $direction)->orderBy('agreements.name', 'asc'),
+            'active' => $query->orderBy('agreements.active', $direction)->orderBy(TextSort::lower('agreements.name'), 'asc'),
             'projects' => $query->orderByRaw($this->minAgreementProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
             'programs' => $query->orderByRaw($this->minAgreementProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
             'states' => $query->orderByRaw($this->minAgreementStateNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
             'principal_investigators' => $query->orderByRaw($this->minAgreementPrincipalInvestigatorNameSql().($direction === 'desc' ? ' DESC' : ' ASC')),
-            default => $query->orderBy('agreements.name', $direction),
+            default => $query->orderBy(TextSort::lower('agreements.name'), $direction),
         };
     }
 
@@ -165,7 +166,7 @@ class AgreementController extends Controller
     private function minAgreementProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM projects p
             INNER JOIN program_project pp ON pp.project_id = p.id
             INNER JOIN agreement_program ap ON ap.program_id = pp.program_id AND ap.agreement_id = agreements.id
@@ -178,7 +179,7 @@ class AgreementController extends Controller
     private function minAgreementProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM programs p
             INNER JOIN agreement_program ap ON ap.program_id = p.id AND ap.agreement_id = agreements.id
         ), '')";
@@ -190,7 +191,7 @@ class AgreementController extends Controller
     private function minAgreementStateNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(s.name)
+            SELECT MIN(LOWER(s.name))
             FROM states s
             INNER JOIN agreement_state ast ON ast.state_id = s.id AND ast.agreement_id = agreements.id
         ), '')";
@@ -202,7 +203,7 @@ class AgreementController extends Controller
     private function minAgreementPrincipalInvestigatorNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(u.name)
+            SELECT MIN(LOWER(u.name))
             FROM users u
             INNER JOIN agreement_principal_investigator api ON api.user_id = u.id AND api.agreement_id = agreements.id
         ), '')";
@@ -220,6 +221,8 @@ class AgreementController extends Controller
     {
         $validated = $request->validated();
         $validated['active'] = $request->boolean('active', true);
+        $validated['coi_required'] = $request->boolean('coi_required');
+        $validated['coi_approved'] = $request->boolean('coi_approved');
 
         [$agreement, $allocationWarnings] = DB::transaction(function () use ($validated) {
             $agreement = Agreement::create([
@@ -234,6 +237,8 @@ class AgreementController extends Controller
                 'time_tracking_mode' => $validated['time_tracking_mode'] === 'none' ? null : $validated['time_tracking_mode'],
                 'require_payor' => $validated['require_payor'],
                 'require_payee' => $validated['require_payee'],
+                'coi_required' => $validated['coi_required'],
+                'coi_approved' => $validated['coi_required'] && $validated['coi_approved'],
             ]);
 
             $this->syncAgreementRelations($agreement, $validated);
@@ -293,7 +298,7 @@ class AgreementController extends Controller
                 'agreements',
                 fn ($agreementQuery) => $agreementQuery->where('agreements.id', $agreement->id),
             ))
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
 
         $lifetimeTotals = [
@@ -418,6 +423,8 @@ class AgreementController extends Controller
     {
         $validated = $request->validated();
         $validated['active'] = $request->boolean('active');
+        $validated['coi_required'] = $request->boolean('coi_required');
+        $validated['coi_approved'] = $request->boolean('coi_approved');
 
         $allocationWarnings = DB::transaction(function () use ($agreement, $validated) {
             $agreement->update([
@@ -432,6 +439,8 @@ class AgreementController extends Controller
                 'time_tracking_mode' => $validated['time_tracking_mode'] === 'none' ? null : $validated['time_tracking_mode'],
                 'require_payor' => $validated['require_payor'],
                 'require_payee' => $validated['require_payee'],
+                'coi_required' => $validated['coi_required'],
+                'coi_approved' => $validated['coi_required'] && $validated['coi_approved'],
             ]);
 
             $this->syncAgreementRelations($agreement, $validated);
@@ -1108,7 +1117,7 @@ class AgreementController extends Controller
      */
     private function agreementFormData(?Agreement $agreement = null): array
     {
-        $states = State::query()->get()->sortBy('name')->values();
+        $states = State::query()->get()->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
         $organizations = Organization::query()
             ->active()
             ->with(['states', 'programs.projects'])
@@ -1128,30 +1137,30 @@ class AgreementController extends Controller
             $kfsAccounts = $kfsAccounts
                 ->merge($agreement->kfsAccounts ?? collect())
                 ->unique('id')
-                ->sortBy('number')
+                ->sortBy('number', SORT_STRING | SORT_FLAG_CASE)
                 ->values();
         }
 
-        $organizations = $organizations->sortBy('name')->values();
-        $users = User::query()->active()->with(['programs.projects'])->get()->sortBy('name')->values();
+        $organizations = $organizations->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
+        $users = User::query()->active()->with(['programs.projects'])->get()->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
         $contactFamilies = ContactFamily::query()
             ->where('active', true)
             ->with(['programs.projects'])
             ->get()
-            ->sortBy(fn ($item) => [$item->sort_order, $item->name])
+            ->sortBy(fn ($item) => [$item->sort_order, mb_strtolower($item->name)])
             ->values();
         $activityTypes = ActivityType::query()
             ->where('active', true)
             ->with(['contactFamily', 'programs.projects', 'subActivities.programs:id'])
             ->get()
-            ->sortBy(fn ($item) => [$item->sort_order, $item->name])
+            ->sortBy(fn ($item) => [$item->sort_order, mb_strtolower($item->name)])
             ->values();
         $subActivities = SubActivity::query()
             ->where(fn ($query) => $query->where('active', true)
                 ->orWhereIn('id', $agreement?->deliverables()->pluck('sub_activity_id')->filter() ?? []))
             ->with('programs:id')
-            ->orderBy('sort_order')->orderBy('name')->get();
-        $projects = ProjectProgramScope::assignableProjectsWithProgramsFor($this->actor(), $agreement)->sortBy('name')->values();
+            ->orderBy('sort_order')->orderBy(TextSort::lower('name'))->get();
+        $projects = ProjectProgramScope::assignableProjectsWithProgramsFor($this->actor(), $agreement)->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
         $agreementLoggingFields = LoggingField::active()
             ->ordered()
             ->where('available_in_agreements', true)
@@ -1198,7 +1207,7 @@ class AgreementController extends Controller
         }
         $certificationCandidateOptions = $certificationCandidateOptions
             ->merge($agreement?->certificationCandidates->pluck('candidate')->filter() ?? collect())
-            ->unique('id')->sortBy('name')->values();
+            ->unique('id')->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values();
         $visibleCertificateIds = Certificate::query()->visibleTo($this->actor())->pluck('id')->all();
         foreach ($certificationCandidateOptions as $candidate) {
             $candidate->setAttribute('can_edit_identity', $this->certificationAssignmentSync->canEditCandidate($this->actor(), $candidate));
@@ -1237,7 +1246,7 @@ class AgreementController extends Controller
             $teams = $teams
                 ->merge($agreement->teams ?? collect())
                 ->unique('id')
-                ->sortBy('name')
+                ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
                 ->values();
         }
 

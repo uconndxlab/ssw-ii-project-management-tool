@@ -42,6 +42,6 @@ class SubActivityOptions
             }
         });
 
-        return $query->orderBy('sort_order')->orderBy('name')->get();
+        return $query->orderBy('sort_order')->orderBy(TextSort::lower('name'))->get();
     }
 }

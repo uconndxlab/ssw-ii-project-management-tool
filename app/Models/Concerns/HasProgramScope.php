@@ -37,7 +37,7 @@ trait HasProgramScope
         return $programs
             ->flatMap(fn (Program $program) => $program->projects)
             ->unique('id')
-            ->sortBy('name')
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
             ->values();
     }
 }

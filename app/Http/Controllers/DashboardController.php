@@ -8,6 +8,7 @@ use App\Models\AgreementDeliverable;
 use App\Models\Organization;
 use App\Models\State;
 use App\Models\User;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
@@ -64,7 +65,7 @@ class DashboardController extends Controller
             ->with(['organizations', 'states'])
             ->withCount('activities')
             ->withMax('activities', 'engagement_date')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
 
         // Admins get their own personal work shown alongside the system-wide stats

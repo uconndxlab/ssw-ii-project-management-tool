@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\VisibleToUser;
+use App\Support\TextSort;
 use Database\Factories\ProgramFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -95,7 +96,7 @@ class Program extends Model
         return Agreement::query()
             ->whereIn('id', $pivotIds->merge($activityLinkedIds)->unique())
             ->with('states')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
     }
 }

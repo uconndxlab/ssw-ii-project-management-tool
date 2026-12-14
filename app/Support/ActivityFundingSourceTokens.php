@@ -197,7 +197,7 @@ class ActivityFundingSourceTokens
     {
         return $agreement->organizationKfsAccounts
             ->groupBy(fn ($account) => (int) $account->pivot?->organization_id)
-            ->map(fn ($accounts) => $accounts->pluck('number')->sort()->values()->all())
+            ->map(fn ($accounts) => $accounts->pluck('number')->sort(SORT_STRING | SORT_FLAG_CASE)->values()->all())
             ->all();
     }
 

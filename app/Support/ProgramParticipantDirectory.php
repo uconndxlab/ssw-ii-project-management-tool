@@ -97,7 +97,7 @@ class ProgramParticipantDirectory
 
         return [
             'user_ids_by_program_id' => $userIdsByProgramId,
-            'users' => $usersById->sortBy('name')->values(),
+            'users' => $usersById->sortBy('name', SORT_STRING | SORT_FLAG_CASE)->values(),
         ];
     }
 

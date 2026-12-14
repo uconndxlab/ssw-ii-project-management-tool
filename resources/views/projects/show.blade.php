@@ -28,7 +28,7 @@
             collapsible
             :collapsed="true"
             class="mt-3">
-            @forelse($states->sortBy('name') as $state)
+            @forelse($states->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $state)
                 <x-relationship-ledger-row
                     :title="$state->name"
                     :href="route('states.show', $state)"
@@ -65,7 +65,7 @@
                         @endcan
                     </x-slot:headerActions>
 
-                    @forelse($project->programs->sortBy('name') as $program)
+                    @forelse($project->programs->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $program)
                         <x-relationship-ledger-row
                             :title="$program->name"
                             :href="route('programs.show', $program)"
@@ -105,7 +105,7 @@
                             collapsible
                             class="w-100"
                         >
-                            @forelse($project->organizations->sortBy('name') as $org)
+                            @forelse($project->organizations->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $org)
                                 <x-relationship-list-item
                                     :href="route('organizations.show', $org)"
                                     :title="$org->name"

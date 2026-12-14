@@ -38,8 +38,8 @@
             </div>
         @endif
         @php
-            $summaryProjects = $direct['projects']->merge($viaTeams['projects'])->unique('id')->sortBy('name');
-            $summaryPrograms = $direct['programs']->merge($viaTeams['programs'])->unique('id')->sortBy('name');
+            $summaryProjects = $direct['projects']->merge($viaTeams['projects'])->unique('id')->sortBy('name', SORT_STRING | SORT_FLAG_CASE);
+            $summaryPrograms = $direct['programs']->merge($viaTeams['programs'])->unique('id')->sortBy('name', SORT_STRING | SORT_FLAG_CASE);
         @endphp
         <x-relationship-scroll-panel title="Projects" kind="project" :count="$summaryProjects->count()" collapsible collapsed>
             @foreach($summaryProjects as $record)
@@ -66,7 +66,7 @@
             @endforeach
         </x-relationship-scroll-panel>
         <x-relationship-scroll-panel title="Teams" kind="team" :count="$user->teams->count()" collapsible collapsed class="mt-3">
-            @foreach($user->teams->sortBy('name') as $team)
+            @foreach($user->teams->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $team)
                 <x-relationship-ledger-row :title="$team->name" :href="route('teams.show', $team)">
                     <x-slot:actions><x-status-badge :active="$team->active" /></x-slot:actions>
                 </x-relationship-ledger-row>

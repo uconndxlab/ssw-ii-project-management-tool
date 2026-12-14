@@ -3,5 +3,4 @@ command = "vendor/bin/sail"
 args = ["artisan", "boost:mcp"]
 
 [mcp_servers.nightwatch]
-command = "npx"
-args = ["-y", "mcp-remote", "https://nightwatch.laravel.com/mcp"]
+url = "https://nightwatch.laravel.com/mcp"

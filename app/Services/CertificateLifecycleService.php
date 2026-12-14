@@ -14,6 +14,7 @@ use App\Models\CertificateEnrollment;
 use App\Models\CertificateRequirement;
 use App\Models\User;
 use App\Support\Authorization\CertificateProgressAccess;
+use App\Support\TextSort;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
@@ -64,7 +65,7 @@ class CertificateLifecycleService
         if ($certificate === null) {
             throw new \LogicException('Enrollment certificate is missing.');
         }
-        $required = $certificate->prerequisites()->orderBy('name')->get();
+        $required = $certificate->prerequisites()->orderBy(TextSort::lower('name'))->get();
         $awards = CertificateAward::query()->issued()
             ->whereHas('enrollment', fn ($query) => $query->where('certification_candidate_id', $enrollment->certification_candidate_id)->whereIn('certificate_id', $required->modelKeys()))
             ->with('enrollment')->orderByDesc('cycle')->get();

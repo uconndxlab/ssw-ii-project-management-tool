@@ -6,6 +6,7 @@ use App\Models\Concerns\HasProgramScope;
 use App\Models\Concerns\VisibleToUser;
 use App\Models\Contracts\HasPrograms;
 use App\Support\CarbonDate;
+use App\Support\TextSort;
 use Database\Factories\ActivityFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -260,7 +261,7 @@ class Activity extends Model implements HasPrograms
             ->leftJoin('activity_types', 'activities.activity_type_id', '=', 'activity_types.id')
             ->select('activities.*')
             ->orderByDesc('activities.engagement_date')
-            ->orderBy('activity_types.name')
+            ->orderBy(TextSort::lower('activity_types.name'))
             ->orderByDesc('activities.id');
     }
 
