@@ -58,6 +58,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/agreements/{agreement}/reports', [AgreementReportController::class, 'store'])->name('agreements.reports.store');
     Route::get('/agreements/{agreement}/reports/{reportRequest}/download', [AgreementReportBuilderController::class, 'downloadExport'])->name('agreements.reports.download');
     Route::post('/agreements/{agreement}/reports/{reportRequest}/copy', [AgreementReportBuilderController::class, 'copyExport'])->name('agreements.reports.copy');
+    Route::get('/agreements/{agreement}/report-builder', [AgreementReportBuilderController::class, 'index'])->name('agreements.report-builder.index');
     Route::post('/agreements/{agreement}/report-builder', [AgreementReportBuilderController::class, 'store'])->name('agreements.report-builder.store');
     Route::get('/agreements/{agreement}/report-builder/{report}', [AgreementReportBuilderController::class, 'edit'])->name('agreements.report-builder.edit');
     Route::patch('/agreements/{agreement}/report-builder/{report}', [AgreementReportBuilderController::class, 'update'])->name('agreements.report-builder.update');

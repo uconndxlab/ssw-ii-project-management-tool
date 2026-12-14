@@ -375,13 +375,15 @@ main {
    Short windows retain document scrolling so filters and controls remain reachable. */
 @media (min-width: 992px) and (min-height: 600px) {
     .app-main:has(> .container > [data-index-table]),
-    .app-main:has(#agreement-activities):has(#section-activity:not([hidden])) {
+    .app-main:has(#agreement-activities):has(#section-activity:not([hidden])),
+    .app-main:has(#agreement-reports):has(#section-reporting:not([hidden])) {
         height: 100dvh;
         min-height: 0;
     }
 
     .app-main:has(> .container > [data-index-table]) > .container,
-    .app-main:has(#agreement-activities):has(#section-activity:not([hidden])) > .container {
+    .app-main:has(#agreement-activities):has(#section-activity:not([hidden])) > .container,
+    .app-main:has(#agreement-reports):has(#section-reporting:not([hidden])) > .container {
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -389,7 +391,8 @@ main {
     }
 
     .app-main:has(> .container > [data-index-table]) > .container > *,
-    .app-main:has(#agreement-activities):has(#section-activity:not([hidden])) > .container > * {
+    .app-main:has(#agreement-activities):has(#section-activity:not([hidden])) > .container > *,
+    .app-main:has(#agreement-reports):has(#section-reporting:not([hidden])) > .container > * {
         flex-shrink: 0;
     }
 
@@ -400,7 +403,10 @@ main {
 
     .app-main:has(#agreement-activities):has(#section-activity:not([hidden])) [data-section-tabs],
     #section-activity:not([hidden]):has(#agreement-activities),
-    #section-activity:not([hidden]) > #agreement-activities {
+    #section-activity:not([hidden]) > #agreement-activities,
+    .app-main:has(#agreement-reports):has(#section-reporting:not([hidden])) [data-section-tabs],
+    #section-reporting:not([hidden]):has(#agreement-reports),
+    #section-reporting:not([hidden]) > #agreement-reports {
         display: flex;
         flex-direction: column;
         flex: 1 1 0;
@@ -411,7 +417,8 @@ main {
         flex-shrink: 0;
     }
 
-    #section-activity:not([hidden]) > #agreement-activities > .app-index-table-card {
+    #section-activity:not([hidden]) > #agreement-activities > .app-index-table-card,
+    #section-reporting:not([hidden]) > #agreement-reports > .app-index-table-card {
         flex: 1 1 0;
         height: auto;
     }
@@ -421,8 +428,21 @@ main {
         min-height: 0;
     }
 
-    [data-index-table] > .app-index-table-card > .app-table-scroll-frame {
+    [data-index-table] > .app-index-table-card > .card-header {
+        flex-shrink: 0;
+    }
+
+    [data-index-table] > .app-index-table-card > .card-body {
+        display: flex;
+        flex-direction: column;
         flex: 1 1 0;
+        min-height: 0;
+    }
+
+    [data-index-table] > .app-index-table-card > .app-table-scroll-frame,
+    [data-index-table] > .app-index-table-card > .card-body > .app-table-scroll-frame {
+        flex: 1 1 0;
+        min-height: 0;
     }
 
     [data-index-table] .app-table-scroll-frame > .table-responsive {
@@ -3201,6 +3221,10 @@ a.app-row-link:focus-visible::after {
 .app-embedded-table {
     border: 1px solid var(--app-line);
     border-radius: var(--bs-border-radius);
+}
+
+.app-table-scroll-frame.app-embedded-table {
+    overflow: hidden;
 }
 
 /* Phones: an index table with .app-cards becomes one card per row (name, status, a few labeled lines, the menu). */

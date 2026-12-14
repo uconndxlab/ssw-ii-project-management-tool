@@ -14,10 +14,10 @@ it('shows agreement sections and reporting downloads to system admins', function
         ->assertOk()
         ->assertSeeInOrder(['data-section-nav="overview"', 'data-section-nav="activity"', 'data-section-nav="deliverables"', 'data-section-nav="certification"', 'data-section-nav="reporting"'], false)
         ->assertSee('action="'.route('agreements.reports.store', $agreement).'"', false)
-        ->assertSee('Download CSV')
-        ->assertSee('Agreement PDF Reports (Drafts)')
-        ->assertSee('Exported versions & requested reports')
-        ->assertSee('Basic activity export');
+        ->assertSee('Reports')
+        ->assertSee('New report')
+        ->assertSee('Standard sections')
+        ->assertSee('Download CSV');
 });
 
 it('omits reporting navigation and downloads for agreement editors who are not system admins', function () {
@@ -33,7 +33,9 @@ it('omits reporting navigation and downloads for agreement editors who are not s
         ->assertDontSee('data-section-nav="reporting"', false)
         ->assertDontSee('id="section-reporting"', false)
         ->assertDontSee('Download CSV')
-        ->assertViewMissing('reportRequests');
+        ->assertViewMissing('reports')
+        ->assertViewMissing('reportExports')
+        ->assertViewMissing('orphanReportExports');
 });
 
 it('shows historical agreement sections when inactive and limits recent activity to five', function () {

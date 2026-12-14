@@ -342,21 +342,10 @@
         color: #000E2F;
     }
 
-    .matrix .matrix-indent {
-        padding-left: 16px;
-        font-weight: 400;
-        color: #4E4C59;
-    }
-
     .matrix tr.matrix-total td {
         background: #E8EBEF;
         font-weight: 700;
         border-top: 2px solid #116E88;
-    }
-
-    .matrix tr.matrix-family td {
-        background: #E8EBEF;
-        font-weight: 700;
     }
 
     .matrix tr {

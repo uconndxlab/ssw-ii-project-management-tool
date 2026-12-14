@@ -657,13 +657,12 @@ it('uses the current year when a certification report has no period end', functi
     expect($module->defaultConfig(ReportContext::fromReport($report))['year'])->toBe(2024);
 });
 
-it('registers eight modules and starts the blocks that fit the agreement', function () {
+it('registers seven modules and starts the blocks that fit the agreement', function () {
     $registry = app(ReportModuleRegistry::class);
 
     expect($registry->all()->keys()->all())->toBe([
         'title_page',
         'deliverable',
-        'implementation_support',
         'certification_progress',
         'contacts_by_provider',
         'strengths_action_items',
@@ -690,7 +689,6 @@ it('registers eight modules and starts the blocks that fit the agreement', funct
         'title_page',
         'deliverable',
         'deliverable',
-        'implementation_support',
         'certification_progress',
         'contacts_by_provider',
         'strengths_action_items',
@@ -704,14 +702,13 @@ it('registers eight modules and starts the blocks that fit the agreement', funct
 
     expect(array_column($bareBlocks, 'type'))->toBe([
         'title_page',
-        'implementation_support',
         'strengths_action_items',
         'contact_list',
         'contact_details',
     ]);
 });
 
-it('renders all eight modules to html and an mpdf document', function () {
+it('renders all seven modules to html and an mpdf document', function () {
     $report = batchBPublicationReport();
 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
@@ -723,7 +720,6 @@ it('renders all eight modules to html and an mpdf document', function () {
         ->toContain('Harbor Clinic')
         ->toContain('May 4, 2026')
         ->toContain('Harbor summary line')
-        ->toContain('Implementation Support')
         ->toContain('Families are engaged')
         ->toContain('Contact List')
         ->toContain('Contact Details');

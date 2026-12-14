@@ -46,7 +46,7 @@ it('refuses report builder routes to a program admin', function (string $method,
         'file_path' => 'agreement-reports/x.pdf',
     ]);
     $url = match ($name) {
-        'agreements.report-builder.store' => route($name, $agreement),
+        'agreements.report-builder.index', 'agreements.report-builder.store' => route($name, $agreement),
         'agreements.reports.download', 'agreements.reports.copy' => route($name, [$agreement, $export]),
         'agreements.report-builder.blocks.edit',
         'agreements.report-builder.blocks.update',
@@ -56,6 +56,7 @@ it('refuses report builder routes to a program admin', function (string $method,
 
     $this->actingAs(createProgramAdmin($program))->call($method, $url)->assertForbidden();
 })->with([
+    ['GET', 'agreements.report-builder.index'],
     ['POST', 'agreements.report-builder.store'],
     ['GET', 'agreements.report-builder.edit'],
     ['PATCH', 'agreements.report-builder.update'],
@@ -101,7 +102,7 @@ it('starts a standard draft with the registry sections', function () {
     $draft = Report::query()->whereKeyNot($this->report->id)->where('reportable_id', $this->agreement->id)->first();
 
     expect($draft)->not->toBeNull();
-    expect(array_column($draft->blocks(), 'type'))->toContain('title_page', 'implementation_support', 'strengths_action_items');
+    expect(array_column($draft->blocks(), 'type'))->toContain('title_page', 'strengths_action_items', 'contact_list');
 });
 
 it('renders the builder with breadcrumbs, outline, and paper', function () {
@@ -285,7 +286,7 @@ it('removes a section and can refill the draft from the standard set', function 
 it('duplicates a draft onto a new editable copy', function () {
     $response = $this->actingAs($this->admin)->post(route('agreements.report-builder.duplicate', [$this->agreement, $this->report]));
 
-    $copy = Report::query()->where('title', 'Texas Summary (Copy)')->first();
+    $copy = Report::query()->where('title', 'Texas Summary (1)')->first();
 
     $response->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $copy]))
         ->assertSessionHas('success', 'Draft duplicated');
@@ -344,7 +345,7 @@ it('exports an immutable pdf that can be downloaded again and copied back to a d
         ->assertOk();
 
     $copyResponse = $this->actingAs($this->admin)->post(route('agreements.reports.copy', [$this->agreement, $export]));
-    $copy = Report::query()->where('title', 'Texas Summary')->whereKeyNot($this->report->id)->first();
+    $copy = Report::query()->where('title', 'Texas Summary (1)')->first();
 
     $copyResponse->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $copy]))
         ->assertSessionHas('success', 'Copied to a new draft');
@@ -414,18 +415,124 @@ it('lists drafts and exported pdfs on the reporting tab', function () {
     $this->actingAs($this->admin)
         ->get(route('agreements.show', $this->agreement))
         ->assertOk()
-        ->assertSee('Agreement PDF Reports (Drafts)')
-        ->assertSee('New blank report')
-        ->assertSee('New standard report')
+        ->assertSee('Reports')
+        ->assertSee('New report')
+        ->assertSee('Standard sections')
         ->assertSee('Texas Summary')
         ->assertSee('Open builder')
-        ->assertSee('Exported versions & requested reports')
         ->assertSee('Frozen export')
         ->assertSee('Download PDF')
-        ->assertSee('Copy to draft')
-        ->assertSee('Basic activity export')
+        ->assertSee('New draft from this export')
         ->assertSee('Download CSV')
         ->assertSee('action="'.route('agreements.reports.store', $this->agreement).'"', false);
+});
+
+it('shows a draft export under its draft and groups exports from deleted drafts', function () {
+    ReportRequest::factory()->create([
+        'agreement_id' => $this->agreement->id,
+        'report_id' => $this->report->id,
+        'type' => ReportType::AgreementReport,
+        'format' => ReportFormat::Pdf,
+        'title' => 'Frozen export',
+        'file_path' => 'agreement-reports/frozen.pdf',
+        'original_filename' => 'frozen.pdf',
+        'user_id' => $this->admin->id,
+        'user_name' => $this->admin->name,
+        'user_email' => $this->admin->email,
+    ]);
+    ReportRequest::factory()->create([
+        'agreement_id' => $this->agreement->id,
+        'report_id' => null,
+        'type' => ReportType::AgreementReport,
+        'format' => ReportFormat::Pdf,
+        'title' => 'Orphan export',
+        'file_path' => 'agreement-reports/orphan.pdf',
+        'user_id' => $this->admin->id,
+        'user_name' => $this->admin->name,
+        'user_email' => $this->admin->email,
+    ]);
+    ReportRequest::factory()->create([
+        'agreement_id' => $this->agreement->id,
+        'type' => ReportType::BasicActivityExport,
+        'format' => ReportFormat::Csv,
+        'user_name' => 'Csv Only Person',
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('agreements.show', $this->agreement))
+        ->assertOk()
+        ->assertSeeInOrder(['Texas Summary', 'PDF exported'])
+        ->assertSee('Exported')
+        ->assertSeeInOrder(['From deleted drafts', 'Orphan export'])
+        ->assertDontSee('Csv Only Person')
+        ->assertDontSee('Edited since export');
+
+    $this->travel(1)->hour();
+    $this->report->touch();
+
+    $this->actingAs($this->admin)
+        ->get(route('agreements.show', $this->agreement))
+        ->assertSee('Edited since export');
+});
+
+it('sorts agreement reports by report title, status, and last edited via htmx', function () {
+    Report::withoutTimestamps(fn () => $this->report->forceFill([
+        'title' => 'Middle Report',
+        'updated_at' => now()->subDays(2),
+    ])->save());
+    $alpha = Report::factory()->forAgreement($this->agreement)->create([
+        'title' => 'Alpha Report',
+        'updated_at' => now()->subDays(5),
+    ]);
+    $zebra = Report::factory()->forAgreement($this->agreement)->create([
+        'title' => 'Zebra Report',
+        'updated_at' => now()->subDay(),
+    ]);
+    ReportRequest::factory()->create([
+        'agreement_id' => $this->agreement->id,
+        'report_id' => $alpha->id,
+        'type' => ReportType::AgreementReport,
+        'format' => ReportFormat::Pdf,
+        'title' => 'Alpha Export',
+        'file_path' => 'agreement-reports/alpha.pdf',
+        'original_filename' => 'alpha.pdf',
+        'user_id' => $this->admin->id,
+        'user_name' => $this->admin->name,
+        'user_email' => $this->admin->email,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->withHeader('HX-Request', 'true')
+        ->get(route('agreements.report-builder.index', [$this->agreement, 'sort' => 'report', 'direction' => 'asc']))
+        ->assertOk()
+        ->assertSeeInOrder(['Alpha Report', 'Middle Report', 'Zebra Report']);
+
+    $this->actingAs($this->admin)
+        ->withHeader('HX-Request', 'true')
+        ->get(route('agreements.report-builder.index', [$this->agreement, 'sort' => 'report', 'direction' => 'desc']))
+        ->assertOk()
+        ->assertSeeInOrder(['Zebra Report', 'Middle Report', 'Alpha Report']);
+
+    $this->actingAs($this->admin)
+        ->withHeader('HX-Request', 'true')
+        ->get(route('agreements.report-builder.index', [$this->agreement, 'sort' => 'status', 'direction' => 'desc']))
+        ->assertOk()
+        ->assertSeeInOrder(['Alpha Report', 'Zebra Report']);
+
+    $this->actingAs($this->admin)
+        ->withHeader('HX-Request', 'true')
+        ->get(route('agreements.report-builder.index', [$this->agreement, 'sort' => 'last_edited', 'direction' => 'asc']))
+        ->assertOk()
+        ->assertSeeInOrder(['Alpha Report', 'Middle Report', 'Zebra Report']);
+
+    $this->flushHeaders()
+        ->actingAs($this->admin)
+        ->get(route('agreements.report-builder.index', [$this->agreement, 'sort' => 'report', 'direction' => 'asc']))
+        ->assertRedirect(route('agreements.show', [
+            'agreement' => $this->agreement,
+            'report_sort' => 'report',
+            'report_direction' => 'asc',
+        ]).'#reporting');
 });
 
 it('places the provider end date immediately after the provider name', function () {

@@ -8,6 +8,7 @@ use App\Models\Agreement;
 use App\Models\Report;
 use App\Models\ReportRequest;
 use App\Services\PrivateFileService;
+use App\Support\Reports\AgreementReportListing;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportExportService;
@@ -30,6 +31,27 @@ class AgreementReportBuilderController extends Controller
         private ReportExportService $exports,
         private PrivateFileService $files,
     ) {}
+
+    public function index(Request $request, Agreement $agreement): View|RedirectResponse
+    {
+        $this->authorize('viewAny', [Report::class, $agreement]);
+
+        $data = AgreementReportListing::data(
+            $agreement,
+            $request->query('sort'),
+            $request->query('direction'),
+        );
+
+        if (! $request->header('HX-Request')) {
+            return redirect()->to(route('agreements.show', [
+                'agreement' => $agreement,
+                'report_sort' => $data['reportSort'],
+                'report_direction' => $data['reportDirection'],
+            ]).'#reporting');
+        }
+
+        return view('agreements.partials.reporting-tab', ['agreement' => $agreement] + $data);
+    }
 
     public function store(Request $request, Agreement $agreement): RedirectResponse
     {

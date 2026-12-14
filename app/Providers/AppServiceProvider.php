@@ -10,7 +10,6 @@ use App\Support\Reports\Modules\ContactDetailsModule;
 use App\Support\Reports\Modules\ContactListModule;
 use App\Support\Reports\Modules\ContactsByProviderModule;
 use App\Support\Reports\Modules\DeliverablePageModule;
-use App\Support\Reports\Modules\ImplementationSupportModule;
 use App\Support\Reports\Modules\StrengthsActionItemsModule;
 use App\Support\Reports\Modules\TitlePageModule;
 use App\Support\Reports\ReportModuleRegistry;
@@ -34,7 +33,6 @@ class AppServiceProvider extends ServiceProvider
             $registry = new ReportModuleRegistry;
             $registry->register(new TitlePageModule);
             $registry->register(new DeliverablePageModule);
-            $registry->register(new ImplementationSupportModule);
             $registry->register(new CertificationProgressModule);
             $registry->register(new ContactsByProviderModule);
             $registry->register(new StrengthsActionItemsModule);

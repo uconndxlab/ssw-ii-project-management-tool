@@ -37,6 +37,7 @@ use App\Support\DeliverableActivityHistogram;
 use App\Support\DeliverableAssignmentTargets;
 use App\Support\DeliverableHistoryScope;
 use App\Support\ProjectProgramScope;
+use App\Support\Reports\AgreementReportListing;
 use App\Support\TablePagination;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -324,11 +325,11 @@ class AgreementController extends Controller
 
         $reportData = [];
         if ($this->actor()->can('create', [ReportRequest::class, $agreement])) {
-            $reportData = [
-                'reportRequests' => $agreement->reportRequests()->with('user')->latest()->orderByDesc('id')->get(),
-                'reportActivityCount' => $agreement->activities()->count(),
-                'reports' => $agreement->reports()->with(['createdBy', 'updatedBy'])->latest('updated_at')->orderByDesc('id')->get(),
-            ];
+            $reportData = AgreementReportListing::data(
+                $agreement,
+                $request->query('report_sort'),
+                $request->query('report_direction'),
+            );
         }
 
         return view('agreements.show', compact(

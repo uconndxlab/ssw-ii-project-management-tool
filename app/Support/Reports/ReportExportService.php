@@ -54,7 +54,7 @@ class ReportExportService
         return Report::query()->create([
             'reportable_type' => $source->reportable_type,
             'reportable_id' => $source->reportable_id,
-            'title' => $source->title.' (Copy)',
+            'title' => $this->copyTitle($source->reportable_type, $source->reportable_id, $source->title),
             'status' => ReportStatus::Draft,
             'period_start' => $source->period_start,
             'period_end' => $source->period_end,
@@ -80,7 +80,7 @@ class ReportExportService
         return Report::query()->create([
             'reportable_type' => $agreement->getMorphClass(),
             'reportable_id' => $agreement->getKey(),
-            'title' => is_string($title) && $title !== '' ? $title : $agreement->name,
+            'title' => $this->copyTitle($agreement->getMorphClass(), $agreement->getKey(), is_string($title) && $title !== '' ? $title : $agreement->name),
             'status' => ReportStatus::Draft,
             'period_start' => $this->snapshotDate($snapshot['period_start'] ?? null),
             'period_end' => $this->snapshotDate($snapshot['period_end'] ?? null),
@@ -89,6 +89,26 @@ class ReportExportService
             'created_by_user_id' => $actor->id,
             'updated_by_user_id' => $actor->id,
         ]);
+    }
+
+    /**
+     * Number copies the way browsers number downloads: "Title (1)", "Title (2)", using the first unused number.
+     */
+    private function copyTitle(string $reportableType, mixed $reportableId, string $title): string
+    {
+        $base = (string) preg_replace('/ \(\d+\)$/', '', $title);
+        $taken = Report::query()
+            ->where('reportable_type', $reportableType)
+            ->where('reportable_id', $reportableId)
+            ->pluck('title')
+            ->all();
+
+        $number = 1;
+        while (in_array("{$base} ({$number})", $taken, true)) {
+            $number++;
+        }
+
+        return "{$base} ({$number})";
     }
 
     /**

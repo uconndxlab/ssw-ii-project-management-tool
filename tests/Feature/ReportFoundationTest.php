@@ -251,7 +251,6 @@ it('builds starter blocks in registration order for modules that fit the record'
 
     expect(array_column($blocks, 'type'))->toBe([
         'title_page',
-        'implementation_support',
         'strengths_action_items',
         'contact_list',
         'contact_details',
@@ -464,7 +463,8 @@ it('copies a draft onto a new report with fresh block ids', function () {
     $source->refresh();
 
     expect($copy->id)->not->toBe($source->id);
-    expect($copy->title)->toBe('Texas Summary (Copy)');
+    expect($copy->title)->toBe('Texas Summary (1)');
+    expect(app(ReportExportService::class)->duplicateFromReport($copy, $actor)->title)->toBe('Texas Summary (2)');
     expect($copy->status)->toBe(ReportStatus::Draft);
     expect($copy->reportable_id)->toBe($agreement->id);
     expect($copy->period_start?->toDateString())->toBe('2026-01-01');
@@ -510,7 +510,7 @@ it('builds a draft from an export snapshot instead of the live report', function
 
     $copy = app(ReportExportService::class)->duplicateFromExport($request, $actor);
 
-    expect($copy->title)->toBe('Quarterly');
+    expect($copy->title)->toBe('Quarterly (1)');
     expect($copy->status)->toBe(ReportStatus::Draft);
     expect($copy->reportable?->is($agreement))->toBeTrue();
     expect($copy->period_start?->toDateString())->toBe('2026-01-01');

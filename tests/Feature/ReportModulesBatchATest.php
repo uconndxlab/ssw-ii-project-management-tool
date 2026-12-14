@@ -80,7 +80,6 @@ it('describes the batch A modules for an agreement', function () {
     expect($registry->all()->keys()->all())->toBe([
         'title_page',
         'deliverable',
-        'implementation_support',
         'certification_progress',
         'contacts_by_provider',
         'strengths_action_items',
@@ -90,7 +89,6 @@ it('describes the batch A modules for an agreement', function () {
 
     $title = $registry->get('title_page');
     $deliverable = $registry->get('deliverable');
-    $support = $registry->get('implementation_support');
     $strengths = $registry->get('strengths_action_items');
 
     expect($title->label())->toBe('Title Page');
@@ -100,12 +98,10 @@ it('describes the batch A modules for an agreement', function () {
     expect($deliverable->label())->toBe('Deliverable Progress');
     expect($deliverable->allowsMultiple())->toBeTrue();
     expect($deliverable->orientation())->toBe('landscape');
-    expect($support->orientation())->toBe('landscape');
-    expect($support->allowsMultiple())->toBeFalse();
     expect($strengths->orientation())->toBe('portrait');
     expect($strengths->icon())->toBe('bi-list-check');
 
-    foreach ([$title, $deliverable, $support, $strengths] as $module) {
+    foreach ([$title, $deliverable, $strengths] as $module) {
         expect($module->supports($agreement))->toBeTrue();
         expect($module->supports($organization))->toBeFalse();
     }
@@ -522,102 +518,6 @@ it('leaves the deliverable page empty when none are active', function () {
     expect($data['deliverable_options'])->toBe([]);
 });
 
-it('counts monthly completions by contact family and activity type', function () {
-    $agreement = Agreement::factory()->create();
-    $alpha = ContactFamily::factory()->create(['name' => 'Alpha Family']);
-    $zebra = ContactFamily::factory()->create(['name' => 'Zebra Family']);
-    $outside = ContactFamily::factory()->create(['name' => 'Outside Family']);
-    $internal = ContactFamily::factory()->create(['name' => 'Internal Family']);
-    $coaching = ActivityType::factory()->create(['name' => 'Coaching', 'contact_family_id' => $alpha->id]);
-    $workshop = ActivityType::factory()->create(['name' => 'Workshop', 'contact_family_id' => $alpha->id]);
-    $zebraType = ActivityType::factory()->create(['name' => 'Coaching', 'contact_family_id' => $zebra->id]);
-    $outsideType = ActivityType::factory()->create(['name' => 'Visit', 'contact_family_id' => $outside->id]);
-    $internalType = ActivityType::factory()->create(['name' => 'Huddle', 'contact_family_id' => $internal->id]);
-    Activity::factory()->for($coaching)->hasAttached($agreement)->create([
-        'engagement_date' => '2026-05-12',
-        'completion_count' => 2,
-    ]);
-    Activity::factory()->for($workshop)->hasAttached($agreement)->create([
-        'engagement_date' => '2026-05-20',
-        'completion_count' => 0,
-    ]);
-    Activity::factory()->for($zebraType)->hasAttached($agreement)->create([
-        'engagement_date' => '2026-06-02',
-        'completion_count' => 3,
-    ]);
-    Activity::factory()->for($outsideType)->hasAttached($agreement)->create([
-        'engagement_date' => '2026-04-02',
-        'completion_count' => 9,
-    ]);
-    Activity::factory()->for($internalType)->internalOnly()->hasAttached($agreement)->create([
-        'engagement_date' => '2026-05-15',
-        'completion_count' => 4,
-    ]);
-    $module = app(ReportModuleRegistry::class)->get('implementation_support');
-    $context = ReportContext::fromReport(batchAReport($agreement));
-
-    $data = $module->resolveData([], $context);
-
-    expect($data['grand_total'])->toBe(6);
-    expect($data['families'])->toHaveCount(2);
-    expect($data['families'][0]['name'])->toBe('Alpha Family');
-    expect($data['families'][0]['total'])->toBe(3);
-    expect($data['families'][0]['months']['2026-05'])->toBe(3);
-    expect(collect($data['families'][0]['types'])->pluck('name')->all())->toBe(['Coaching', 'Workshop']);
-    expect($data['families'][0]['types'][0]['months']['2026-05'])->toBe(2);
-    expect($data['families'][0]['types'][0]['total'])->toBe(2);
-    expect($data['families'][0]['types'][1]['months']['2026-05'])->toBe(1);
-    expect($data['families'][0]['types'][1]['total'])->toBe(1);
-    expect($data['families'][1]['name'])->toBe('Zebra Family');
-    expect($data['families'][1]['months']['2026-06'])->toBe(3);
-    expect($data['monthly_totals'])->toBe(['2026-05' => 3, '2026-06' => 3]);
-    expect($data['available_families']->pluck('name')->all())->toBe([
-        'Alpha Family',
-        'Internal Family',
-        'Outside Family',
-        'Zebra Family',
-    ]);
-
-    $filtered = $module->resolveData(['contact_family_ids' => [$alpha->id]], $context);
-
-    expect($filtered['grand_total'])->toBe(3);
-    expect(collect($filtered['families'])->pluck('name')->all())->toBe(['Alpha Family']);
-
-    $typesHidden = view($module->printView(), [
-        'block' => ['data' => array_replace($data, ['show_activity_types' => false])],
-        'report' => $context->report,
-    ])->render();
-
-    expect($typesHidden)->toContain('Alpha Family')->not->toContain('Workshop');
-});
-
-it('uses the agreement extension when the report has no period', function () {
-    $agreement = Agreement::factory()->create([
-        'start_date' => '2026-05-01',
-        'end_date' => '2026-06-30',
-        'extension_end_date' => '2026-07-31',
-    ]);
-    $family = ContactFamily::factory()->create(['name' => 'Extended Family']);
-    $type = ActivityType::factory()->create(['name' => 'Visit', 'contact_family_id' => $family->id]);
-    Activity::factory()->for($type)->hasAttached($agreement)->create([
-        'engagement_date' => '2026-07-15',
-        'completion_count' => 1,
-    ]);
-    Activity::factory()->for($type)->hasAttached($agreement)->create([
-        'engagement_date' => '2026-08-02',
-        'completion_count' => 4,
-    ]);
-    $report = batchAReport($agreement, [
-        'period_start' => null,
-        'period_end' => null,
-    ]);
-
-    $data = app(ReportModuleRegistry::class)->get('implementation_support')->resolveData([], ReportContext::fromReport($report));
-
-    expect($data['period_label'])->toBe('May 1, 2026 – July 31, 2026');
-    expect($data['grand_total'])->toBe(1);
-});
-
 it('cleans strength and action item lines and keeps a system group', function () {
     $agreement = Agreement::factory()->create();
     $program = Program::factory()->create(['name' => 'Foster Program']);
@@ -716,7 +616,6 @@ it('adds one deliverable block per active deliverable in sort order', function (
         'title_page',
         'deliverable',
         'deliverable',
-        'implementation_support',
         'strengths_action_items',
         'contact_list',
         'contact_details',
@@ -725,7 +624,7 @@ it('adds one deliverable block per active deliverable in sort order', function (
     expect($blocks[2]['config']['deliverable_id'])->toBe($later->id);
 });
 
-it('renders the four modules to html and an mpdf document', function () {
+it('renders the three batch A modules to html and an mpdf document', function () {
     $report = batchAPublicationReport();
 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
@@ -741,7 +640,6 @@ it('renders the four modules to html and an mpdf document', function () {
         ->toContain('Harbor Program — Coaching / Families')
         ->toContain('50%')
         ->toContain('Contracted')
-        ->toContain('Implementation Support')
         ->toContain('Families are engaged')
         ->toContain('Schedule the next visit')
         ->not->toContain('<header class="report-banner">');
@@ -764,7 +662,7 @@ it('keeps the report banner when the first page is not a title page', function (
     expect($html)->toContain('<header class="report-banner">')->toContain('Body only');
 });
 
-it('renders drawer fields for the four modules', function () {
+it('renders drawer fields for the batch A modules', function () {
     $report = batchAPublicationReport();
     $blocks = app(ReportPdfRenderer::class)->resolveBlocks($report);
     $html = [];
@@ -782,9 +680,6 @@ it('renders drawer fields for the four modules', function () {
     expect($html['deliverable'])->toContain('name="config[deliverable_id]"')
         ->toContain('name="config[window_start]"')
         ->toContain('name="config[show_breakdown_rows]"');
-    expect($html['implementation_support'])->toContain('name="config[contact_family_ids][]"')
-        ->toContain('name="config[show_activity_types]"')
-        ->toContain('Families');
     expect($html['strengths_action_items'])->toContain('data-bullet-list')
         ->toContain('+ Add strength')
         ->toContain('+ Add action item')

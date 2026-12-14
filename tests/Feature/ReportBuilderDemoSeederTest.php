@@ -66,7 +66,7 @@ it('preserves existing work and reuses the two demo drafts and their immutable e
     expect($actor->fresh()->getRawOriginal())->toBe($originalUser);
 });
 
-it('renders all eight modules from real demo evidence into a mixed orientation PDF', function () {
+it('renders all seven modules from real demo evidence into a mixed orientation PDF', function () {
     Storage::fake();
     config(['reports.pdf_driver' => 'mpdf']);
     $this->seed(ReportBuilderDemoSeeder::class);
@@ -75,7 +75,7 @@ it('renders all eight modules from real demo evidence into a mixed orientation P
     $renderer = app(ReportPdfRenderer::class);
     $blocks = collect($renderer->resolveBlocks($report));
     expect($blocks->pluck('type')->all())->toBe([
-        'title_page', 'deliverable', 'deliverable', 'deliverable', 'implementation_support',
+        'title_page', 'deliverable', 'deliverable', 'deliverable',
         'certification_progress', 'contacts_by_provider', 'strengths_action_items', 'contact_list', 'contact_details',
     ]);
     $data = $blocks->pluck('data', 'type');
@@ -89,10 +89,6 @@ it('renders all eight modules from real demo evidence into a mixed orientation P
         expect($progress['unit_label'])->toBe(['Days', 'Completions', 'Hours'][$index]);
         expect(DeliverableContribution::where('agreement_deliverable_id', $progress['deliverable']['id'])
             ->sum(['credited_allotted_days', 'credited_units', 'credited_hours'][$index]))->toBeGreaterThan(0);
-    }
-    $families = collect($data['implementation_support']['families'])->pluck('total', 'name');
-    foreach (['Training', 'Coaching', 'Implementation Support'] as $family) {
-        expect($families[$family])->toBeGreaterThan(0);
     }
 
     $bands = $data['certification_progress']['candidate_bands'];
@@ -148,7 +144,7 @@ it('renders all eight modules from real demo evidence into a mixed orientation P
     $binary = $renderer->renderPdfBinary($report);
     expect($binary)->toStartWith('%PDF')
         ->toContain('/MediaBox [0 0 612.000 792.000]', '/MediaBox [0 0 792.000 612.000]');
-    expect(preg_match_all('~/Type\s*/Page\b~', $binary))->toBeGreaterThanOrEqual(10);
+    expect(preg_match_all('~/Type\s*/Page\b~', $binary))->toBeGreaterThanOrEqual(9);
 
     $report->settings_json = ['exclude_cancelled' => false, 'exclude_internal_only' => false, 'exclude_not_yet_complete' => false];
     $contactBlock = $blocks->firstWhere('type', 'contact_list');
