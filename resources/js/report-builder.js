@@ -1,12 +1,23 @@
+import { initializeInlineStringList } from './inline-string-list.js';
+import { syncVerticalEdges } from './table-scroll.js';
+import { disposeTooltips, initTooltips } from './tooltips.js';
+
 const shell = document.querySelector('[data-report-builder]');
 
 if (shell instanceof HTMLElement) {
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
     const outlineRoot = shell.querySelector('[data-report-outline]');
+    const menu = shell.querySelector('.report-builder-rail [data-add-menu]');
     const canvasRoot = shell.querySelector('[data-report-canvas]');
     const titleEl = shell.querySelector('[data-builder-title]');
+    // Letter paper and the PDF margins (14mm top, 18mm bottom), as in ReportPagePacker.
+    const SHEET_WIDTH_MM = 215.9;
+    const SHEET_MARGINS_MM = 32;
+    const PRINTABLE_HEIGHT_MM = 247.4;
     const blockDrawer = document.getElementById('report-block-drawer');
-    const settingsDrawer = document.getElementById('report-settings-drawer');
+    const settingsModal = document.getElementById('report-settings-modal');
+    const settingsDialog = window.bootstrap.Modal.getOrCreateInstance(settingsModal);
+    const settingsButton = shell.querySelector('[data-open-settings]');
     const editorForm = shell.querySelector('[data-block-editor-form]');
     const subtitleEl = shell.querySelector('[data-drawer-subtitle]');
     const drawerTitle = document.getElementById('report-block-drawer-title');
@@ -26,6 +37,9 @@ if (shell instanceof HTMLElement) {
     let openSequence = 0;
     let scrollSpy = null;
     let inViewId = null;
+    let scrollTarget = null;
+    let scrollTimer = null;
+    let glideFrame = 0;
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     const paperGutter = 24;
@@ -105,8 +119,10 @@ if (shell instanceof HTMLElement) {
             return null;
         }
 
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
+        // Every endpoint answers with JSON, so an unreadable body (e.g. a dropped connection) is a failure.
+        const parsed = await response.json().catch(() => null);
+        const payload = parsed ?? {};
+        if (!response.ok || parsed === null) {
             if (response.status === 404 && options.ignoreMissing) {
                 return { missing: true };
             }
@@ -155,10 +171,12 @@ if (shell instanceof HTMLElement) {
         if (canvasRoot && typeof payload.canvas_html === 'string') {
             const top = canvasRoot.scrollTop;
             canvasRoot.innerHTML = payload.canvas_html;
+            canvasRoot.querySelectorAll('[data-add-menu]').forEach(bindScrollRegion);
             updatePaperZoom();
             paginateCanvas();
             // Restore after pagination: the unsplit canvas is shorter and would clamp the scroll position.
             canvasRoot.scrollTop = top;
+            syncVerticalEdges(canvasRoot, canvasRoot);
             bindScrollSpy();
         } else if (titleEl && typeof payload.title === 'string') {
             paginateCanvas();
@@ -180,7 +198,6 @@ if (shell instanceof HTMLElement) {
     }
 
     function syncAddMenu() {
-        const menu = shell.querySelector('[data-add-menu]');
         const available = menu?.querySelector('[data-add-available]');
         const alreadyWrap = menu?.querySelector('[data-add-already]');
         const alreadyList = menu?.querySelector('[data-add-already-list]');
@@ -218,6 +235,7 @@ if (shell instanceof HTMLElement) {
         sortGroup(available);
         sortGroup(alreadyList);
         alreadyWrap.hidden = alreadyList.querySelector('[data-add-block-type]') === null;
+        syncVerticalEdges(menu.parentElement, menu);
     }
 
     function syncAddCount(button, count) {
@@ -250,6 +268,9 @@ if (shell instanceof HTMLElement) {
         outlineRoot?.querySelectorAll('.is-active').forEach((element) => element.classList.remove('is-active'));
         canvasRoot?.querySelectorAll('.is-active').forEach((element) => element.classList.remove('is-active'));
         outlineRoot?.querySelectorAll('[aria-current="true"]').forEach((element) => element.removeAttribute('aria-current'));
+        if (!id) {
+            return;
+        }
 
         const item = outlineRoot?.querySelector(`[data-outline-item="${CSS.escape(id)}"]`);
         const sheet = canvasRoot?.querySelector(`[data-canvas-block="${CSS.escape(id)}"]`);
@@ -260,8 +281,41 @@ if (shell instanceof HTMLElement) {
 
     function scrollToBlock(id) {
         const block = canvasRoot?.querySelector(`[data-canvas-block="${CSS.escape(id)}"]`);
-        const label = block?.querySelector('[data-paper-label]');
-        (label ?? block)?.scrollIntoView({ behavior: motion, block: 'start' });
+        if (!block) {
+            cancelJump();
+            return;
+        }
+        if (window.matchMedia('(min-width: 992px)').matches) {
+            if (scrollTarget !== id) {
+                return;
+            }
+            // A jump to the current position fires no scroll or scrollend event.
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(finishJump, 350);
+        }
+        const label = block.querySelector('[data-paper-label]');
+        (label ?? block).scrollIntoView({ behavior: motion, block: 'start' });
+    }
+
+    function finishJump() {
+        if (!scrollTarget || scrollTimer === null) {
+            return;
+        }
+        clearTimeout(scrollTimer);
+        if (glideFrame) {
+            scrollTimer = setTimeout(finishJump, 150);
+            return;
+        }
+        scrollTarget = null;
+    }
+
+    function cancelJump() {
+        if (!scrollTarget) {
+            return;
+        }
+        clearTimeout(scrollTimer);
+        scrollTarget = null;
+        pickInView();
     }
 
     function updatePaperZoom() {
@@ -289,10 +343,44 @@ if (shell instanceof HTMLElement) {
             frame = requestAnimationFrame(() => {
                 frame = 0;
                 updatePaperZoom();
+                syncVerticalEdges(canvasRoot, canvasRoot);
             });
         });
         observer.observe(canvasRoot);
         updatePaperZoom();
+    }
+
+    function moveDuration() {
+        const raw = getComputedStyle(document.documentElement).getPropertyValue('--app-duration-move').trim();
+        if (raw.endsWith('ms')) {
+            return Number.parseFloat(raw) || 200;
+        }
+        if (raw.endsWith('s')) {
+            return (Number.parseFloat(raw) || 0.2) * 1000;
+        }
+
+        return 200;
+    }
+
+    // onDone runs only if this glide finishes; a newer glide cancels it.
+    function glidePaper(onDone) {
+        if (glideFrame) {
+            cancelAnimationFrame(glideFrame);
+            glideFrame = 0;
+        }
+
+        const started = performance.now();
+        const duration = motion === 'auto' ? 0 : moveDuration() + 40;
+        const tick = (now) => {
+            updatePaperZoom();
+            if (now - started < duration) {
+                glideFrame = requestAnimationFrame(tick);
+                return;
+            }
+            glideFrame = 0;
+            onDone?.();
+        };
+        glideFrame = requestAnimationFrame(tick);
     }
 
     function bindSortable() {
@@ -350,33 +438,6 @@ if (shell instanceof HTMLElement) {
         return { x: point.clientX, y: point.clientY };
     }
 
-    function lengthToPx(value) {
-        const match = String(value).trim().match(/^(-?[\d.]+)(mm|in|px)$/);
-        if (!match) {
-            return 0;
-        }
-
-        const amount = Number(match[1]);
-        if (match[2] === 'mm') {
-            return (amount * 96) / 25.4;
-        }
-        if (match[2] === 'in') {
-            return amount * 96;
-        }
-
-        return amount;
-    }
-
-    function readLength(name, fallback) {
-        if (!(canvasRoot instanceof HTMLElement)) {
-            return lengthToPx(fallback);
-        }
-
-        const raw = getComputedStyle(canvasRoot).getPropertyValue(name).trim();
-
-        return lengthToPx(raw || fallback);
-    }
-
     function isPageBreak(node) {
         return node instanceof Element && node.matches('.cert-band-break, [data-page-break]');
     }
@@ -416,21 +477,7 @@ if (shell instanceof HTMLElement) {
         }
     }
 
-    function pageCount(sheet, printable) {
-        const scope = sheet.querySelector(':scope > .report-paper-scope');
-        if (!(scope instanceof HTMLElement) || printable <= 0) {
-            return 1;
-        }
-
-        const style = getComputedStyle(scope);
-        const inner = scope.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        if (inner <= printable + 1) {
-            return 1;
-        }
-
-        return Math.max(1, Math.ceil((inner - 1) / printable));
-    }
-
+    // Modules split long content into page chunks on the server, so most sheets are one page, numbered like the PDF.
     function paginateCanvas() {
         if (!(canvasRoot instanceof HTMLElement)) {
             return;
@@ -440,58 +487,42 @@ if (shell instanceof HTMLElement) {
             [...section.querySelectorAll(':scope > .report-paper-sheet')].forEach(splitSheet);
         });
 
-        const pagePx = readLength('--report-page-height', '11in');
-        const topPx = readLength('--report-margin-top', '14mm');
-        const bottomPx = readLength('--report-margin-bottom', '18mm');
-        const printable = pagePx - topPx - bottomPx;
         const sheets = [...canvasRoot.querySelectorAll('.report-paper-sheet')];
-        const counts = sheets.map((sheet) => {
-            sheet.querySelectorAll('[data-page-guide], [data-page-footer]').forEach((node) => node.remove());
-            sheet.style.minHeight = 'var(--report-page-height, 11in)';
-
-            return pageCount(sheet, printable);
-        });
-        const total = counts.reduce((sum, count) => sum + count, 0);
+        sheets.forEach((sheet) => sheet.querySelectorAll('[data-page-footer]').forEach((node) => node.remove()));
+        const spans = sheets.map(sheetPageSpan);
+        const total = spans.reduce((sum, span) => sum + span, 0);
         const title = titleEl?.textContent?.trim() || 'Agreement report';
-        let number = 0;
+        let first = 1;
         sheets.forEach((sheet, index) => {
-            const pages = counts[index];
-            sheet.style.minHeight = `calc(${pages} * var(--report-page-height, 11in))`;
-            // Content flows unbroken through an overflowing sheet, so inner breaks get a line, not a footer over the text.
-            for (let page = 1; page < pages; page += 1) {
-                number += 1;
-                sheet.append(pageGuide(topPx + page * printable, number, total));
+            // The title page counts as page 1 but prints no footer, as in the PDF.
+            if (!sheet.closest('[data-block-type="title_page"]')) {
+                sheet.append(pageFooter(first, first + spans[index] - 1, total, title));
             }
-            number += 1;
-            sheet.append(pageFooter(pages, number, total, title));
+            first += spans[index];
         });
     }
 
-    function pageFooter(pageIndex, number, total, title) {
+    // A section the server does not paginate can run past one page; the PDF flows it onto more pages.
+    function sheetPageSpan(sheet) {
+        const heightMm = (sheet.offsetHeight / sheet.offsetWidth) * SHEET_WIDTH_MM;
+        const contentMm = heightMm - SHEET_MARGINS_MM;
+
+        return Math.max(1, Math.ceil(contentMm / PRINTABLE_HEIGHT_MM - 0.01));
+    }
+
+    function pageFooter(first, last, total, title) {
         const footer = document.createElement('div');
         footer.className = 'report-page-footer';
         footer.dataset.pageFooter = '';
-        footer.style.setProperty('--report-page-index', String(pageIndex));
         const name = document.createElement('span');
         name.textContent = title;
         const pages = document.createElement('span');
-        pages.textContent = `Page ${number} of ${total}`;
+        pages.textContent = first === last ? `Page ${first} of ${total}` : `Pages ${first}–${last} of ${total}`;
         footer.append(name, pages);
 
         return footer;
     }
 
-    function pageGuide(top, number, total) {
-        const guide = document.createElement('div');
-        guide.className = 'report-page-guide';
-        guide.dataset.pageGuide = '';
-        guide.style.top = `${top}px`;
-        const label = document.createElement('span');
-        label.textContent = `End of page ${number} of ${total}`;
-        guide.append(label);
-
-        return guide;
-    }
 
     function markInView(id) {
         if (id === inViewId) {
@@ -515,7 +546,7 @@ if (shell instanceof HTMLElement) {
 
     function pickInView() {
         // shortcut: below 992px the page scrolls, not the canvas, so the spy is off there; add a viewport-based spy if phones need it.
-        if (!(canvasRoot instanceof HTMLElement) || window.matchMedia('(max-width: 991.98px)').matches) {
+        if (scrollTarget || !(canvasRoot instanceof HTMLElement) || window.matchMedia('(max-width: 991.98px)').matches) {
             return;
         }
 
@@ -539,6 +570,14 @@ if (shell instanceof HTMLElement) {
 
     let scrollFrame = 0;
     function onCanvasScroll() {
+        syncVerticalEdges(canvasRoot, canvasRoot);
+        if (scrollTarget) {
+            if (scrollTimer !== null) {
+                clearTimeout(scrollTimer);
+                scrollTimer = setTimeout(finishJump, 150);
+            }
+            return;
+        }
         if (scrollFrame) {
             return;
         }
@@ -600,11 +639,24 @@ if (shell instanceof HTMLElement) {
         });
     }
 
+    function syncChecklist(list, changed) {
+        const all = list.querySelector('[data-checklist-all]');
+        const options = [...list.querySelectorAll('.report-checklist-options input')];
+        if (changed === all) {
+            options.forEach((option) => option.checked = all.checked);
+        }
+        const count = options.filter((option) => option.checked).length;
+        all.checked = count === options.length;
+        all.indeterminate = count > 0 && count < options.length;
+        list.querySelector('[data-checklist-count]').textContent = `${count} of ${options.length}`;
+    }
+
     function mountEditor(html) {
         if (!(editorForm instanceof HTMLFormElement)) {
             return;
         }
 
+        disposeTooltips(editorForm);
         editorForm.innerHTML = html;
         editorForm.querySelectorAll('script').forEach((script) => script.remove());
         editorDirty = false;
@@ -613,6 +665,17 @@ if (shell instanceof HTMLElement) {
                 syncPeoplePicker(select);
             }
         });
+        editorForm.querySelectorAll('[data-checklist-all]').forEach((all) => syncChecklist(all.closest('[data-checklist]')));
+        editorForm.querySelectorAll('.report-scroll').forEach(bindScrollRegion);
+        editorForm.querySelectorAll('[data-default-group]').forEach((group) => syncDefaults(group));
+        syncPeriodDisplay();
+        editorForm.querySelectorAll('[data-provider-option]').forEach((option) => {
+            if (option instanceof HTMLElement) {
+                syncProviderFollow(option);
+            }
+        });
+        editorForm.querySelectorAll('[data-inline-string-list]').forEach((list) => initializeInlineStringList(list));
+        initTooltips(editorForm);
     }
 
     function focusFirstField() {
@@ -804,6 +867,13 @@ if (shell instanceof HTMLElement) {
         }
 
         const sequence = ++openSequence;
+        if (window.matchMedia('(min-width: 992px)').matches) {
+            // Keep the dot on the chosen section while autosave and the editor request finish.
+            clearTimeout(scrollTimer);
+            scrollTimer = null;
+            scrollTarget = id;
+            markInView(id);
+        }
 
         if (id === currentBlockId && blockDrawer?.classList.contains('is-open')) {
             highlight(id);
@@ -826,6 +896,7 @@ if (shell instanceof HTMLElement) {
                     return;
                 }
                 if (!leave) {
+                    cancelJump();
                     if (drawerSelect instanceof HTMLSelectElement && currentBlockId) {
                         drawerSelect.value = currentBlockId;
                     }
@@ -844,6 +915,7 @@ if (shell instanceof HTMLElement) {
             return;
         }
         if (!payload || payload.missing) {
+            cancelJump();
             if (drawerSelect instanceof HTMLSelectElement && currentBlockId) {
                 drawerSelect.value = currentBlockId;
             }
@@ -854,10 +926,16 @@ if (shell instanceof HTMLElement) {
         if (typeof payload.editor_html === 'string') {
             mountEditor(payload.editor_html);
         }
-        settingsDrawer?.classList.remove('is-open');
-        blockDrawer?.classList.add('is-open');
+        if (glideFrame || !blockDrawer?.classList.contains('is-open')) {
+            blockDrawer?.classList.add('is-open');
+            // Sheets shrink while the drawer opens, so line the section up again once they settle.
+            glidePaper(() => {
+                if (!openWasReplaced(sequence)) {
+                    scrollToBlock(id);
+                }
+            });
+        }
         highlight(id);
-        updatePaperZoom();
         scrollToBlock(id);
         if (keyboard) {
             requestAnimationFrame(() => focusFirstField());
@@ -876,7 +954,11 @@ if (shell instanceof HTMLElement) {
 
         // A section still loading must not reopen the editor after it was closed.
         openSequence += 1;
+        cancelJump();
+        currentBlockId = null;
+        highlight(null);
         blockDrawer?.classList.remove('is-open');
+        glidePaper();
     }
 
     async function saveEditor() {
@@ -890,14 +972,7 @@ if (shell instanceof HTMLElement) {
             return true;
         }
 
-        const body = new URLSearchParams();
-        for (const [key, value] of new FormData(editorForm).entries()) {
-            if (typeof value === 'string') {
-                body.append(key, value);
-            }
-        }
-
-        const payload = await request(updateUrl, 'PUT', body, { ignoreMissing: true });
+        const payload = await request(updateUrl, 'PUT', new URLSearchParams(new FormData(editorForm)), { ignoreMissing: true });
         if (payload?.missing) {
             if (currentBlockId === savedId) {
                 discardPending();
@@ -922,18 +997,46 @@ if (shell instanceof HTMLElement) {
     }
 
     async function saveSettings(form) {
-        const body = new URLSearchParams();
-        for (const [key, value] of new FormData(form).entries()) {
-            if (typeof value === 'string') {
-                body.append(key, value);
-            }
+        if (settingsModal.hasAttribute('aria-busy')) {
+            return;
+        }
+        const sequence = openSequence;
+        const body = new URLSearchParams(new FormData(form));
+        const submittedBlockId = currentBlockId;
+        if (submittedBlockId) {
+            body.set('active_block_id', submittedBlockId);
         }
         setStatus('Saving…');
-        const payload = await request(shell.dataset.settingsUrl, 'PATCH', body);
+        const buttons = form.querySelectorAll('[type="submit"], [data-bs-dismiss="modal"]');
+        settingsModal.setAttribute('aria-busy', 'true');
+        buttons.forEach((button) => button.disabled = true);
+        // Edits made mid-save would be dropped when the modal closes, so freeze the fields too.
+        form.inert = true;
+        let payload;
+        try {
+            payload = await request(shell.dataset.settingsUrl, 'PATCH', body);
+        } finally {
+            settingsModal.removeAttribute('aria-busy');
+            buttons.forEach((button) => button.disabled = false);
+            form.inert = false;
+        }
         if (!payload) {
             return;
         }
+        for (const field of form.querySelectorAll('input:not([type="hidden"])')) {
+            if (field.type === 'checkbox') {
+                field.defaultChecked = body.has(field.name, field.value);
+            } else {
+                field.defaultValue = body.get(field.name);
+            }
+        }
+        settingsDialog.hide();
         applyFragments(payload);
+        // Otherwise the next edit can save the old report dates as section overrides.
+        // The returned editor belongs to the section open at submit; never mount it over another one.
+        if (payload.editor_html && submittedBlockId === currentBlockId && !openWasReplaced(sequence) && !editorDirty && !autosaveFlight) {
+            mountEditor(payload.editor_html);
+        }
         markSaved('Report settings saved');
     }
 
@@ -985,9 +1088,11 @@ if (shell instanceof HTMLElement) {
         if (currentBlockId === id) {
             discardPending();
             openSequence += 1;
+            cancelJump();
             const flight = autosaveFlight;
             currentBlockId = null;
             blockDrawer?.classList.remove('is-open');
+            glidePaper();
             if (flight) {
                 await flight;
             }
@@ -1008,104 +1113,100 @@ if (shell instanceof HTMLElement) {
         markSaved('Section removed');
     }
 
-    function focusAddMenu() {
-        const toggle = shell.querySelector('[data-add-section-toggle]');
-        if (!(toggle instanceof HTMLElement)) {
+    function syncDefaults(group, reset = false) {
+        const fields = [...group.querySelectorAll('[data-default-value], :scope > [data-text-default]')];
+        if (reset) {
+            fields.forEach((field) => {
+                field.value = field.dataset.defaultValue ?? '';
+            });
+            fields[0]?.focus();
+        }
+        group.querySelector('[data-reset-note]').hidden = fields.every((field) => {
+            const value = field.value.trim();
+            return field.hasAttribute('data-text-default')
+                ? value === '' || value === field.placeholder
+                : value === field.dataset.defaultValue;
+        });
+        if (group.matches('[data-period-editor]')) {
+            syncPeriodFeedback(group);
+        }
+    }
+
+    function updateTextDefault(name, nextDefault) {
+        const field = editorForm.elements.namedItem(`config[${name}]`);
+        if (field.value.trim() === field.placeholder || field.value.trim() === nextDefault) {
+            field.value = '';
+        }
+        field.placeholder = nextDefault;
+        const group = field.closest('[data-default-group]');
+        group.querySelector('[data-default-label]').textContent = nextDefault;
+        syncDefaults(group);
+    }
+
+    function syncProviderFollow(option) {
+        const box = option.querySelector('input[type="checkbox"]');
+        const follow = option.querySelector('[data-provider-follow]');
+        if (follow instanceof HTMLElement && box instanceof HTMLInputElement) {
+            follow.hidden = !box.checked;
+        }
+    }
+
+    function syncPeriodDisplay() {
+        const display = editorForm.querySelector('[data-period-display]');
+        const custom = editorForm.querySelector('[data-period-custom]');
+        if (custom instanceof HTMLElement) {
+            custom.hidden = !(display instanceof HTMLSelectElement && display.value === 'custom');
+        }
+    }
+
+    function syncPeriodFeedback(root) {
+        const start = root.querySelector('[data-period-start]');
+        const end = root.querySelector('[data-period-end]');
+        const feedback = root.querySelector('[data-period-feedback]');
+        if (!(start instanceof HTMLInputElement) || !(end instanceof HTMLInputElement) || !(feedback instanceof HTMLElement)) {
             return;
         }
 
-        toggle.focus();
-        window.bootstrap?.Dropdown?.getOrCreateInstance(toggle).show();
-    }
-
-    function escapeAttr(value) {
-        return String(value).replace(/[&<>"']/g, (character) => ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;',
-        }[character]));
-    }
-
-    function groupMarkup(index, key, label, programId, noun) {
-        const nounLabel = noun.charAt(0).toUpperCase() + noun.slice(1);
-        const nameId = `report-group-${index}-${key}-name`;
-
-        return ''
-            + '<div class="d-flex justify-content-between align-items-start gap-2 mb-2">'
-            + '<h3 class="h6 mb-0"></h3>'
-            + '<button type="button" class="btn btn-sm btn-outline-danger" data-remove-group>Remove group</button>'
-            + '</div>'
-            + `<input type="hidden" name="config[groups][${index}][key]" value="${escapeAttr(key)}">`
-            + `<input type="hidden" name="config[groups][${index}][program_id]" value="${escapeAttr(programId)}">`
-            + '<div class="mb-3">'
-            + `<label class="form-label" for="${escapeAttr(nameId)}">Group name</label>`
-            + `<input id="${escapeAttr(nameId)}" class="form-control" type="text" name="config[groups][${index}][label]" value="${escapeAttr(label)}">`
-            + '</div>'
-            + `<div data-bullet-list data-bullet-name="config[groups][${index}][items][]" data-bullet-label="${escapeAttr(nounLabel)}">`
-            + `<div class="form-label">${escapeAttr(nounLabel)}s</div>`
-            + `<button type="button" class="btn btn-sm btn-outline-primary" data-add-bullet>+ Add ${escapeAttr(noun)}</button>`
-            + '</div>';
+        // The pickers start on the report dates; a blank picker also falls back to them.
+        const reportStart = start.dataset.defaultValue;
+        const reportEnd = end.dataset.defaultValue;
+        const startValue = start.value || reportStart;
+        const endValue = end.value || reportEnd;
+        const overridden = startValue !== reportStart || endValue !== reportEnd;
+        const invalid = overridden && startValue !== '' && endValue !== '' && endValue < startValue;
+        const dates = invalid ? [reportStart, reportEnd] : [startValue, endValue];
+        const format = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+        const range = dates.filter(Boolean).map((date) => format.format(new Date(date))).join(' – ');
+        updateTextDefault('period_label_override', range || 'Reporting period not set');
+        feedback.hidden = !invalid;
+        [start, end].forEach((input) => input.classList.toggle('is-invalid', invalid));
+        const help = start.getAttribute('aria-describedby');
+        end.setAttribute('aria-describedby', invalid ? `${help} ${feedback.id}` : help);
     }
 
     function handleEditorClick(target) {
-        const addBullet = target.closest('[data-add-bullet]');
-        if (addBullet) {
-            const list = addBullet.closest('[data-bullet-list]');
-            if (!list) {
-                return false;
-            }
-            const row = document.createElement('div');
-            row.className = 'd-flex gap-2 mb-2';
-            row.setAttribute('data-bullet-row', '');
-            const input = document.createElement('input');
-            input.className = 'form-control';
-            input.type = 'text';
-            input.name = list.getAttribute('data-bullet-name') || '';
-            input.setAttribute('aria-label', list.getAttribute('data-bullet-label') || 'Item');
-            const remove = document.createElement('button');
-            remove.type = 'button';
-            remove.className = 'btn btn-sm btn-outline-danger';
-            remove.setAttribute('data-remove-bullet', '');
-            remove.textContent = 'Remove';
-            row.append(input, remove);
-            addBullet.before(row);
-            input.focus();
-            return true;
-        }
-
-        const removeBullet = target.closest('[data-remove-bullet]');
-        if (removeBullet) {
-            removeBullet.closest('[data-bullet-row]')?.remove();
-            return true;
-        }
-
         const addGroup = target.closest('[data-add-group]');
-        if (addGroup) {
+        if (addGroup instanceof HTMLElement) {
             const editor = addGroup.closest('[data-grouped-bullets-editor]');
             const groups = editor?.querySelector('[data-groups]');
-            if (!editor || !groups) {
+            const template = editor?.querySelector(`template[data-group-template="${CSS.escape(addGroup.dataset.addGroup || '')}"]`);
+            if (!groups || !(template instanceof HTMLTemplateElement)) {
                 return false;
             }
             const index = Number(groups.getAttribute('data-next-index') || '0');
             groups.setAttribute('data-next-index', String(index + 1));
-            const key = addGroup.getAttribute('data-group-key') || 'system';
-            const label = addGroup.getAttribute('data-group-label') || 'Group';
-            const programId = addGroup.getAttribute('data-program-id') || '';
-            const noun = editor.getAttribute('data-item-noun') || 'item';
-            const fieldset = document.createElement('fieldset');
-            fieldset.className = 'border rounded p-3 mb-3';
-            fieldset.setAttribute('data-group', '');
-            fieldset.setAttribute('data-group-key', key);
-            fieldset.innerHTML = groupMarkup(index, key, label, programId, noun);
-            const heading = fieldset.querySelector('h3');
-            if (heading) {
-                heading.textContent = label;
+            // The server renders each addable group once with an __INDEX__ placeholder.
+            const holder = document.createElement('div');
+            holder.innerHTML = template.innerHTML.replaceAll('__INDEX__', String(index));
+            const group = holder.firstElementChild;
+            if (!(group instanceof HTMLElement)) {
+                return false;
             }
-            groups.append(fieldset);
+            groups.append(group);
+            group.querySelectorAll('[data-inline-string-list]').forEach((list) => initializeInlineStringList(list));
+            initTooltips(group);
             addGroup.hidden = true;
-            fieldset.querySelector('input[type="text"]')?.focus();
+            group.querySelector('[data-inline-string-add]')?.focus();
             return true;
         }
 
@@ -1113,20 +1214,35 @@ if (shell instanceof HTMLElement) {
         if (removeGroup) {
             const group = removeGroup.closest('[data-group]');
             const owner = removeGroup.closest('[data-grouped-bullets-editor]');
-            if (!group || !owner) {
+            if (!(group instanceof HTMLElement) || !owner) {
                 return false;
             }
-            const groupKey = group.getAttribute('data-group-key') || '';
+            const groupKey = group.dataset.group || '';
+            disposeTooltips(group);
             group.remove();
-            const button = owner.querySelector(`[data-add-group][data-group-key="${CSS.escape(groupKey)}"]`);
+            const button = owner.querySelector(`[data-add-group="${CSS.escape(groupKey)}"]`);
             if (button instanceof HTMLElement) {
                 button.hidden = false;
+                button.focus();
             }
+            return true;
+        }
+
+        const reset = target.closest('[data-reset-default]');
+        if (reset) {
+            syncDefaults(reset.closest('[data-default-group]'), true);
             return true;
         }
 
         return false;
     }
+
+    // x-inline-string-list removes its row itself, so save once its own click handler has run.
+    editorForm?.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-inline-string-remove]')) {
+            setTimeout(() => scheduleAutosave(true));
+        }
+    }, true);
 
     shell.addEventListener('click', (event) => {
         const target = event.target instanceof Element ? event.target : null;
@@ -1162,15 +1278,12 @@ if (shell instanceof HTMLElement) {
             return;
         }
 
-        if (target.closest('[data-focus-add-section]')) {
-            focusAddMenu();
-            return;
-        }
-
         if (target.closest('[data-open-settings]')) {
-            closeEditor().then(() => {
-                if (!blockDrawer?.classList.contains('is-open')) {
-                    settingsDrawer?.classList.add('is-open');
+            const tooltip = window.bootstrap?.Tooltip?.getInstance(settingsButton);
+            tooltip?.hide();
+            flushPending().then((saved) => {
+                if (saved) {
+                    settingsDialog.show();
                 }
             });
             return;
@@ -1235,12 +1348,32 @@ if (shell instanceof HTMLElement) {
             openBlock(target.value);
             return;
         }
+        if (target instanceof HTMLInputElement && target.matches('[data-text-default]') && target.value.trim() === target.placeholder) {
+            target.value = '';
+        }
         if (target instanceof HTMLSelectElement && target.matches('[data-people-source]')) {
+            updateTextDefault('people_heading', target.selectedOptions[0].dataset.defaultHeading);
             syncPeoplePicker(target);
             const note = target.closest('[data-form-field]')?.querySelector('[data-field-help]');
             if (note instanceof HTMLElement) {
                 note.hidden = true;
             }
+        }
+        if (target instanceof HTMLSelectElement && target.matches('[data-deliverable-source]')) {
+            updateTextDefault('heading_override', target.selectedOptions[0].dataset.defaultHeading);
+        }
+        if (target instanceof HTMLInputElement && target.type === 'checkbox') {
+            const list = target.closest('[data-checklist]');
+            if (list) {
+                syncChecklist(list, target);
+            }
+            const option = target.closest('[data-provider-option]');
+            if (option instanceof HTMLElement) {
+                syncProviderFollow(option);
+            }
+        }
+        if (target instanceof HTMLSelectElement && target.matches('[data-period-display]')) {
+            syncPeriodDisplay();
         }
         if (target instanceof Element && target.closest('[data-block-editor-form]')) {
             if (isTypedField(target) && !editorDirty && autosaveTimer === null) {
@@ -1252,7 +1385,14 @@ if (shell instanceof HTMLElement) {
 
     shell.addEventListener('input', (event) => {
         const target = event.target;
-        if (target instanceof Element && isTypedField(target) && target.closest('[data-block-editor-form]')) {
+        if (!(target instanceof Element) || !target.closest('[data-block-editor-form]')) {
+            return;
+        }
+
+        if (target.matches('[data-default-value], [data-text-default]')) {
+            syncDefaults(target.closest('[data-default-group]'));
+        }
+        if (isTypedField(target)) {
             scheduleAutosave(false);
         }
     });
@@ -1304,12 +1444,21 @@ if (shell instanceof HTMLElement) {
         }
     });
 
+    // Show the whole Add section list; only the room left below the menu caps it.
+    shell.addEventListener('shown.bs.dropdown', (event) => {
+        const scroll = event.target.parentElement?.querySelector('.report-add-menu .report-add-scroll');
+        if (scroll instanceof HTMLElement && event.target instanceof HTMLElement) {
+            // Measure from the toggle: the menu itself may not be positioned yet when this fires.
+            scroll.style.setProperty('--report-add-room', `${Math.max(160, window.innerHeight - event.target.getBoundingClientRect().bottom - 24)}px`);
+        }
+    });
+
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || !blockDrawer?.classList.contains('is-open')) {
             return;
         }
 
-        if (document.querySelector('.dropdown-menu.show')) {
+        if (settingsModal.classList.contains('show') || settingsModal.contains(event.target) || document.querySelector('.dropdown-menu.show')) {
             return;
         }
 
@@ -1341,6 +1490,54 @@ if (shell instanceof HTMLElement) {
         persistOrder(next);
     }
 
+    // Bootstrap sets aria-hidden before focus leaves; blur first so focus is never inside a hidden dialog.
+    settingsModal.addEventListener('hide.bs.modal', (event) => {
+        if (settingsModal.hasAttribute('aria-busy')) {
+            event.preventDefault();
+            return;
+        }
+        if (settingsModal.contains(document.activeElement)) {
+            document.activeElement.blur();
+        }
+    });
+    settingsModal.addEventListener('hidden.bs.modal', () => {
+        settingsModal.querySelector('form').reset();
+        const note = settingsModal.querySelector('[data-setup-note]');
+        if (note) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('setup');
+            history.replaceState(history.state, '', url);
+            note.remove();
+            settingsModal.querySelector('[data-checklist]')?.remove();
+            settingsModal.querySelector('.modal-title').textContent = 'Report settings';
+            settingsModal.querySelector('[type="submit"]').textContent = 'Save settings';
+        }
+        settingsButton.focus();
+        setTimeout(() => window.bootstrap.Tooltip.getInstance(settingsButton)?.hide());
+    });
+    if (settingsModal.hasAttribute('data-open-on-load')) {
+        settingsModal.querySelectorAll('.report-scroll').forEach(bindScrollRegion);
+        settingsDialog.show();
+    }
+
+    function bindScrollRegion(region) {
+        if (region.matches('.report-scroll')) {
+            const sync = () => syncVerticalEdges(region.parentElement, region);
+            region.addEventListener('scroll', sync, { passive: true });
+            new ResizeObserver(sync).observe(region);
+        }
+        let timer;
+        region.addEventListener('scroll', () => {
+            region.classList.add('is-scrolling');
+            clearTimeout(timer);
+            timer = setTimeout(() => region.classList.remove('is-scrolling'), 500);
+        }, { passive: true });
+    }
+
+    [canvasRoot, outlineRoot, ...shell.querySelectorAll('[data-add-menu]'), blockDrawer?.querySelector('.form-drawer-body')].filter(Boolean).forEach(bindScrollRegion);
+    canvasRoot?.addEventListener('scrollend', finishJump);
+    // A manual scroll during an outline jump hands the spy back to what is actually visible.
+    ['wheel', 'touchstart', 'keydown'].forEach((type) => canvasRoot?.addEventListener(type, cancelJump, { passive: true }));
     bindSortable();
     bindPaperZoom();
     paginateCanvas();

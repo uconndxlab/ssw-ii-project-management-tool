@@ -2,67 +2,102 @@
     $config = $block['config'];
     $data = $block['data'];
     $uid = $block['id'];
-    $sources = [
-        'national_coaches' => 'National coaches',
-        'activity_deliverers' => 'Activity deliverers',
-        'principal_investigators' => 'Principal investigators',
-        'agreement_staff' => 'Agreement staff',
-        'custom' => 'Choose people',
-    ];
+    $headings = \App\Support\Reports\Modules\TitlePageModule::SOURCE_HEADINGS;
     $customPeople = $config['people_source'] === 'custom';
+    $reportStart = $report->period_start?->toDateString() ?? '';
+    $reportEnd = $report->period_end?->toDateString() ?? '';
+    $reportRange = collect([$report->period_start?->format('M j, Y'), $report->period_end?->format('M j, Y')])->filter()->implode(' – ');
+    $periodInvalid = (bool) ($data['period_range_invalid'] ?? false);
+    $customPeriod = ($config['period_display'] ?? 'full') === 'custom';
+    $nameRows = collect($config['custom_people'])->map(fn (string $name, int $index) => ['row_key' => 'row-'.$index, 'value' => $name])->all();
 @endphp
 
 <div class="report-module-editor">
-    <x-form-field label="Agreement title" :for="$uid.'-title'" name="config.agreement_title">
-        <input id="{{ $uid }}-title" class="form-control" type="text" name="config[agreement_title]" value="{{ $config['agreement_title'] }}">
-    </x-form-field>
+    @include('reports.modules.editor.partials.default-text', ['field' => 'agreement_title', 'label' => 'Agreement title', 'default' => $report->reportable->name])
 
-    <x-form-field label="Subtitle" :for="$uid.'-subtitle'" name="config.subtitle">
-        <input id="{{ $uid }}-subtitle" class="form-control" type="text" name="config[subtitle]" value="{{ $config['subtitle'] }}">
-    </x-form-field>
+    @include('reports.modules.editor.partials.default-text', ['field' => 'subtitle', 'label' => 'Subtitle', 'default' => \App\Support\Reports\Modules\TitlePageModule::SUBTITLE])
 
-    <x-form-field label="Reporting period" :for="$uid.'-period'" name="config.period_label_override" help="Leave blank to use the report dates.">
-        <input id="{{ $uid }}-period" class="form-control" type="text" name="config[period_label_override]" value="{{ $config['period_label_override'] }}" placeholder="{{ $data['period_label'] }}">
-    </x-form-field>
-
-    <x-form-field label="People heading" :for="$uid.'-people-heading'" name="config.people_heading">
-        <input id="{{ $uid }}-people-heading" class="form-control" type="text" name="config[people_heading]" value="{{ $config['people_heading'] }}">
-    </x-form-field>
-
-    <x-form-field label="People source" :for="$uid.'-source'" name="config.people_source" :help="$data['resolved_source_note']">
-        <select id="{{ $uid }}-source" class="form-select" name="config[people_source]" data-people-source>
-            @foreach ($sources as $value => $label)
-                <option value="{{ $value }}" @selected($config['people_source'] === $value)>{{ $label }}</option>
-            @endforeach
-        </select>
-    </x-form-field>
-
-    <div data-people-picker @if (! $customPeople) hidden @endif>
-        <x-form-field label="People" group :for="$uid.'-people'" name="config.selected_user_ids">
-            <div @class(['report-people-picker', 'report-people-picker--scroll' => $data['available_users']->count() > 8])>
-                @forelse ($data['available_users'] as $user)
-                    <div class="form-check">
-                        <input
-                            id="{{ $uid }}-person-{{ $user->id }}"
-                            class="form-check-input"
-                            type="checkbox"
-                            name="config[selected_user_ids][]"
-                            value="{{ $user->id }}"
-                            @checked(in_array($user->id, $config['selected_user_ids'], true))
-                            @disabled(! $customPeople)
-                        >
-                        <label class="form-check-label" for="{{ $uid }}-person-{{ $user->id }}">{{ $user->name }}</label>
-                    </div>
-                @empty
-                    <p class="text-muted small mb-0">No people are linked to this agreement yet. Add names below.</p>
-                @endforelse
+    <x-form-subsection title="Reporting period" class="mt-4" data-period-editor data-default-group>
+        <div class="row g-2">
+            <div class="col-6">
+                <x-form-field label="Start" :for="$uid.'-period-start'" name="config.period_start" class="mb-0">
+                    <input id="{{ $uid }}-period-start" class="form-control @if ($periodInvalid) is-invalid @endif" type="date" name="config[period_start]" value="{{ $config['period_start'] ?: $reportStart }}" data-default-value="{{ $reportStart }}" aria-describedby="{{ $uid }}-period-help" data-period-start>
+                </x-form-field>
             </div>
-        </x-form-field>
-    </div>
+            <div class="col-6">
+                <x-form-field label="End" :for="$uid.'-period-end'" name="config.period_end" class="mb-0">
+                    <input id="{{ $uid }}-period-end" class="form-control @if ($periodInvalid) is-invalid @endif" type="date" name="config[period_end]" value="{{ $config['period_end'] ?: $reportEnd }}" data-default-value="{{ $reportEnd }}" aria-describedby="{{ $uid }}-period-help" data-period-end>
+                </x-form-field>
+            </div>
+        </div>
+        <div id="{{ $uid }}-period-feedback" class="invalid-feedback d-block" data-period-feedback @unless ($periodInvalid) hidden @endunless>
+            End is before start, so the title page uses the report dates.
+        </div>
+        <div class="form-text" id="{{ $uid }}-period-help">
+            {{ $reportRange !== '' ? 'Report dates: '.$reportRange : 'Report dates not set' }}
+            <span data-reset-note hidden>· <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-reset-default>Reset</button></span>
+        </div>
 
-    <x-form-field label="Additional names" :for="$uid.'-custom'" name="config.custom_people" help="One name per line. Added after the people above.">
-        <textarea id="{{ $uid }}-custom" class="form-control" name="config[custom_people]" rows="3">{{ implode("\n", $config['custom_people']) }}</textarea>
-    </x-form-field>
+        <x-form-field label="Display" :for="$uid.'-period-display'" name="config.period_display" class="mt-3">
+            <select id="{{ $uid }}-period-display" class="form-select" name="config[period_display]" data-period-display>
+                <option value="full" @selected(($config['period_display'] ?? 'full') === 'full')>Full dates</option>
+                <option value="months" @selected(($config['period_display'] ?? 'full') === 'months')>Months only</option>
+                <option value="custom" @selected($customPeriod)>Custom text</option>
+            </select>
+        </x-form-field>
+        <div data-period-custom @unless ($customPeriod) hidden @endunless>
+            @include('reports.modules.editor.partials.default-text', ['field' => 'period_label_override', 'label' => 'Custom text', 'default' => $data['default_period_label']])
+        </div>
+    </x-form-subsection>
+
+    <x-form-subsection title="People" class="mt-4">
+        <x-form-field label="Source" :for="$uid.'-source'" name="config.people_source" :help="$data['resolved_source_note']">
+            <select id="{{ $uid }}-source" class="form-select" name="config[people_source]" data-people-source>
+                @foreach ($headings as $value => $heading)
+                    <option
+                        value="{{ $value }}"
+                        data-default-heading="{{ $heading }}"
+                        @selected($config['people_source'] === $value)
+                    >{{ $value === 'custom' ? 'Choose people' : ucfirst(strtolower($heading)) }}</option>
+                @endforeach
+            </select>
+        </x-form-field>
+
+        @include('reports.modules.editor.partials.default-text', ['field' => 'people_heading', 'label' => 'Heading', 'default' => $headings[$config['people_source']]])
+
+        <div data-people-picker @if (! $customPeople) hidden @endif>
+            <x-form-field label="People" group :for="$uid.'-people'" name="config.selected_user_ids">
+                <div @class(['report-check-list', 'report-check-list--scroll' => $data['available_users']->count() > 8])>
+                    @forelse ($data['available_users'] as $user)
+                        <div class="form-check">
+                            <input
+                                id="{{ $uid }}-person-{{ $user->id }}"
+                                class="form-check-input"
+                                type="checkbox"
+                                name="config[selected_user_ids][]"
+                                value="{{ $user->id }}"
+                                @checked(in_array($user->id, $config['selected_user_ids'], true))
+                                @disabled(! $customPeople)
+                            >
+                            <label class="form-check-label" for="{{ $uid }}-person-{{ $user->id }}">{{ $user->name }}</label>
+                        </div>
+                    @empty
+                        <p class="form-text mb-0">No people are linked to this agreement yet. Add names below.</p>
+                    @endforelse
+                </div>
+            </x-form-field>
+        </div>
+
+        <x-inline-string-list
+            :list-id="$uid.'-names'"
+            name="config[custom_people]"
+            :rows="$nameRows"
+            label="Additional names"
+            add-button-text="Add name"
+            empty-message="Listed after the people above."
+            input-placeholder="Name"
+        />
+    </x-form-subsection>
 
     <x-form-options>
         <x-form-switch

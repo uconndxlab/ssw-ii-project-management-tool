@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportPagePacker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -58,7 +59,7 @@ class ContactDetailsModule implements ReportModule
         $fields = $this->availableLoggingFields($context->agreement());
 
         return [
-            'heading' => 'Contact Details',
+            'heading' => '',
             'attendees_field_id' => $this->matchingFieldId($fields, 'attendee'),
             'summary_field_id' => $this->matchingFieldId($fields, 'summary'),
             'include_internal_staff_in_attendees' => true,
@@ -69,17 +70,21 @@ class ContactDetailsModule implements ReportModule
     public function sanitizeConfig(array $config, ReportContext $context): array
     {
         return [
-            'heading' => $this->filledString($config['heading'] ?? null, 'Contact Details'),
+            'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
             'attendees_field_id' => $this->intOrNull($config['attendees_field_id'] ?? null),
             'summary_field_id' => $this->intOrNull($config['summary_field_id'] ?? null),
             'include_internal_staff_in_attendees' => $this->boolValue($config['include_internal_staff_in_attendees'] ?? true, true),
-            'extra_logging_field_ids' => $this->intList($config['extra_logging_field_ids'] ?? []),
+            'extra_logging_field_ids' => $this->selectionIds(
+                $config['extra_logging_field_ids'] ?? [],
+                $this->availableLoggingFields($context->agreement())->pluck('id')->all(),
+            ),
         ];
     }
 
     public function resolveData(array $config, ReportContext $context): array
     {
         $config = $this->sanitizeConfig($config, $context);
+        $heading = $this->outlineSubtitle($config, $context);
         $fields = $this->availableLoggingFields($context->agreement());
         $activities = $context->baseActivitiesQuery()
             ->with([
@@ -94,21 +99,14 @@ class ContactDetailsModule implements ReportModule
             ->orderBy('id')
             ->get();
 
-        $selectedExtras = array_flip($config['extra_logging_field_ids']);
+        $selectedExtras = $fields->whereInStrict('id', $config['extra_logging_field_ids']);
+        $noExtras = $config['extra_logging_field_ids'] === [] && $fields->isNotEmpty();
         $entries = [];
         foreach ($activities as $activity) {
             $extra = [];
-            foreach ($fields as $field) {
-                if (! isset($selectedExtras[$field->id])) {
-                    continue;
-                }
-
+            foreach ($selectedExtras as $field) {
                 $value = $this->fieldDisplay($activity, $field->id);
-                if ($value === '') {
-                    continue;
-                }
-
-                $extra[] = ['label' => $field->name, 'value' => $value];
+                $extra[] = ['label' => $field->name, 'value' => $value !== '' ? $value : '—'];
             }
 
             $entries[] = [
@@ -125,20 +123,17 @@ class ContactDetailsModule implements ReportModule
         }
 
         return [
-            'heading' => $config['heading'],
+            'heading' => $heading,
             'include_internal_staff_in_attendees' => $config['include_internal_staff_in_attendees'],
             'entries' => $entries,
+            'no_extras' => $noExtras,
+            'pages' => $this->packEntries($entries, $heading, $context->leadsWithBanner, $noExtras),
             'available_logging_fields' => $fields->map(fn (LoggingField $field): array => [
                 'id' => $field->id,
                 'name' => $field->name,
                 'slug' => $field->slug,
             ])->values()->all(),
         ];
-    }
-
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
-    {
-        return $this->sanitizeConfig($config, $context)['heading'];
     }
 
     public function printView(): string
@@ -155,6 +150,14 @@ class ContactDetailsModule implements ReportModule
      * @return Collection<int, LoggingField>
      */
     private function availableLoggingFields(Agreement $agreement): Collection
+    {
+        return once(fn (): Collection => $this->queryLoggingFields($agreement));
+    }
+
+    /**
+     * @return Collection<int, LoggingField>
+     */
+    private function queryLoggingFields(Agreement $agreement): Collection
     {
         $assigned = $agreement->loggingFields()->pluck('logging_fields.id');
         $answered = ActivityLoggingFieldAnswer::query()
@@ -267,5 +270,64 @@ class ContactDetailsModule implements ReportModule
         }
 
         return trim($labels[(string) $value] ?? (string) $value);
+    }
+
+    /**
+     * @param  list<array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}>  $entries
+     * @return list<list<array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}>>
+     */
+    private function packEntries(array $entries, string $heading, bool $leadsWithBanner, bool $noExtras): array
+    {
+        $heights = [];
+        foreach ($entries as $entry) {
+            $heights[] = $this->entryHeight($entry);
+        }
+
+        [$first, $later] = ReportPagePacker::contentBudgets(ReportPagePacker::headingHeight($heading), $leadsWithBanner);
+        if ($noExtras) {
+            $first -= ReportPagePacker::linesHeight(1, 10, ReportPagePacker::px(6));
+        }
+
+        return ReportPagePacker::chunk($entries, $heights, $first, $later);
+    }
+
+    /**
+     * @param  array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}  $entry
+     */
+    private function entryHeight(array $entry): float
+    {
+        $labelWidth = (ReportPagePacker::CONTENT_WIDTH_MM * 0.22) - ReportPagePacker::px(16);
+        $valueWidth = (ReportPagePacker::CONTENT_WIDTH_MM * 0.78) - ReportPagePacker::px(16);
+        $titleWidth = (ReportPagePacker::CONTENT_WIDTH_MM * 0.70) - ReportPagePacker::px(16);
+
+        $height = ReportPagePacker::linesHeight(
+            ReportPagePacker::textLines($entry['title'], $titleWidth, 11),
+            11,
+            ReportPagePacker::px(12),
+            1.25,
+        );
+
+        $rows = [
+            ['Attendees', $entry['attendees'] !== '' ? $entry['attendees'] : '—'],
+            ['Summary', $entry['summary'] !== '' ? $entry['summary'] : '—'],
+        ];
+        if ($entry['organizations'] !== '') {
+            array_unshift($rows, ['Organizations', $entry['organizations']]);
+        }
+        foreach ($entry['extra_fields'] as $field) {
+            $rows[] = [$field['label'], $field['value']];
+        }
+
+        foreach ($rows as [$label, $value]) {
+            $lines = max(
+                ReportPagePacker::textLines($label, $labelWidth, 8),
+                ReportPagePacker::textLines($value, $valueWidth, 10),
+            );
+            // mPDF sets table cells at about 1.2 line height; 1.25 keeps a little slack.
+            $height += ReportPagePacker::linesHeight($lines, 10, ReportPagePacker::px(13), 1.25);
+        }
+
+        // The card's 12px bottom margin; measured cards land about 1mm under this estimate.
+        return $height + ReportPagePacker::px(12);
     }
 }

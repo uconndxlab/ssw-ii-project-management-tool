@@ -10,9 +10,24 @@ use Illuminate\Support\Carbon;
 
 trait InterpretsReportConfig
 {
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    public function outlineSubtitle(array $config, ReportContext $context): string
+    {
+        return $this->filledString($config['heading'] ?? null, $this->label());
+    }
+
     protected function stringValue(mixed $value, string $default = ''): string
     {
         return is_string($value) ? trim($value) : $default;
+    }
+
+    protected function textOverride(mixed $value, string $default): string
+    {
+        $text = $this->stringValue($value);
+
+        return $text === $default ? '' : $text;
     }
 
     protected function filledString(mixed $value, string $default): string
@@ -87,6 +102,13 @@ trait InterpretsReportConfig
 
         $lines = [];
         foreach ($items as $item) {
+            // Rows posted by x-inline-string-list: {value, _delete}.
+            if (is_array($item)) {
+                if (($item['_delete'] ?? '0') === '1') {
+                    continue;
+                }
+                $item = $item['value'] ?? null;
+            }
             if (! is_string($item) && ! is_int($item) && ! is_float($item)) {
                 continue;
             }
@@ -100,6 +122,15 @@ trait InterpretsReportConfig
         }
 
         return $lines;
+    }
+
+    /**
+     * @param  array<int, mixed>  $available
+     * @return list<int>
+     */
+    protected function selectionIds(mixed $value, array $available): array
+    {
+        return array_values(array_intersect($this->intList($value), $available));
     }
 
     protected function configDate(mixed $value): ?Carbon

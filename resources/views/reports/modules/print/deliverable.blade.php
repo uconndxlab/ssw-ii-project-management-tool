@@ -69,43 +69,46 @@
         @foreach ($chunks as $chunk)
             @php
                 $showTotal = $loop->last;
+                $tableWidth = 186;
+                $labelWidth = 64;
+                $slots = max(1, count($chunk['months']) + ($showTotal ? 1 : 0));
+                $slotWidth = ($tableWidth - $labelWidth) / $slots;
+                $slot = number_format($slotWidth, 2, '.', '');
             @endphp
             @unless ($loop->first)
                 <table class="matrix-gap"><tr><td>&nbsp;</td></tr></table>
             @endunless
-            <table class="matrix matrix-chunk">
+            <table class="matrix matrix-chunk" style="width: {{ $tableWidth }}mm;">
+                <colgroup>
+                    <col style="width: {{ $labelWidth }}mm">
+                    @foreach ($chunk['months'] as $month)
+                        <col style="width: {{ $slot }}mm">
+                    @endforeach
+                    @if ($showTotal)
+                        <col style="width: {{ $slot }}mm">
+                    @endif
+                </colgroup>
                 <thead>
                     @if ($chunk['months'] !== [])
                         <tr>
-                            <th class="matrix-label" rowspan="2">Activity</th>
+                            <th class="matrix-label" rowspan="2" style="width: {{ $labelWidth }}mm;">{{ $loop->first ? 'Activity' : 'Activity (continued)' }}</th>
                             @foreach ($chunk['years'] as $year)
-                                <th class="matrix-year" colspan="{{ $year['colspan'] }}">
-                                    @if (! $loop->parent->first && $loop->last)
-                                        <table class="matrix-year-line">
-                                            <tr>
-                                                <td>{{ $year['year'] }}</td>
-                                                <td class="matrix-continued" nowrap>continued</td>
-                                            </tr>
-                                        </table>
-                                    @else
-                                        {{ $year['year'] }}
-                                    @endif
-                                </th>
+                                <th class="matrix-band" colspan="{{ $year['colspan'] }}">{{ $year['year'] }}</th>
                             @endforeach
                             @if ($showTotal)
-                                <th rowspan="2">Total</th>
+                                <th rowspan="2" style="width: {{ $slot }}mm;">Total</th>
                             @endif
                         </tr>
                         <tr>
                             @foreach ($chunk['months'] as $month)
-                                <th>{{ $month['label'] }}</th>
+                                <th style="width: {{ $slot }}mm;">{{ $month['label'] }}</th>
                             @endforeach
                         </tr>
                     @else
-                        <tr>
-                            <th class="matrix-label">Activity</th>
+                        <tr class="matrix-band">
+                            <th class="matrix-label" style="width: {{ $labelWidth }}mm;">{{ $loop->first ? 'Activity' : 'Activity (continued)' }}</th>
                             @if ($showTotal)
-                                <th>Total</th>
+                                <th style="width: {{ $slot }}mm;">Total</th>
                             @endif
                         </tr>
                     @endif

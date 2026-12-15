@@ -261,6 +261,19 @@ class AgreementController extends Controller
     {
         $this->authorize('view', $agreement);
 
+        $reportData = [];
+        if ($this->actor()->can('create', [ReportRequest::class, $agreement])) {
+            $reportData = AgreementReportListing::data(
+                $agreement,
+                $request->query('report_sort'),
+                $request->query('report_direction'),
+            );
+
+            if ($request->header('HX-Target') === 'agreement-reports') {
+                return view('agreements.partials.reporting-tab', ['agreement' => $agreement] + $reportData);
+            }
+        }
+
         $agreement->load([
             'organizations',
             'organizationKfsAccounts',
@@ -321,15 +334,6 @@ class AgreementController extends Controller
         if ($request->query->has('from') || $request->query->has('to')) {
             [$overviewFrom, $overviewTo] = $this->deliverableWindow(new Request, $agreement);
             $overviewGroups = AgreementDeliverableDisplay::buildGroupedProgress($agreement, $overviewFrom, $overviewTo);
-        }
-
-        $reportData = [];
-        if ($this->actor()->can('create', [ReportRequest::class, $agreement])) {
-            $reportData = AgreementReportListing::data(
-                $agreement,
-                $request->query('report_sort'),
-                $request->query('report_direction'),
-            );
         }
 
         return view('agreements.show', compact(

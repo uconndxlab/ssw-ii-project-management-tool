@@ -2,13 +2,11 @@
 
 namespace App\Support\Reports\Modules;
 
-use App\Models\Activity;
 use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\Organization;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -54,15 +52,12 @@ class ContactsByProviderModule implements ReportModule
     public function defaultConfig(ReportContext $context): array
     {
         return [
-            'heading' => 'Contacts by Provider',
-            'activity_type_ids' => $this->orgLinkedActivityTypes($context)
-                ->map(fn (ActivityType $type): int => $type->id)
-                ->values()
-                ->all(),
+            'heading' => '',
+            'activity_type_ids' => $this->availableActivityTypes($context->agreement())->pluck('id')->all(),
             'include_cancelled_column' => true,
-            'cancelled_column_label' => 'Cancelled',
+            'cancelled_column_label' => '',
             'show_end_date_column' => false,
-            'end_date_column_sublabel' => 'No longer coaching',
+            'end_date_column_sublabel' => '',
             'organization_end_dates' => [],
             'include_empty_organizations' => true,
         ];
@@ -71,12 +66,15 @@ class ContactsByProviderModule implements ReportModule
     public function sanitizeConfig(array $config, ReportContext $context): array
     {
         return [
-            'heading' => $this->filledString($config['heading'] ?? null, 'Contacts by Provider'),
-            'activity_type_ids' => $this->intList($config['activity_type_ids'] ?? []),
+            'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
+            'activity_type_ids' => $this->selectionIds(
+                $config['activity_type_ids'] ?? [],
+                $this->availableActivityTypes($context->agreement())->pluck('id')->all(),
+            ),
             'include_cancelled_column' => $this->boolValue($config['include_cancelled_column'] ?? true, true),
-            'cancelled_column_label' => $this->filledString($config['cancelled_column_label'] ?? null, 'Cancelled'),
+            'cancelled_column_label' => $this->textOverride($config['cancelled_column_label'] ?? null, 'Cancelled'),
             'show_end_date_column' => $this->boolValue($config['show_end_date_column'] ?? false, false),
-            'end_date_column_sublabel' => $this->filledString($config['end_date_column_sublabel'] ?? null, 'No longer coaching'),
+            'end_date_column_sublabel' => $this->textOverride($config['end_date_column_sublabel'] ?? null, 'No longer coaching'),
             'organization_end_dates' => $this->organizationEndDates($config['organization_end_dates'] ?? []),
             'include_empty_organizations' => $this->boolValue($config['include_empty_organizations'] ?? true, true),
         ];
@@ -86,11 +84,12 @@ class ContactsByProviderModule implements ReportModule
     {
         $config = $this->sanitizeConfig($config, $context);
         $agreement = $context->agreement();
-        $columns = $this->columns($config['activity_type_ids'], $context);
-        $columnIds = $columns->map(fn (ActivityType $type): int => $type->id)->all();
+        $availableTypes = $this->availableActivityTypes($agreement);
         $activities = $context->baseActivitiesQuery(excludeCancelled: false)
-            ->with(['organizations', 'activityType'])
+            ->with('organizations')
             ->get();
+        $columns = $availableTypes->whereInStrict('id', $config['activity_type_ids'])->values();
+        $columnIds = $columns->map(fn (ActivityType $type): int => $type->id)->all();
 
         /** @var Collection<int, Organization> $organizations */
         $organizations = $agreement->organizations->keyBy('id');
@@ -141,6 +140,9 @@ class ContactsByProviderModule implements ReportModule
                 'name' => $organization->name,
                 'end_date' => $endDate,
             ];
+            if ($config['activity_type_ids'] === []) {
+                continue;
+            }
 
             /** @var array<int, int> $rowCounts */
             $rowCounts = [];
@@ -162,12 +164,13 @@ class ContactsByProviderModule implements ReportModule
                 'name' => $organization->name,
                 'counts' => $rowCounts,
                 'cancelled' => $cancelled,
-                'end_date' => $endDate,
+                'end_date' => $this->configDate($endDate)?->format('M j, Y') ?? '',
             ];
         }
 
         return [
-            'heading' => $config['heading'],
+            'heading' => $this->outlineSubtitle($config, $context),
+            'empty_message' => $config['activity_type_ids'] === [] ? 'No activity types selected.' : 'No provider organizations in this report.',
             'columns' => $columns->map(fn (ActivityType $type): array => [
                 'id' => $type->id,
                 'name' => $type->name,
@@ -176,21 +179,16 @@ class ContactsByProviderModule implements ReportModule
             'column_totals' => $columnTotals,
             'cancelled_total' => $cancelledTotal,
             'include_cancelled_column' => $config['include_cancelled_column'],
-            'cancelled_column_label' => $config['cancelled_column_label'],
+            'cancelled_column_label' => $this->filledString($config['cancelled_column_label'], 'Cancelled'),
             'show_end_date_column' => $config['show_end_date_column'],
-            'end_date_column_sublabel' => $config['end_date_column_sublabel'],
+            'end_date_column_sublabel' => $this->filledString($config['end_date_column_sublabel'], 'No longer coaching'),
             'include_empty_organizations' => $config['include_empty_organizations'],
-            'available_activity_types' => $this->availableActivityTypes($agreement, $config['activity_type_ids'])
+            'available_activity_types' => $availableTypes
                 ->map(fn (ActivityType $type): array => ['id' => $type->id, 'name' => $type->name])
                 ->values()
                 ->all(),
             'organization_options' => $organizationOptions,
         ];
-    }
-
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
-    {
-        return $this->sanitizeConfig($config, $context)['heading'];
     }
 
     public function printView(): string
@@ -204,68 +202,15 @@ class ContactsByProviderModule implements ReportModule
     }
 
     /**
-     * @param  list<int>  $selectedIds
      * @return Collection<int, ActivityType>
      */
-    private function columns(array $selectedIds, ReportContext $context): Collection
+    private function availableActivityTypes(Agreement $agreement): Collection
     {
-        if ($selectedIds !== []) {
-            $selected = ActivityType::query()->whereIn('id', $selectedIds)->get()
-                ->sortBy(fn (ActivityType $type): string => mb_strtolower($type->name))
-                ->values();
-            if ($selected->isNotEmpty()) {
-                return $selected;
-            }
-        }
-
-        return $this->orgLinkedActivityTypes($context);
-    }
-
-    /**
-     * @return Collection<int, ActivityType>
-     */
-    private function orgLinkedActivityTypes(ReportContext $context): Collection
-    {
-        /** @var array<int, ActivityType> $types */
-        $types = [];
-        $activities = $context->baseActivitiesQuery(excludeCancelled: true)
-            ->whereHas('organizations')
-            ->with('activityType')
-            ->get();
-
-        foreach ($activities as $activity) {
-            $type = $activity->activityType;
-            if ($type instanceof ActivityType) {
-                $types[$type->id] = $type;
-            }
-        }
-
-        return collect($types)
-            ->sortBy(fn (ActivityType $type): string => mb_strtolower($type->name))
-            ->values();
-    }
-
-    /**
-     * @param  list<int>  $selectedIds
-     * @return Collection<int, ActivityType>
-     */
-    private function availableActivityTypes(Agreement $agreement, array $selectedIds): Collection
-    {
-        $ids = Activity::query()
-            ->whereHas('agreements', fn (Builder $query) => $query->whereKey($agreement->id))
-            ->whereNotNull('activity_type_id')
-            ->distinct()
-            ->pluck('activity_type_id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->merge($selectedIds)
-            ->unique()
-            ->values();
-
-        return ActivityType::query()
-            ->whereIn('id', $ids)
+        return once(fn (): Collection => ActivityType::query()
+            ->whereIn('id', $agreement->activities()->select('activities.activity_type_id'))
             ->get()
             ->sortBy(fn (ActivityType $type): string => mb_strtolower($type->name))
-            ->values();
+            ->values());
     }
 
     /**
@@ -279,23 +224,11 @@ class ContactsByProviderModule implements ReportModule
 
         $dates = [];
         foreach ($value as $key => $date) {
-            if (is_int($key)) {
-                $id = $key;
-            } elseif (preg_match('/^\d+$/', $key) === 1) {
-                $id = (int) $key;
-            } else {
-                continue;
+            $id = $this->intOrNull($key);
+            $date = $this->dateString($date);
+            if ($id !== null && $date !== '') {
+                $dates[$id] = $date;
             }
-            if ($id <= 0 || (! is_string($date) && ! is_int($date) && ! is_float($date))) {
-                continue;
-            }
-
-            $text = trim((string) $date);
-            if ($text === '') {
-                continue;
-            }
-
-            $dates[$id] = $text;
         }
 
         return $dates;

@@ -12,6 +12,7 @@ use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class TitlePageModule implements ReportModule
@@ -22,14 +23,19 @@ class TitlePageModule implements ReportModule
 
     public const FALLBACK_STAFF = 'No national coaches or activity deliverers were found. Showing agreement staff.';
 
-    /** @var list<string> */
-    private const SOURCES = [
-        'national_coaches',
-        'activity_deliverers',
-        'principal_investigators',
-        'agreement_staff',
-        'custom',
+    /** @var array<string, string> People source => default heading; the editor shows the same defaults. */
+    public const SOURCE_HEADINGS = [
+        'national_coaches' => 'National Coaches',
+        'activity_deliverers' => 'Activity Deliverers',
+        'principal_investigators' => 'Principal Investigators',
+        'agreement_staff' => 'Agreement Staff',
+        'custom' => 'People',
     ];
+
+    public const SUBTITLE = 'Technical Assistance & Training Report';
+
+    /** @var list<string> */
+    private const PERIOD_DISPLAYS = ['full', 'months', 'custom'];
 
     public function key(): string
     {
@@ -69,10 +75,13 @@ class TitlePageModule implements ReportModule
     public function defaultConfig(ReportContext $context): array
     {
         return [
-            'agreement_title' => $context->agreement()->name,
-            'subtitle' => 'Technical Assistance & Training Report',
+            'agreement_title' => '',
+            'subtitle' => '',
+            'period_start' => '',
+            'period_end' => '',
+            'period_display' => 'full',
             'period_label_override' => '',
-            'people_heading' => 'National Coaches',
+            'people_heading' => '',
             'people_source' => 'national_coaches',
             'selected_user_ids' => [],
             'custom_people' => [],
@@ -83,13 +92,25 @@ class TitlePageModule implements ReportModule
     public function sanitizeConfig(array $config, ReportContext $context): array
     {
         $source = $this->stringValue($config['people_source'] ?? null);
+        $source = array_key_exists($source, self::SOURCE_HEADINGS) ? $source : 'national_coaches';
+        $override = $this->stringValue($config['period_label_override'] ?? null);
+        if ($override !== '') {
+            $override = $this->textOverride($override, $this->periodLabel(['period_display' => 'full'] + $config, $context));
+        }
+        $display = $this->stringValue($config['period_display'] ?? null);
+        if (! in_array($display, self::PERIOD_DISPLAYS, true)) {
+            $display = $override !== '' ? 'custom' : 'full';
+        }
 
         return [
-            'agreement_title' => $this->stringValue($config['agreement_title'] ?? null),
-            'subtitle' => $this->stringValue($config['subtitle'] ?? null, 'Technical Assistance & Training Report'),
-            'period_label_override' => $this->stringValue($config['period_label_override'] ?? null),
-            'people_heading' => $this->filledString($config['people_heading'] ?? null, 'National Coaches'),
-            'people_source' => in_array($source, self::SOURCES, true) ? $source : 'national_coaches',
+            'agreement_title' => $this->textOverride($config['agreement_title'] ?? null, $context->agreement()->name),
+            'subtitle' => $this->textOverride($config['subtitle'] ?? null, self::SUBTITLE),
+            'period_start' => $this->periodOverride($config['period_start'] ?? null, $context->periodStart),
+            'period_end' => $this->periodOverride($config['period_end'] ?? null, $context->periodEnd),
+            'period_display' => $display,
+            'period_label_override' => $override,
+            'people_heading' => $this->textOverride($config['people_heading'] ?? null, self::SOURCE_HEADINGS[$source]),
+            'people_source' => $source,
             'selected_user_ids' => $this->intList($config['selected_user_ids'] ?? []),
             'custom_people' => $this->appendNames([], $this->cleanLines($config['custom_people'] ?? [])),
             'show_program_badges' => $this->boolValue($config['show_program_badges'] ?? true, true),
@@ -118,9 +139,11 @@ class TitlePageModule implements ReportModule
 
         return [
             'agreement_title' => $config['agreement_title'] !== '' ? $config['agreement_title'] : $agreement->name,
-            'subtitle' => $config['subtitle'],
+            'subtitle' => $this->filledString($config['subtitle'], self::SUBTITLE),
             'period_label' => $this->periodLabel($config, $context),
-            'people_heading' => $config['people_heading'],
+            'default_period_label' => $this->periodLabel(['period_display' => 'full'] + $config, $context),
+            'period_range_invalid' => $this->periodOverrideInvalid($config, $context),
+            'people_heading' => $this->filledString($config['people_heading'], self::SOURCE_HEADINGS[$config['people_source']]),
             'people' => $people,
             'programs' => $this->involvedPrograms($agreement, $context),
             'show_program_badges' => $config['show_program_badges'],
@@ -369,15 +392,85 @@ class TitlePageModule implements ReportModule
     private function periodLabel(array $config, ReportContext $context): string
     {
         $override = $this->stringValue($config['period_label_override'] ?? null);
-        if ($override !== '') {
+        if (($config['period_display'] ?? 'full') === 'custom' && $override !== '') {
             return $override;
         }
 
-        $label = $this->rangeLabel(
-            $this->carbonDate($context->periodStart),
-            $this->carbonDate($context->periodEnd),
-        );
+        [$from, $to] = $this->titlePeriod($config, $context);
+        $label = ($config['period_display'] ?? 'full') === 'months'
+            ? $this->monthSpanLabel($from, $to)
+            : $this->rangeLabel($from, $to);
 
         return $label !== '' ? $label : 'Reporting period not set';
+    }
+
+    /**
+     * Dates the title page should print. A start or end left blank uses the report date.
+     * An end before the start is ignored and the report dates are used instead.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array{0: ?Carbon, 1: ?Carbon}
+     */
+    private function titlePeriod(array $config, ReportContext $context): array
+    {
+        $reportFrom = $this->carbonDate($context->periodStart);
+        $reportTo = $this->carbonDate($context->periodEnd);
+        if ($this->periodOverrideInvalid($config, $context)) {
+            return [$reportFrom, $reportTo];
+        }
+
+        $start = $this->dateString($config['period_start'] ?? null);
+        $end = $this->dateString($config['period_end'] ?? null);
+
+        return [
+            $start !== '' ? $this->configDate($start) : $reportFrom,
+            $end !== '' ? $this->configDate($end) : $reportTo,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    private function periodOverrideInvalid(array $config, ReportContext $context): bool
+    {
+        $start = $this->dateString($config['period_start'] ?? null);
+        $end = $this->dateString($config['period_end'] ?? null);
+        if ($start === '' && $end === '') {
+            return false;
+        }
+
+        $from = $start !== '' ? $this->configDate($start) : $this->carbonDate($context->periodStart);
+        $to = $end !== '' ? $this->configDate($end) : $this->carbonDate($context->periodEnd);
+
+        return $from instanceof Carbon && $to instanceof Carbon && $to->lt($from);
+    }
+
+    /**
+     * The editor shows the report date in the picker, so that date saves as blank and keeps following the report.
+     */
+    private function periodOverride(mixed $value, mixed $reportDate): string
+    {
+        $date = $this->dateString($value);
+
+        return $date !== '' && $date === $this->carbonDate($reportDate)?->toDateString() ? '' : $date;
+    }
+
+    private function monthSpanLabel(?Carbon $from, ?Carbon $to): string
+    {
+        if ($from !== null && $to !== null) {
+            if ($from->year !== $to->year) {
+                return $from->format('M Y').' – '.$to->format('M Y');
+            }
+
+            if ($from->month === $to->month) {
+                return $from->format('F Y');
+            }
+
+            return $from->format('F').' – '.$to->format('F Y');
+        }
+
+        $single = $from ?? $to;
+
+        return $single instanceof Carbon ? $single->format('F Y') : '';
     }
 }

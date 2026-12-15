@@ -25,8 +25,8 @@ class ReportPdfRenderer
         $context = ReportContext::fromReport($report, $isPdf);
         $resolved = [];
 
-        foreach ($report->blocks() as $block) {
-            $entry = $this->resolveBlockEntry($block, $context);
+        foreach ($report->blocks() as $index => $block) {
+            $entry = $this->resolveBlockEntry($block, $context, $index === 0);
             if ($entry !== null) {
                 $resolved[] = $entry;
             }
@@ -42,9 +42,9 @@ class ReportPdfRenderer
     {
         $context = ReportContext::fromReport($report, $isPdf);
 
-        foreach ($report->blocks() as $block) {
+        foreach ($report->blocks() as $index => $block) {
             if ($block['id'] === $blockId) {
-                return $this->resolveBlockEntry($block, $context);
+                return $this->resolveBlockEntry($block, $context, $index === 0);
             }
         }
 
@@ -90,7 +90,6 @@ class ReportPdfRenderer
         $footer = '<table style="width:100%;font-family:sans-serif;font-size:8pt;color:#4E4C59;border-top:0.5pt solid #D4DBE3;padding-top:4pt;">'
             .'<tr><td style="text-align:left;">'.e($report->title ?: 'Agreement report').'</td>'
             .'<td style="text-align:right;">Page {PAGENO} of {nbpg}</td></tr></table>';
-        $mpdf->SetHTMLFooter($footer);
 
         $css = 'body { margin: 0; padding: 0; color: #000E2F; background: #ffffff; font-family: sans-serif; font-size: 11pt; line-height: 1.4; }'
             ."\n".view('reports.pdf.shared-styles')->render();
@@ -100,6 +99,8 @@ class ReportPdfRenderer
         foreach ($pages as $index => $block) {
             $orientation = is_array($block) && $block['orientation'] === 'landscape' ? 'L' : 'P';
             $mpdf->AddPage($orientation);
+            $isTitle = is_array($block) && $block['type'] === 'title_page';
+            $mpdf->SetHTMLFooter($isTitle ? '' : $footer);
             $sectionHtml = view('reports.pdf.section', [
                 'block' => $block,
                 'report' => $report,
@@ -161,10 +162,14 @@ class ReportPdfRenderer
      * @param  array{id: string, type: string, config: array<string, mixed>}  $block
      * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}|null
      */
-    private function resolveBlockEntry(array $block, ReportContext $context): ?array
+    private function resolveBlockEntry(array $block, ReportContext $context, bool $isFirst = false): ?array
     {
         if (! $this->modules->has($block['type'])) {
             return null;
+        }
+
+        if ($isFirst && $block['type'] !== 'title_page') {
+            $context = $context->withLeadingBanner();
         }
 
         $module = $this->modules->get($block['type']);

@@ -62,39 +62,6 @@
         font-weight: 400;
     }
 
-    .report-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .report-table thead {
-        display: table-header-group;
-    }
-
-    .report-table th,
-    .report-table td {
-        padding: 6px 8px;
-        border-bottom: 1px solid #E1E6ED;
-        text-align: left;
-        vertical-align: top;
-    }
-
-    .report-table th {
-        background: #F0F2F5;
-        color: #000E2F;
-        font-size: 9pt;
-        font-weight: 600;
-    }
-
-    .report-table td {
-        font-size: 10pt;
-    }
-
-    .report-table tr {
-        page-break-inside: avoid;
-    }
-
     .cover-spacer {
         width: 100%;
         border-collapse: collapse;
@@ -188,6 +155,13 @@
         border-bottom: 0;
     }
 
+    .section-page-count {
+        margin-left: 8px;
+        color: #5D6675;
+        font-size: 10pt;
+        font-weight: normal;
+    }
+
     .summary-line {
         width: 100%;
         border-collapse: collapse;
@@ -235,62 +209,105 @@
         background: #ECEFF3;
     }
 
-    .matrix {
+    .matrix,
+    .report-table {
         width: 100%;
         border-collapse: collapse;
         margin: 0;
         font-variant-numeric: tabular-nums;
     }
 
+    .matrix thead,
+    .report-table thead {
+        display: table-header-group;
+    }
+
+    .matrix tr,
+    .report-table tr {
+        page-break-inside: avoid;
+    }
+
+    .matrix th,
+    .matrix td,
+    .report-table th,
+    .report-table td {
+        border: 0;
+        background: #ffffff;
+        font-weight: normal;
+    }
+
     .matrix th,
     .matrix td {
-        border: 0;
         padding: 4px 6px;
         font-size: 8pt;
-        text-align: right;
+        text-align: center;
         vertical-align: middle;
-        background: #ffffff;
-    }
-
-    .matrix td {
-        border-bottom: 1px solid #E1E6ED;
-    }
-
-    .matrix thead th {
-        background: #ffffff;
-        color: #5D6675;
-        font-size: 8pt;
-        font-weight: 600;
-        text-align: center;
-        border-bottom: 1px solid #CFD5DD;
-    }
-
-    .matrix thead th.matrix-year {
-        background: #F0F2F5;
-        color: #000E2F;
-        font-weight: 600;
-        border-bottom: 0;
-    }
-
-    .matrix thead th.matrix-candidate {
-        background: #ECF3F5;
-        color: #01495E;
-        text-align: center;
     }
 
     .matrix th.matrix-label,
-    .matrix td.matrix-label {
+    .matrix td.matrix-label,
+    .report-table th,
+    .report-table td {
         text-align: left;
-        font-weight: 600;
-        color: #000E2F;
     }
 
+    .matrix td,
+    .report-table td {
+        border-bottom: 1px solid #E1E6ED;
+    }
+
+    .matrix th,
+    .report-table th {
+        color: #5D6675;
+        border-bottom: 1px solid #CFD5DD;
+    }
+
+    .matrix th.matrix-band,
+    .matrix tr.matrix-band th,
+    .detail-card .detail-banner td,
+    .report-table th {
+        background: #ECF3F5;
+        color: #01495E;
+        font-weight: bold;
+    }
+
+    .matrix tr.matrix-total td,
+    .matrix tr.matrix-group td {
+        background: #F0F2F5;
+        color: #000E2F;
+        font-weight: bold;
+        border-bottom: 0;
+    }
+
+    .matrix tr.matrix-total td {
+        border-top: 1px solid #CFD5DD;
+    }
+
+    .matrix tr.matrix-group td {
+        text-align: left;
+    }
+
+    .report-table th,
+    .report-table td {
+        padding: 6px 8px;
+        vertical-align: top;
+    }
+
+    .report-table th {
+        font-size: 9pt;
+    }
+
+    .report-table td {
+        font-size: 10pt;
+    }
+
+    /* Column widths are set in millimetres on every column. A percentage on only the label makes mPDF break month names mid-word. */
     .matrix-chunk {
         table-layout: fixed;
     }
 
-    .matrix-chunk .matrix-label {
-        width: 34%;
+    .matrix-chunk thead th {
+        white-space: nowrap;
     }
 
     .matrix-gap {
@@ -308,57 +325,27 @@
         line-height: 1px;
     }
 
-    .matrix .matrix-year-line {
-        width: 100%;
-        margin: 0;
-        border-collapse: collapse;
-    }
-
-    .matrix .matrix-year-line td {
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: #000E2F;
-        font-size: 8pt;
-        font-weight: 600;
-        text-align: left;
-        vertical-align: middle;
-    }
-
-    .matrix .matrix-year-line .matrix-continued {
-        width: 1%;
-        color: #5D6675;
-        font-size: 7pt;
-        font-weight: 400;
-        text-align: right;
-        white-space: nowrap;
-    }
-
-    /* No fixed widths here: mPDF then sizes each column to its longest word and never splits a header mid-word. */
     .provider-matrix th,
     .provider-matrix td {
         padding: 4px 3px;
     }
 
-    .provider-matrix th {
-        white-space: normal;
+    .matrix .column-sublabel {
         font-size: 7pt;
     }
 
-    .provider-matrix .matrix-text {
-        white-space: nowrap;
+    .matrix.cert-matrix {
+        margin-bottom: 8px;
     }
 
-    .matrix tr.matrix-total td {
-        background: transparent;
-        font-weight: 600;
-        border-top: 1px solid #000E2F;
-        border-bottom: 0;
-        color: #000E2F;
+    .matrix.cert-matrix th,
+    .matrix.cert-matrix td {
+        font-size: 7pt;
+        padding: 3px 4px;
     }
 
-    .matrix tr {
-        page-break-inside: avoid;
+    .matrix .cert-unenrolled {
+        color: #5D6675;
     }
 
     .matrix-note {
@@ -383,47 +370,7 @@
         margin: 0 0 3px;
     }
 
-    .matrix thead {
-        display: table-header-group;
-    }
-
-    .matrix tr.matrix-group td {
-        background: #F0F2F5;
-        color: #000E2F;
-        font-weight: 600;
-        text-align: left;
-        border-bottom: 0;
-    }
-
-    .matrix .matrix-subhead {
-        font-size: 7pt;
-        text-align: center;
-    }
-
-    .matrix.cert-matrix th,
-    .matrix.cert-matrix td {
-        font-size: 7pt;
-        padding: 3px 4px;
-        white-space: normal;
-    }
-
-    .matrix .cert-unenrolled {
-        color: #5D6675;
-        text-align: center;
-    }
-
-    .matrix .matrix-text {
-        font-weight: 400;
-        text-align: left;
-    }
-
-    .matrix .column-sublabel {
-        color: #5D6675;
-        font-size: 7pt;
-        font-weight: 400;
-    }
-
-    .cert-band-break,
+    .report-page-chunk,
     [data-page-break] {
         page-break-before: always;
     }
@@ -454,19 +401,13 @@
     }
 
     .detail-card .detail-banner td {
-        background: #F0F2F5;
-        color: #000E2F;
-        font-weight: 600;
         border-bottom: 0;
     }
 
     .detail-card .detail-date {
-        color: #000E2F;
         font-size: 9pt;
-        font-weight: 600;
     }
 
     .detail-card .detail-title {
-        color: #000E2F;
         font-size: 11pt;
     }

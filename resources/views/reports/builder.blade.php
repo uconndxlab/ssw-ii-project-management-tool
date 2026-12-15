@@ -5,21 +5,6 @@
 @section('hide-rail', '1')
 
 @section('content')
-    @php
-        $presentTypes = collect($blocks)->pluck('type');
-        $presentCounts = $presentTypes->countBy();
-        $moduleEntries = collect($modules)->values()->map(function ($module, $index) use ($presentTypes, $presentCounts) {
-            return [
-                'module' => $module,
-                'order' => $index,
-                'count' => (int) ($presentCounts[$module->key()] ?? 0),
-                'added' => ! $module->allowsMultiple() && $presentTypes->contains($module->key()),
-            ];
-        });
-        $availableModules = $moduleEntries->reject(fn (array $entry): bool => $entry['added']);
-        $addedModules = $moduleEntries->filter(fn (array $entry): bool => $entry['added']);
-    @endphp
-
     <div
         class="report-builder-shell"
         data-report-builder
@@ -80,57 +65,11 @@
                         <span class="report-outline-count" data-outline-count>{{ count($blocks) }}</span>
                     </div>
                     <div class="dropdown report-add-dropdown">
-                    <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' data-bs-auto-close="true" data-add-section-toggle aria-expanded="false">
-                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                        Add section
-                    </button>
-                    <div class="dropdown-menu report-add-menu" data-add-menu>
-                        <div data-add-available>
-                            @foreach ($availableModules as $entry)
-                                <button
-                                    type="button"
-                                    class="dropdown-item report-add-option"
-                                    data-add-block-type="{{ $entry['module']->key() }}"
-                                    data-add-order="{{ $entry['order'] }}"
-                                    data-allows-multiple="{{ $entry['module']->allowsMultiple() ? '1' : '0' }}"
-                                >
-                                    <i class="bi {{ $entry['module']->icon() }}" aria-hidden="true"></i>
-                                    <span class="report-add-option-copy">
-                                        <span class="report-add-option-label">
-                                            <span class="report-add-option-name text-truncate">{{ $entry['module']->label() }}</span>
-                                            @if ($entry['module']->allowsMultiple() && $entry['count'] > 0)
-                                                <span class="report-add-option-count" data-add-count> · {{ $entry['count'] }} in report</span>
-                                            @endif
-                                        </span>
-                                        <span class="report-add-option-description text-truncate">{{ $entry['module']->description() }}</span>
-                                    </span>
-                                </button>
-                            @endforeach
-                        </div>
-                        <div data-add-already @if ($addedModules->isEmpty()) hidden @endif>
-                            <h6 class="dropdown-header">Already in report</h6>
-                            <div data-add-already-list>
-                                @foreach ($addedModules as $entry)
-                                    <button
-                                        type="button"
-                                        class="dropdown-item report-add-option"
-                                        data-add-block-type="{{ $entry['module']->key() }}"
-                                        data-add-order="{{ $entry['order'] }}"
-                                        data-allows-multiple="0"
-                                        disabled
-                                    >
-                                        <i class="bi {{ $entry['module']->icon() }}" aria-hidden="true"></i>
-                                        <span class="report-add-option-copy">
-                                            <span class="report-add-option-label">
-                                                <span class="report-add-option-name text-truncate">{{ $entry['module']->label() }}</span>
-                                            </span>
-                                            <span class="report-add-option-description text-truncate">{{ $entry['module']->description() }}</span>
-                                        </span>
-                                    </button>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
+                        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            Add section
+                        </button>
+                        @include('reports.partials.add-section-menu')
                     </div>
                 </div>
                 <div class="report-outline-scroll" data-report-outline>
@@ -167,31 +106,59 @@
             </x-form-drawer>
         </div>
 
-        <x-form-drawer id="report-settings-drawer" title="Report settings">
-            <form id="report-settings-form" data-settings-form>
-                @csrf
-                <x-form-field label="Title" for="report-settings-title" name="title" required>
-                    <input id="report-settings-title" class="form-control" type="text" name="title" value="{{ $report->title }}" maxlength="255" required>
-                </x-form-field>
-                <x-form-field label="Period start" for="report-settings-period-start" name="period_start">
-                    <input id="report-settings-period-start" class="form-control" type="date" name="period_start" value="{{ $report->period_start?->toDateString() }}">
-                </x-form-field>
-                <x-form-field label="Period end" for="report-settings-period-end" name="period_end">
-                    <input id="report-settings-period-end" class="form-control" type="date" name="period_end" value="{{ $report->period_end?->toDateString() }}">
-                </x-form-field>
-                <x-form-options>
-                    <x-form-switch name="settings[exclude_internal_only]" label="Exclude internal-only activities" :checked="$settings['exclude_internal_only']" />
-                    <x-form-switch name="settings[exclude_cancelled]" label="Exclude cancelled activities" :checked="$settings['exclude_cancelled']" />
-                    <x-form-switch name="settings[exclude_not_yet_complete]" label="Exclude activities that are not yet complete" :checked="$settings['exclude_not_yet_complete']" help="These filters apply to every section that counts activities." />
-                </x-form-options>
-            </form>
-            <x-slot:footer>
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary" form="report-settings-form">Save settings</button>
-                    <button type="button" class="btn btn-outline-secondary" data-form-drawer-close>Close</button>
-                </div>
-            </x-slot:footer>
-        </x-form-drawer>
+        <div class="modal fade" id="report-settings-modal" tabindex="-1" aria-labelledby="report-settings-heading" aria-hidden="true"
+             @if ($setup || $errors->hasAny(['title', 'period_start', 'period_end', 'settings', 'settings.*'])) data-open-on-load @endif>
+            <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content" id="report-settings-form" data-settings-form>
+                    @csrf
+                    <div class="modal-header align-items-start">
+                        <div class="min-w-0 me-3">
+                            <h5 class="modal-title" id="report-settings-heading">{{ $setup ? 'Set up this report' : 'Report settings' }}</h5>
+                            @if ($setup)
+                                <div class="small text-muted mt-1" data-setup-note>Check the title and reporting period before adding sections.</div>
+                            @endif
+                        </div>
+                        <button type="button" class="btn-close mt-1" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <x-form-field label="Title" for="report-settings-title" name="title" required>
+                            <input id="report-settings-title" class="form-control" type="text" name="title" value="{{ old('title', $report->title) }}" maxlength="255" required>
+                        </x-form-field>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <x-form-field label="Period start" for="report-settings-period-start" name="period_start">
+                                    <input id="report-settings-period-start" class="form-control" type="date" name="period_start" value="{{ old('period_start', $report->period_start?->toDateString()) }}">
+                                </x-form-field>
+                            </div>
+                            <div class="col-md-6">
+                                <x-form-field label="Period end" for="report-settings-period-end" name="period_end">
+                                    <input id="report-settings-period-end" class="form-control" type="date" name="period_end" value="{{ old('period_end', $report->period_end?->toDateString()) }}">
+                                </x-form-field>
+                            </div>
+                        </div>
+                        <x-form-options>
+                            <x-form-switch name="settings[include_internal_only]" label="Include internal-only activities" :checked="old('settings.include_internal_only', ! $settings['exclude_internal_only'])" />
+                            <x-form-switch name="settings[include_cancelled]" label="Include cancelled activities" :checked="old('settings.include_cancelled', ! $settings['exclude_cancelled'])" />
+                            <x-form-switch name="settings[include_not_yet_complete]" label="Include activities that are not yet complete" :checked="old('settings.include_not_yet_complete', ! $settings['exclude_not_yet_complete'])" />
+                        </x-form-options>
+                        @if ($starterSections !== [])
+                            @include('reports.modules.editor.partials.checklist', [
+                                'uid' => 'report-settings',
+                                'field' => 'sections',
+                                'label' => 'Add sections',
+                                'allLabel' => 'sections',
+                                'options' => $starterSections,
+                                'name' => 'sections',
+                            ])
+                        @endif
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-primary">{{ $setup ? 'Start building' : 'Save settings' }}</button>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 @endsection
 

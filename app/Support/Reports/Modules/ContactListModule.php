@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\Program;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportPagePacker;
 use Illuminate\Database\Eloquent\Model;
 
 class ContactListModule implements ReportModule
@@ -53,19 +54,17 @@ class ContactListModule implements ReportModule
     public function defaultConfig(ReportContext $context): array
     {
         return [
-            'heading' => 'Contact List',
-            'show_model_column' => 'auto',
+            'heading' => '',
+            'show_model_column' => true,
             'show_organizations' => true,
         ];
     }
 
     public function sanitizeConfig(array $config, ReportContext $context): array
     {
-        $showModel = $config['show_model_column'] ?? 'auto';
-
         return [
-            'heading' => $this->filledString($config['heading'] ?? null, 'Contact List'),
-            'show_model_column' => in_array($showModel, ['auto', 'always', 'never'], true) ? $showModel : 'auto',
+            'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
+            'show_model_column' => $this->boolValue($config['show_model_column'] ?? true, true),
             'show_organizations' => $this->boolValue($config['show_organizations'] ?? true, true),
         ];
     }
@@ -73,8 +72,8 @@ class ContactListModule implements ReportModule
     public function resolveData(array $config, ReportContext $context): array
     {
         $config = $this->sanitizeConfig($config, $context);
+        $heading = $this->outlineSubtitle($config, $context);
         $agreement = $context->agreement();
-        $agreement->loadMissing('programs');
         $activities = $context->baseActivitiesQuery()
             ->with([
                 'activityType.contactFamily',
@@ -90,16 +89,7 @@ class ContactListModule implements ReportModule
             ->orderBy('id')
             ->get();
 
-        $programIds = $agreement->programs->pluck('id');
-        foreach ($activities as $activity) {
-            $programIds = $programIds->merge($activity->programs->pluck('id'));
-        }
-        $involvedProgramCount = $programIds->unique()->count();
-        $showModel = match ($config['show_model_column']) {
-            'always' => true,
-            'never' => false,
-            default => $involvedProgramCount > 1,
-        };
+        $showModel = $config['show_model_column'];
 
         $rows = [];
         foreach ($activities as $activity) {
@@ -119,18 +109,13 @@ class ContactListModule implements ReportModule
         }
 
         return [
-            'heading' => $config['heading'],
+            'heading' => $heading,
             'show_model' => $showModel,
             'show_model_column' => $config['show_model_column'],
             'show_organizations' => $config['show_organizations'],
-            'involved_program_count' => $involvedProgramCount,
             'rows' => $rows,
+            'pages' => $this->packRows($rows, $heading, $config['show_organizations'], $showModel, $context->leadsWithBanner),
         ];
-    }
-
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
-    {
-        return $this->sanitizeConfig($config, $context)['heading'];
     }
 
     public function printView(): string
@@ -169,5 +154,105 @@ class ContactListModule implements ReportModule
         $family = $activity->activityType?->contactFamily?->name;
 
         return is_string($family) && $family !== '' ? $family : '—';
+    }
+
+    /**
+     * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
+     * @return list<list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>>
+     */
+    private function packRows(array $rows, string $heading, bool $showOrganizations, bool $showModel, bool $leadsWithBanner): array
+    {
+        $widths = $this->naturalInnerWidths($rows, $showOrganizations, $showModel)
+            ?? $this->columnInnerWidths($showOrganizations, $showModel);
+        $heights = [];
+        foreach ($rows as $row) {
+            $heights[] = $this->rowHeight($row, $widths, $showOrganizations, $showModel);
+        }
+
+        $chrome = ReportPagePacker::headingHeight($heading) + $this->tableHeaderHeight();
+        [$first, $later] = ReportPagePacker::contentBudgets($chrome, $leadsWithBanner);
+
+        return ReportPagePacker::chunk($rows, $heights, $first, $later);
+    }
+
+    /**
+     * The table lays out automatically, so when every column's longest cell fits across the page
+     * each column gets that width and no row wraps.
+     *
+     * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
+     * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}|null
+     */
+    private function naturalInnerWidths(array $rows, bool $showOrganizations, bool $showModel): ?array
+    {
+        $columns = ['date', 'deliverable', 'contact'];
+        if ($showOrganizations) {
+            $columns[] = 'organizations';
+        }
+        if ($showModel) {
+            $columns[] = 'model';
+        }
+
+        $widths = ['date' => 0.0, 'deliverable' => 0.0, 'contact' => 0.0, 'organizations' => 0.0, 'model' => 0.0];
+        foreach ($rows as $row) {
+            foreach ($columns as $column) {
+                $value = $row[$column] !== '' ? $row[$column] : '—';
+                $widths[$column] = max($widths[$column], ReportPagePacker::textWidth($value, 10));
+            }
+        }
+
+        $total = 0.0;
+        foreach ($columns as $column) {
+            $total += $widths[$column] + ReportPagePacker::px(16);
+        }
+
+        // 5% slack on top of the already-wide character estimate: an unexpected wrap would overflow the page.
+        return $total <= ReportPagePacker::CONTENT_WIDTH_MM * 0.95 ? $widths : null;
+    }
+
+    /**
+     * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}
+     */
+    private function columnInnerWidths(bool $showOrganizations, bool $showModel): array
+    {
+        $date = 30.0;
+        $others = 2 + ($showOrganizations ? 1 : 0) + ($showModel ? 1 : 0);
+        $shared = ((ReportPagePacker::CONTENT_WIDTH_MM - $date) / $others) - ReportPagePacker::px(16);
+
+        return [
+            'date' => $date - ReportPagePacker::px(16),
+            'deliverable' => $shared,
+            'contact' => $shared,
+            'organizations' => $shared,
+            'model' => $shared,
+        ];
+    }
+
+    /**
+     * @param  array{date: string, deliverable: string, contact: string, organizations: string, model: string}  $row
+     * @param  array{date: float, deliverable: float, contact: float, organizations: float, model: float}  $widths
+     */
+    private function rowHeight(array $row, array $widths, bool $showOrganizations, bool $showModel): float
+    {
+        $lines = max(
+            ReportPagePacker::textLines($row['date'], $widths['date'], 10),
+            ReportPagePacker::textLines($row['deliverable'], $widths['deliverable'], 10),
+            ReportPagePacker::textLines($row['contact'], $widths['contact'], 10),
+        );
+        if ($showOrganizations) {
+            $organizations = $row['organizations'] !== '' ? $row['organizations'] : '—';
+            $lines = max($lines, ReportPagePacker::textLines($organizations, $widths['organizations'], 10));
+        }
+        if ($showModel) {
+            $model = $row['model'] !== '' ? $row['model'] : '—';
+            $lines = max($lines, ReportPagePacker::textLines($model, $widths['model'], 10));
+        }
+
+        // mPDF sets table cells at about 1.2 line height (a 1-line row measures 7.8mm); 1.25 keeps a little slack.
+        return ReportPagePacker::linesHeight($lines, 10, ReportPagePacker::px(13), 1.25);
+    }
+
+    private function tableHeaderHeight(): float
+    {
+        return ReportPagePacker::linesHeight(1, 9, ReportPagePacker::px(13), 1.25);
     }
 }

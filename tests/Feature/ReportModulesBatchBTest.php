@@ -202,14 +202,14 @@ it('builds the certification matrix with quarters, cutoffs, bands, and unenrolle
         'heading' => '   ',
         'year' => '2026',
         'candidates_per_page' => 9,
-        'certificate_ids' => ['4', 'nope', 4],
-        'candidate_ids' => [$ada->id, 'nope'],
+        'certificate_ids' => [(string) $training->id, 'nope', $training->id, 999999],
+        'candidate_ids' => [$ada->id, 'nope', 999999],
     ], $context);
 
-    expect($sanitized['heading'])->toBe('Certification Progress')
+    expect($sanitized['heading'])->toBe('')
         ->and($sanitized['year'])->toBe(2026)
         ->and($sanitized['candidates_per_page'])->toBe(3)
-        ->and($sanitized['certificate_ids'])->toBe([4])
+        ->and($sanitized['certificate_ids'])->toBe([$training->id])
         ->and($sanitized['candidate_ids'])->toBe([$ada->id])
         ->and($module->sanitizeConfig(['candidates_per_page' => 0], $context)['candidates_per_page'])->toBe(1)
         ->and($module->defaultConfig($context)['year'])->toBe(2026)
@@ -221,8 +221,12 @@ it('builds the certification matrix with quarters, cutoffs, bands, and unenrolle
         ->and($module->supports($agreement))->toBeTrue()
         ->and($module->supports(Organization::factory()->create()))->toBeFalse();
 
-    $data = $module->resolveData(['candidates_per_page' => 2, 'year' => 2026], $context);
-
+    $defaults = $module->defaultConfig($context);
+    expect($defaults['certificate_ids'])->toEqualCanonicalizing([$training->id, $coaching->id]);
+    expect($defaults['candidate_ids'])->toBe([$ada->id, $bea->id, $cal->id]);
+    expect($module->sanitizeConfig($defaults, $context))->toBe($defaults);
+    $data = $module->resolveData($defaults, $context);
+    expect($data['heading'])->toBe('Certification Progress');
     expect($data['available_candidates'])->toBe([
         ['id' => $ada->id, 'name' => 'Ada Coach'],
         ['id' => $bea->id, 'name' => 'Bea Coach'],
@@ -271,7 +275,7 @@ it('builds the certification matrix with quarters, cutoffs, bands, and unenrolle
     expect(batchBMatrixCell($data, 1, 'COACHING CERTIFICATION', 'Observed sessions', 0)['not_enrolled'])->toBeTrue();
     expect($data['footnotes'][0])->toBe('Q1 - Jan. - March, Q2 - Apr. - Jun., Q3 - Jul. - Sep., Q4 - Oct. - Dec. 2026');
 
-    $cutoff = $module->resolveData(['candidates_per_page' => 2, 'year' => 2026], ReportContext::fromReport(
+    $cutoff = $module->resolveData($defaults, ReportContext::fromReport(
         batchBReport($agreement, ['period_end' => '2026-06-30']),
     ));
 
@@ -292,17 +296,23 @@ it('builds the certification matrix with quarters, cutoffs, bands, and unenrolle
     expect(collect($filtered['candidate_bands'][0]['candidates'])->pluck('name')->all())->toBe(['Ada Coach']);
     expect(collect($filtered['candidate_bands'][0]['sections'])->pluck('heading')->all())->toBe(['TRAINING CERTIFICATION']);
     expect($filtered['available_candidates'])->toHaveCount(3);
+    expect($data['pages'])->toHaveCount(1);
+    expect(collect($data['pages'][0])->pluck('candidates')->map(fn (array $candidates): array => array_column($candidates, 'name'))->all())->toBe([
+        ['Ada Coach', 'Bea Coach'],
+        ['Cal Candidate'],
+    ]);
 
     $html = view($module->printView(), ['block' => ['data' => $data], 'report' => $report])->render();
 
     expect($html)->toContain('COACHING CERTIFICATION')
         ->toContain('Ada Coach')
-        ->toContain('cert-band-break')
-        ->toContain('data-page-break')
-        ->toContain('Certification Progress (continued)')
         ->toContain('cert-unenrolled')
         ->toContain('Q1 - Jan. - March, Q2 - Apr. - Jun., Q3 - Jul. - Sep., Q4 - Oct. - Dec. 2026')
-        ->toContain('denotes any requirements met prior to the current calendar year.');
+        ->toContain('denotes any requirements met prior to the current calendar year.')
+        ->not->toContain('cert-band-break')
+        ->not->toContain('data-page-break')
+        ->not->toContain('(continued)');
+    expect(substr_count($html, 'Q1 - Jan. - March'))->toBe(1);
 });
 
 it('counts tool and training submissions once per eligible submission', function () {
@@ -362,10 +372,9 @@ it('counts tool and training submissions once per eligible submission', function
         'outcome' => CertificateTagOutcome::Passed,
     ]);
 
-    $data = app(ReportModuleRegistry::class)->get('certification_progress')->resolveData([
-        'year' => 2026,
-        'candidates_per_page' => 1,
-    ], ReportContext::fromReport(batchBReport($agreement, ['period_end' => '2026-12-31'])));
+    $context = ReportContext::fromReport(batchBReport($agreement));
+    $module = app(ReportModuleRegistry::class)->get('certification_progress');
+    $data = $module->resolveData(['candidates_per_page' => 1] + $module->defaultConfig($context), $context);
 
     expect(batchBMatrixCell($data, 0, 'TOOL CERTIFICATION', 'Observation tool', 0))->toMatchArray([
         'q1' => 1, 'q2' => 0, 'total' => 1, 'percent' => 50,
@@ -404,36 +413,39 @@ it('cross-tabulates provider contacts, cancellations, end dates, and totals', fu
     $module = app(ReportModuleRegistry::class)->get('contacts_by_provider');
     $defaults = $module->defaultConfig($context);
 
-    expect($defaults['activity_type_ids'])->toBe([$coaching->id, $email->id, $meeting->id]);
+    expect($defaults['activity_type_ids'])->toBe([$coaching->id, $email->id, $meeting->id, $workshop->id]);
     expect($defaults['include_cancelled_column'])->toBeTrue();
-    expect($defaults['cancelled_column_label'])->toBe('Cancelled');
+    expect($defaults['cancelled_column_label'])->toBe('');
     expect($defaults['show_end_date_column'])->toBeFalse();
     expect($defaults['include_empty_organizations'])->toBeTrue();
-    expect($module->sanitizeConfig([
-        'cancelled_column_label' => '  ',
-        'organization_end_dates' => [$alpha->id => '  March 2026  ', (string) $beta->id => '   ', 'nope' => 'Later'],
-        'include_empty_organizations' => false,
-        'show_end_date_column' => true,
-    ], $context)['organization_end_dates'])->toBe([$alpha->id => 'March 2026']);
-    expect($module->sanitizeConfig(['cancelled_column_label' => '  '], $context)['cancelled_column_label'])->toBe('Cancelled');
+    expect($module->resolveData(['cancelled_column_label' => '  '], $context)['cancelled_column_label'])->toBe('Cancelled');
 
-    $data = $module->resolveData([
+    $config = $module->sanitizeConfig([
         'activity_type_ids' => [$email->id, $coaching->id],
         'include_cancelled_column' => true,
         'cancelled_column_label' => 'Called off',
         'show_end_date_column' => true,
         'end_date_column_sublabel' => 'No longer coaching',
-        'organization_end_dates' => [(string) $alpha->id => ' March 2026 '],
+        'organization_end_dates' => [
+            $alpha->id => '',
+            $beta->id => '2026-08-15',
+            $delta->id => '2026-02-30',
+            'nope' => '2026-04-01',
+        ],
         'include_empty_organizations' => false,
     ], $context);
+    $data = $module->resolveData($config, $context);
 
+    expect($config['activity_type_ids'])->toBe([$email->id, $coaching->id]);
+    expect($config['organization_end_dates'])->toBe([$beta->id => '2026-08-15']);
+    expect($config['end_date_column_sublabel'])->toBe('');
     expect(collect($data['columns'])->pluck('name')->all())->toBe(['Coaching Session', 'Email Contacts']);
     expect(collect($data['available_activity_types'])->pluck('name')->all())->toContain('Workshop');
     expect(collect($data['rows'])->pluck('name')->all())->toBe(['Alpha Clinic', 'Beta House', 'Delta Outreach']);
     expect(collect($data['rows'])->firstWhere('name', 'Alpha Clinic'))->toMatchArray([
         'counts' => [$coaching->id => 2, $email->id => 1],
         'cancelled' => 2,
-        'end_date' => 'March 2026',
+        'end_date' => '',
     ]);
     expect(collect($data['rows'])->firstWhere('name', 'Beta House')['counts'])->toBe([
         $coaching->id => 0,
@@ -457,23 +469,48 @@ it('cross-tabulates provider contacts, cancellations, end dates, and totals', fu
     ]);
     expect($withEmpty['column_totals'])->toBe($data['column_totals']);
 
-    $fallback = $module->resolveData(['activity_type_ids' => []], $context);
+    $all = $module->resolveData($defaults, $context);
 
-    expect(collect($fallback['columns'])->pluck('name')->all())->toBe([
+    expect(collect($all['columns'])->pluck('name')->all())->toBe([
         'Coaching Session',
         'Email Contacts',
         'Organization Meeting',
+        'Workshop',
     ]);
-    expect(collect($fallback['rows'])->firstWhere('name', 'Beta House')['counts'][$meeting->id])->toBe(1);
+    expect($all['column_totals'][$workshop->id])->toBe(0);
+    expect(collect($all['rows'])->firstWhere('name', 'Beta House')['counts'][$meeting->id])->toBe(1);
 
     $html = view($module->printView(), ['block' => ['data' => $data], 'report' => $report])->render();
 
-    expect($html)->toContain('Called off')->toContain('March 2026')->toContain('No longer coaching')->toContain('Alpha Clinic');
+    expect($html)->toContain('Called off', 'Aug 15, 2026', 'No longer coaching', 'Alpha Clinic');
+    $editor = view($module->editorView(), ['block' => ['id' => 'providers', 'module' => $module, 'config' => $config, 'data' => $data]])->render();
+    expect($editor)->toContain('type="date" name="config[organization_end_dates]['.$beta->id.']" value="2026-08-15"')
+        ->toContain('2 of 4');
     expect($module->orientation())->toBe('portrait');
     expect($module->icon())->toBe('bi-building');
 });
 
-it('lists contacts with deliverables, organizations, and an automatic model column', function () {
+it('prints a single empty state when no certificates, candidates or activity types are selected', function (string $type, string $field, string $message) {
+    $report = batchBPublicationReport();
+    $context = ReportContext::fromReport($report);
+    $module = app(ReportModuleRegistry::class)->get($type);
+
+    $config = $module->defaultConfig($context);
+    unset($config[$field]);
+    $saved = $module->sanitizeConfig($config, $context);
+    $data = $module->resolveData($saved, $context);
+    $html = view($module->printView(), ['block' => ['data' => $data], 'report' => $report])->render();
+
+    expect($saved[$field])->toBe([]);
+    expect($html)->toContain($module->label(), $message)->not->toContain('<table');
+    expect($module->sanitizeConfig([$field => [999999]], $context)[$field])->toBe([]);
+})->with([
+    ['certification_progress', 'certificate_ids', 'No certificates selected.'],
+    ['certification_progress', 'candidate_ids', 'No candidates selected.'],
+    ['contacts_by_provider', 'activity_type_ids', 'No activity types selected.'],
+]);
+
+it('shows the program model by default and can hide it', function () {
     $agreement = Agreement::factory()->create();
     $harbor = Program::factory()->create(['name' => 'Harbor Program']);
     $inland = Program::factory()->create(['name' => 'Inland']);
@@ -500,48 +537,52 @@ it('lists contacts with deliverables, organizations, and an automatic model colu
     ]);
     batchBContribution($other, $otherDeliverable, $activity);
     batchBActivity($agreement, $type, '2026-06-01', []);
+    batchBActivity($agreement, $type, '2025-12-31', [])->programs()->attach($inland);
 
     $report = batchBReport($agreement);
     $module = app(ReportModuleRegistry::class)->get('contact_list');
     $context = ReportContext::fromReport($report);
 
-    expect($module->sanitizeConfig(['show_model_column' => 'nope'], $context)['show_model_column'])->toBe('auto');
+    expect($module->defaultConfig($context)['show_model_column'])->toBeTrue();
+    expect($module->sanitizeConfig(['show_model_column' => 'nope'], $context)['show_model_column'])->toBeTrue();
+    expect($module->sanitizeConfig(['show_model_column' => '0'], $context)['show_model_column'])->toBeFalse();
+    $single = $module->resolveData([], $context);
+    expect($single['show_model'])->toBeTrue();
     expect($module->orientation())->toBe('portrait');
     expect($module->icon())->toBe('bi-table');
 
-    $auto = $module->resolveData([], $context);
-
-    expect($auto['show_model'])->toBeFalse();
-    expect($auto['involved_program_count'])->toBe(1);
-    expect($auto['rows'][0])->toMatchArray([
+    expect($single['rows'][0])->toMatchArray([
         'date' => 'May 12, 2026',
         'deliverable' => 'Coaching (Harbor Program)',
         'contact' => 'Coaching › Home visit',
         'organizations' => 'North Clinic, South Clinic',
     ]);
-    expect($auto['rows'][0]['deliverable'])->not->toContain('Elsewhere');
-    expect($auto['rows'][1])->toMatchArray([
+    expect($single['rows'][0]['deliverable'])->not->toContain('Elsewhere');
+    expect($single['rows'][1])->toMatchArray([
         'date' => 'Jun 1, 2026',
         'deliverable' => 'Families',
         'contact' => 'Coaching',
         'organizations' => '',
     ]);
 
-    expect($module->resolveData(['show_model_column' => 'always'], $context)['show_model'])->toBeTrue();
-
     $activity->programs()->attach($inland);
     $shown = $module->resolveData([], $context);
 
     expect($shown['show_model'])->toBeTrue();
-    expect($shown['involved_program_count'])->toBe(2);
     expect($shown['rows'][0]['model'])->toBe('Harbor Program, Inland');
-    expect($module->resolveData(['show_model_column' => 'never'], $context)['show_model'])->toBeFalse();
 
-    $hidden = $module->resolveData(['show_organizations' => false, 'show_model_column' => 'never'], $context);
+    $hidden = $module->resolveData(['show_organizations' => false, 'show_model_column' => false], $context);
     $html = view($module->printView(), ['block' => ['data' => $hidden], 'report' => $report])->render();
 
+    expect($hidden['show_model'])->toBeFalse();
     expect($hidden['show_organizations'])->toBeFalse();
-    expect($html)->toContain('Coaching (Harbor Program)')->not->toContain('>Organizations<')->not->toContain('>Model<');
+    expect($hidden['pages'])->toHaveCount(1);
+    expect($html)->toContain('Coaching (Harbor Program)')
+        ->toContain('Contact List')
+        ->not->toContain('>Organizations<')
+        ->not->toContain('>Model<')
+        ->not->toContain('data-page-break')
+        ->not->toContain('1 of');
 });
 
 it('matches attendee and summary fields and formats extra logging answers', function () {
@@ -610,6 +651,7 @@ it('matches attendee and summary fields and formats extra logging answers', func
 
     expect($defaults['attendees_field_id'])->toBe($people->id);
     expect($defaults['summary_field_id'])->toBe($summary->id);
+    expect($defaults['extra_logging_field_ids'])->toBe([]);
     expect($defaults['attendees_field_id'])->not->toBe($session->id);
     expect($module->sanitizeConfig(['attendees_field_id' => ''], $context)['attendees_field_id'])->toBeNull();
     expect($module->icon())->toBe('bi-card-text');
@@ -636,6 +678,7 @@ it('matches attendee and summary fields and formats extra logging answers', func
         ['label' => 'Modes', 'value' => 'Virtual, In person'],
         ['label' => 'Handout', 'value' => 'agenda.pdf'],
         ['label' => 'Follow up', 'value' => 'Yes'],
+        ['label' => 'Notes', 'value' => '—'],
     ]);
 
     $withoutStaff = $module->resolveData([
@@ -645,10 +688,159 @@ it('matches attendee and summary fields and formats extra logging answers', func
     ], $context);
 
     expect($withoutStaff['entries'][0]['attendees'])->toBe('Guest Coach');
+    expect($withoutStaff['entries'][0]['extra_fields'])->toBe([]);
 
     $html = view($module->printView(), ['block' => ['data' => $data], 'report' => $report])->render();
 
-    expect($html)->toContain('Harbor summary line')->toContain('agenda.pdf')->toContain('Riley Staff, Pat Participant, Guest Coach');
+    expect($html)->toContain('Harbor summary line', 'agenda.pdf', 'Riley Staff, Pat Participant, Guest Coach', '<th>Notes</th>', '<td>—</td>');
+});
+
+it('reserves space for unanswered logging fields on each contact detail card', function () {
+    $agreement = Agreement::factory()->create();
+    $type = ActivityType::factory()->create(['name' => 'Coaching']);
+    $notes = batchBLoggingField($agreement, 'Notes', 'notes', 1);
+    $topic = batchBLoggingField($agreement, 'Topic', 'topic', 2);
+    foreach (range(1, 6) as $day) {
+        batchBActivity($agreement, $type, sprintf('2026-05-%02d', $day), []);
+    }
+    $context = ReportContext::fromReport(batchBReport($agreement));
+    $module = app(ReportModuleRegistry::class)->get('contact_details');
+
+    $all = $module->sanitizeConfig(['extra_logging_field_ids' => [$notes->id, $topic->id]], $context);
+    expect($all['extra_logging_field_ids'])->toBe([$notes->id, $topic->id]);
+    $data = $module->resolveData($all, $context);
+
+    $none = $module->resolveData(['extra_logging_field_ids' => []], $context);
+    expect($none['entries'][0]['extra_fields'])->toBe([]);
+    expect($module->sanitizeConfig(['extra_logging_field_ids' => [999999]], $context)['extra_logging_field_ids'])->toBe([]);
+    $html = view($module->printView(), ['block' => ['data' => $none]])->render();
+    expect(substr_count($html, 'No additional logging fields selected.'))->toBe(1);
+
+    expect($module->resolveData([], $context)['pages'])->toHaveCount(1);
+    expect($data['pages'])->toHaveCount(2);
+    expect($data['pages'][1][0]['extra_fields'])->toBe([
+        ['label' => 'Notes', 'value' => '—'],
+        ['label' => 'Topic', 'value' => '—'],
+    ]);
+});
+
+it('repeats the contact list heading and header when the rows fill another page', function () {
+    $agreement = Agreement::factory()->create();
+    $family = ContactFamily::factory()->create(['name' => 'Families']);
+    $type = ActivityType::factory()->create(['name' => 'Coaching', 'contact_family_id' => $family->id]);
+    $organization = Organization::factory()->create([
+        'name' => 'Shenandoah Valley Regional Family Support and Training Collaborative',
+    ]);
+    foreach (range(1, 28) as $day) {
+        batchBActivity($agreement, $type, sprintf('2026-05-%02d', min($day, 28)), [$organization->id]);
+    }
+
+    $report = batchBReport($agreement);
+    $data = app(ReportModuleRegistry::class)->get('contact_list')->resolveData([], ReportContext::fromReport($report));
+    $html = view('reports.modules.print.contact-list', [
+        'block' => ['data' => $data],
+        'report' => $report,
+    ])->render();
+
+    expect(count($data['pages']))->toBeGreaterThan(1);
+    expect(collect($data['pages'])->flatten(1))->toHaveCount(28);
+    expect(substr_count($html, '<thead>'))->toBe(count($data['pages']));
+    expect(substr_count($html, 'data-page-break'))->toBe(count($data['pages']) - 1);
+    expect($html)->toContain('Contact List <span class="section-page-count">1 of '.count($data['pages']))
+        ->toContain('Contact List (continued)');
+});
+
+it('keeps a contact list of short one-line rows on a single page', function () {
+    $agreement = Agreement::factory()->create();
+    $family = ContactFamily::factory()->create(['name' => 'Families']);
+    $type = ActivityType::factory()->create(['name' => 'Coaching', 'contact_family_id' => $family->id]);
+    foreach (range(1, 25) as $day) {
+        batchBActivity($agreement, $type, sprintf('2026-05-%02d', $day), []);
+    }
+
+    $data = app(ReportModuleRegistry::class)->get('contact_list')
+        ->resolveData([], ReportContext::fromReport(batchBReport($agreement)));
+
+    expect($data['pages'])->toHaveCount(1);
+});
+
+it('keeps each contact detail entry on one page and repeats the heading', function () {
+    $agreement = Agreement::factory()->create();
+    $type = ActivityType::factory()->create(['name' => 'Coaching']);
+    $summary = batchBLoggingField($agreement, 'Visit summary', 'visit-summary', 1);
+    $paragraph = 'The visit covered the family goal, the coaching plan, and the next steps for the caregiver. ';
+    foreach (range(1, 6) as $day) {
+        $activity = batchBActivity($agreement, $type, sprintf('2026-06-%02d', $day), []);
+        batchBAnswer($activity, $summary, str_repeat($paragraph, 8).'Entry '.$day.'.');
+    }
+
+    $report = batchBReport($agreement);
+    $module = app(ReportModuleRegistry::class)->get('contact_details');
+    $data = $module->resolveData([
+        'summary_field_id' => $summary->id,
+    ], ReportContext::fromReport($report));
+    $html = view($module->printView(), [
+        'block' => ['data' => $data],
+        'report' => $report,
+    ])->render();
+
+    expect($data['entries'])->toHaveCount(6);
+    expect(count($data['pages']))->toBeGreaterThan(1);
+    expect(collect($data['pages'])->flatten(1))->toHaveCount(6);
+    expect(substr_count($html, 'class="detail-card"'))->toBe(6);
+    expect(substr_count($html, 'data-page-break'))->toBe(count($data['pages']) - 1);
+    expect($html)->toContain('Contact Details (continued)')
+        ->toContain('Entry 1.')
+        ->toContain('Entry 6.');
+    foreach ($data['pages'] as $page) {
+        expect($page)->not->toBeEmpty();
+    }
+});
+
+it('repeats the certification heading when a later band starts a new page', function () {
+    $cell = [
+        'not_enrolled' => false,
+        'prev' => 0,
+        'q1' => 1,
+        'q2' => 0,
+        'q3' => 0,
+        'q4' => 0,
+        'total' => 1,
+        'percent' => 50,
+    ];
+    $band = [
+        'candidates' => [['id' => 1, 'name' => 'Ada Coach']],
+        'sections' => [[
+            'heading' => 'COACHING CERTIFICATION',
+            'rows' => [[
+                'label' => 'Observed sessions',
+                'cert' => '4',
+                'recert' => '2',
+                'cells' => [$cell],
+            ]],
+        ]],
+    ];
+    $report = batchBReport(Agreement::factory()->create());
+    $html = view('reports.modules.print.certification-progress', [
+        'block' => ['data' => [
+            'heading' => 'Certification Progress',
+            'candidate_bands' => [$band, $band],
+            'pages' => [[$band], [$band]],
+            'footnotes' => [
+                'Q1 - Jan. - March, Q2 - Apr. - Jun., Q3 - Jul. - Sep., Q4 - Oct. - Dec. 2026',
+                '"Prev." denotes any requirements met prior to the current calendar year.',
+            ],
+        ]],
+        'report' => $report,
+    ])->render();
+
+    expect(substr_count($html, '<thead>'))->toBe(2);
+    expect(substr_count($html, 'data-page-break'))->toBe(1);
+    expect(substr_count($html, 'Q1 - Jan. - March'))->toBe(1);
+    expect($html)->toContain('Certification Progress <span class="section-page-count">1 of 2')
+        ->toContain('Certification Progress (continued)')
+        ->toContain('2 of 2')
+        ->not->toContain('cert-band-break');
 });
 
 it('uses the current year when a certification report has no period end', function () {
@@ -745,11 +937,14 @@ it('renders drawer fields for the batch B modules', function () {
     }
 
     expect($html['certification_progress'])->toContain('name="config[year]"')
+        ->toContain('Candidates per row', 'All certificates', 'All candidates', 'data-checklist-all checked')
+        ->toContain('name="config[heading]" value="" placeholder="Certification Progress"')
         ->toContain('name="config[candidates_per_page]"')
         ->toContain('name="config[certificate_ids][]"')
         ->toContain('name="config[candidate_ids][]"')
         ->toContain('Batch Certificate');
     expect($html['contacts_by_provider'])->toContain('name="config[activity_type_ids][]"')
+        ->toContain('All activity types', 'Show cancelled column', 'Show end date column')
         ->toContain('name="config[include_cancelled_column]"')
         ->toContain('name="config[cancelled_column_label]"')
         ->toContain('name="config[show_end_date_column]"')
@@ -757,8 +952,10 @@ it('renders drawer fields for the batch B modules', function () {
         ->toContain('name="config[include_empty_organizations]"')
         ->toContain('name="config[organization_end_dates][');
     expect($html['contact_list'])->toContain('name="config[show_model_column]"')
+        ->toContain('Show program model column')
         ->toContain('name="config[show_organizations]"');
     expect($html['contact_details'])->toContain('name="config[attendees_field_id]"')
+        ->toContain('All additional logging fields')
         ->toContain('name="config[summary_field_id]"')
         ->toContain('name="config[extra_logging_field_ids][]"')
         ->toContain('name="config[include_internal_staff_in_attendees]"')

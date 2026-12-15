@@ -3,6 +3,7 @@
     'name',
     'rows' => [],
     'label' => null,
+    'hideLabel' => false,
     'required' => false,
     'addButtonText' => 'Add Item',
     'emptyMessage' => 'None added yet.',
@@ -44,7 +45,7 @@
 @endphp
 
 <div id="{{ $listId }}"
-     class="inline-string-list"
+     class="inline-string-list repeater repeater--nested"
      data-inline-string-list
      data-name="{{ $name }}"
      data-value-field="{{ $valueField }}"
@@ -52,11 +53,12 @@
      data-empty-message="{{ $emptyMessage }}"
      data-datalist-id="{{ $suggestions->isNotEmpty() ? $datalistId : '' }}">
     @if($label)
-        <label class="form-label{{ $required ? ' required-label' : '' }}">{{ $label }}</label>
+        <label id="{{ $listId }}-label" @class(['form-label', 'required-label' => $required, 'visually-hidden' => $hideLabel])>{{ $label }}</label>
     @endif
 
-    <div class="d-grid gap-2" data-inline-string-rows style="max-width: 32rem;">
+    <div class="d-grid gap-2" data-inline-string-rows>
         @foreach($normalizedRows as $row)
+            @php($removeLabel = 'Remove '.(filled($row['value']) ? trim($row['value']) : 'item'))
             <div class="{{ $row['_delete'] === '1' ? 'd-none' : '' }}" data-inline-string-row="{{ $row['row_key'] }}">
                 @if($row['id'] !== '')
                     <input type="hidden" name="{{ $name }}[{{ $row['row_key'] }}][id]" value="{{ $row['id'] }}">
@@ -69,12 +71,14 @@
                            value="{{ $row['value'] }}"
                            placeholder="{{ $inputPlaceholder }}"
                            @if($suggestions->isNotEmpty()) list="{{ $datalistId }}" @endif
+                           @if($label) aria-labelledby="{{ $listId }}-label" @endif
                            data-inline-string-input>
                     <button type="button"
-                            class="btn btn-outline-danger flex-shrink-0"
-                            aria-label="Remove"
+                            class="repeater-icon-btn repeater-icon-btn-danger flex-shrink-0"
+                            aria-label="{{ $removeLabel }}"
+                            title="{{ $removeLabel }}"
                             data-inline-string-remove>
-                        -
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
@@ -85,11 +89,10 @@
         {{ $emptyMessage }}
     </div>
 
-    <div class="mt-2" style="max-width: 32rem;">
-        <button type="button" class="btn btn-outline-primary w-100" data-inline-string-add>
-            + {{ $addButtonText }}
-        </button>
-    </div>
+    <button type="button" class="repeater-add mt-2" data-inline-string-add>
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+        <span>{{ $addButtonText }}</span>
+    </button>
 
     @if($errorMessages->isNotEmpty())
         @foreach($errorMessages as $message)

@@ -7,14 +7,15 @@
 </div>
 
 @if ($data['rows'] === [])
-    <p class="placeholder-note">No provider organizations in this report.</p>
+    <p class="placeholder-note">{{ $data['empty_message'] }}</p>
 @else
     <table class="matrix provider-matrix">
         <thead>
-            <tr>
-                <th class="matrix-label">Provider</th>
+            <tr class="matrix-band">
+                {{-- mPDF's auto layout squeezes the name column; a fixed width keeps provider names to two lines. --}}
+                <th class="matrix-label" style="width: 34mm;">Provider</th>
                 @if ($data['show_end_date_column'])
-                    <th>
+                    <th class="matrix-label">
                         End date
                         @if ($data['end_date_column_sublabel'] !== '')
                             <br><span class="column-sublabel">{{ $data['end_date_column_sublabel'] }}</span>
@@ -34,7 +35,7 @@
                 <tr>
                     <td class="matrix-label">{{ $row['name'] }}</td>
                     @if ($data['show_end_date_column'])
-                        <td class="matrix-text" nowrap>{{ $row['end_date'] !== '' ? $row['end_date'] : '—' }}</td>
+                        <td class="matrix-label" nowrap="nowrap">{{ $row['end_date'] !== '' ? $row['end_date'] : '—' }}</td>
                     @endif
                     @foreach ($data['columns'] as $column)
                         <td>{{ $row['counts'][$column['id']] ?? 0 }}</td>

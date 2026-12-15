@@ -1,77 +1,82 @@
 @php
     $data = $block['data'];
+    $pages = $data['pages'] ?? $data['candidate_bands'];
 @endphp
 
-@if ($data['candidate_bands'] === [] || ($data['candidate_bands'][0]['sections'] ?? []) === [])
-    <div class="module-intro">
-        <h2 class="section-header">{{ $data['heading'] }}</h2>
-    </div>
-    <p class="placeholder-note">No certification requirements in this report.</p>
+@if ($data['candidate_bands'] === [])
+    @include('reports.modules.print.partials.section-heading', ['heading' => $data['heading'], 'page' => 1, 'of' => 1])
+    <p class="placeholder-note">{{ $data['empty_message'] }}</p>
 @else
-    @foreach ($data['candidate_bands'] as $band)
-        @php
-            $candidateCount = count($band['candidates']);
-            $tableSpan = 3 + ($candidateCount * 7);
-        @endphp
-        <div @class(['cert-band-break' => ! $loop->first]) @unless ($loop->first) data-page-break @endunless>
-            <div class="module-intro">
-                <h2 class="section-header">{{ $loop->first ? $data['heading'] : $data['heading'].' (continued)' }}</h2>
-            </div>
+    @foreach ($pages as $pageBands)
+        <div @class(['report-page-chunk' => ! $loop->first]) @unless ($loop->first) data-page-break @endunless>
+            @include('reports.modules.print.partials.section-heading', [
+                'heading' => $data['heading'],
+                'page' => $loop->iteration,
+                'of' => count($pages),
+            ])
 
-            <table class="matrix cert-matrix">
-                <thead>
-                    <tr>
-                        <th class="matrix-label" rowspan="2">Requirement</th>
-                        <th rowspan="2">Cert.</th>
-                        <th rowspan="2">Re-Cert.</th>
-                        @foreach ($band['candidates'] as $candidate)
-                            <th class="matrix-candidate" colspan="7">{{ $candidate['name'] }}</th>
-                        @endforeach
-                    </tr>
-                    <tr>
-                        @foreach ($band['candidates'] as $candidate)
-                            <th class="matrix-subhead">Prev.</th>
-                            <th class="matrix-subhead">Q1</th>
-                            <th class="matrix-subhead">Q2</th>
-                            <th class="matrix-subhead">Q3</th>
-                            <th class="matrix-subhead">Q4</th>
-                            <th class="matrix-subhead">Total</th>
-                            <th class="matrix-subhead">%</th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($band['sections'] as $section)
-                        <tr class="matrix-group">
-                            <td colspan="{{ $tableSpan }}">{{ $section['heading'] }}</td>
+            @foreach ($pageBands as $band)
+                @php
+                    $candidateCount = count($band['candidates']);
+                    $tableSpan = 3 + ($candidateCount * 7);
+                @endphp
+                <table class="matrix cert-matrix">
+                    <thead>
+                        <tr>
+                            <th class="matrix-label" rowspan="2">Requirement</th>
+                            <th rowspan="2">Cert.</th>
+                            <th rowspan="2">Re-Cert.</th>
+                            @foreach ($band['candidates'] as $candidate)
+                                <th class="matrix-band" colspan="7">{{ $candidate['name'] }}</th>
+                            @endforeach
                         </tr>
-                        @foreach ($section['rows'] as $row)
-                            <tr>
-                                <td class="matrix-label">{{ $row['label'] }}</td>
-                                <td>{{ $row['cert'] }}</td>
-                                <td>{{ $row['recert'] }}</td>
-                                @foreach ($row['cells'] as $cell)
-                                    @if ($cell['not_enrolled'])
-                                        <td class="cert-unenrolled" colspan="7">—</td>
-                                    @else
-                                        <td>{{ $cell['prev'] }}</td>
-                                        <td>{{ $cell['q1'] }}</td>
-                                        <td>{{ $cell['q2'] }}</td>
-                                        <td>{{ $cell['q3'] }}</td>
-                                        <td>{{ $cell['q4'] }}</td>
-                                        <td>{{ $cell['total'] }}</td>
-                                        <td>{{ $cell['percent'] === null ? '—' : $cell['percent'].'%' }}</td>
-                                    @endif
-                                @endforeach
+                        <tr>
+                            @foreach ($band['candidates'] as $candidate)
+                                <th>Prev.</th>
+                                <th>Q1</th>
+                                <th>Q2</th>
+                                <th>Q3</th>
+                                <th>Q4</th>
+                                <th>Total</th>
+                                <th>%</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($band['sections'] as $section)
+                            <tr class="matrix-group">
+                                <td colspan="{{ $tableSpan }}">{{ $section['heading'] }}</td>
                             </tr>
+                            @foreach ($section['rows'] as $row)
+                                <tr>
+                                    <td class="matrix-label">{{ $row['label'] }}</td>
+                                    <td>{{ $row['cert'] }}</td>
+                                    <td>{{ $row['recert'] }}</td>
+                                    @foreach ($row['cells'] as $cell)
+                                        @if ($cell['not_enrolled'])
+                                            <td class="cert-unenrolled" colspan="7">—</td>
+                                        @else
+                                            <td>{{ $cell['prev'] }}</td>
+                                            <td>{{ $cell['q1'] }}</td>
+                                            <td>{{ $cell['q2'] }}</td>
+                                            <td>{{ $cell['q3'] }}</td>
+                                            <td>{{ $cell['q4'] }}</td>
+                                            <td>{{ $cell['total'] }}</td>
+                                            <td>{{ $cell['percent'] === null ? '—' : $cell['percent'].'%' }}</td>
+                                        @endif
+                                    @endforeach
+                                </tr>
+                            @endforeach
                         @endforeach
-                    @endforeach
-                </tbody>
-            </table>
-
-            @foreach ($data['footnotes'] as $footnote)
-                <p class="matrix-note">{{ $footnote }}</p>
+                    </tbody>
+                </table>
             @endforeach
+
+            @if ($loop->last)
+                @foreach ($data['footnotes'] as $footnote)
+                    <p class="matrix-note">{{ $footnote }}</p>
+                @endforeach
+            @endif
         </div>
     @endforeach
 @endif

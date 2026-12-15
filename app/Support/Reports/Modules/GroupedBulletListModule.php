@@ -41,7 +41,7 @@ abstract class GroupedBulletListModule implements ReportModule
     public function defaultConfig(ReportContext $context): array
     {
         return [
-            'heading' => $this->label(),
+            'heading' => '',
             'groups' => [$this->systemGroup()],
         ];
     }
@@ -90,7 +90,7 @@ abstract class GroupedBulletListModule implements ReportModule
         }
 
         return [
-            'heading' => $this->filledString($config['heading'] ?? null, $this->label()),
+            'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
             'groups' => $groups,
         ];
     }
@@ -108,7 +108,7 @@ abstract class GroupedBulletListModule implements ReportModule
         }
 
         return [
-            'heading' => $config['heading'],
+            'heading' => $this->outlineSubtitle($config, $context),
             'groups' => $config['groups'],
             'item_noun' => $this->itemNoun(),
             'empty_note' => 'Add '.$this->itemNoun().'s for each group.',
@@ -116,11 +116,6 @@ abstract class GroupedBulletListModule implements ReportModule
             'has_any_items' => $hasItems,
             'is_pdf' => $context->isPdf,
         ];
-    }
-
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
-    {
-        return $this->filledString($config['heading'] ?? null, $this->label());
     }
 
     public function printView(): string

@@ -5,11 +5,9 @@
 @endphp
 
 <div class="report-module-editor">
-    <x-form-field label="Heading" :for="$uid.'-heading'" name="config.heading">
-        <input id="{{ $uid }}-heading" class="form-control" type="text" name="config[heading]" value="{{ $config['heading'] }}">
-    </x-form-field>
+    @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
 
-    <x-form-field label="Attendees field" :for="$uid.'-attendees'" name="config.attendees_field_id" help="Combined with internal staff when that option is on.">
+    <x-form-field label="Attendees field" :for="$uid.'-attendees'" name="config.attendees_field_id">
         <select id="{{ $uid }}-attendees" class="form-select" name="config[attendees_field_id]">
             <option value="">None</option>
             @foreach ($data['available_logging_fields'] as $field)
@@ -27,16 +25,12 @@
         </select>
     </x-form-field>
 
-    <x-form-field label="Additional logging fields" :for="$uid.'-extra'" name="config.extra_logging_field_ids" help="Non-empty answers are printed under each activity." group>
-        @forelse ($data['available_logging_fields'] as $field)
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="{{ $uid }}-field-{{ $field['id'] }}" name="config[extra_logging_field_ids][]" value="{{ $field['id'] }}" @checked(in_array($field['id'], $config['extra_logging_field_ids'], true))>
-                <label class="form-check-label" for="{{ $uid }}-field-{{ $field['id'] }}">{{ $field['name'] }}</label>
-            </div>
-        @empty
-            <p class="form-text mb-0">This agreement has no logging fields yet.</p>
-        @endforelse
-    </x-form-field>
+    @include('reports.modules.editor.partials.checklist', [
+        'field' => 'extra_logging_field_ids',
+        'label' => 'Additional logging fields',
+        'options' => $data['available_logging_fields'],
+        'empty' => 'This agreement has no logging fields yet.',
+    ])
 
     <x-form-options>
         <x-form-switch

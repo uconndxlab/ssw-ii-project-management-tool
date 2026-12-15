@@ -5,13 +5,16 @@
             <p>Start with the standard agreement report, or add one section at a time.</p>
             <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary" data-apply-starter>Add standard agreement report</button>
-                <button type="button" class="btn btn-outline-primary" data-focus-add-section>Add a section</button>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">Add a section</button>
+                    @include('reports.partials.add-section-menu')
+                </div>
             </div>
         </div>
     </article>
 @else
     @foreach ($blocks as $block)
-        <section class="report-sheet" data-canvas-block="{{ $block['id'] }}" data-block-label="{{ $block['module']->label() }}">
+        <section class="report-sheet" data-canvas-block="{{ $block['id'] }}" data-block-type="{{ $block['type'] }}" data-block-label="{{ $block['module']->label() }}">
             <div class="report-paper-label" data-paper-label>
                 <span>{{ $loop->iteration }} · {{ $block['module']->label() }}</span>
                 <button type="button" class="btn btn-link btn-sm" data-edit-block="{{ $block['id'] }}">Edit</button>

@@ -74,11 +74,21 @@ class DeliverablePageModule implements ReportModule
 
     public function sanitizeConfig(array $config, ReportContext $context): array
     {
+        [$defaultStart, $defaultEnd] = $this->reportingWindow([], $context);
+        $start = $this->dateString($config['window_start'] ?? null);
+        $end = $this->dateString($config['window_end'] ?? null);
+        $deliverableId = $this->intOrNull($config['deliverable_id'] ?? null);
+        $heading = $this->stringValue($config['heading_override'] ?? null);
+        if ($heading !== '') {
+            $selected = $this->selectedDeliverable($this->activeDeliverables($context->agreement()), $deliverableId);
+            $heading = $this->textOverride($heading, $selected?->reportTitle() ?? $this->label());
+        }
+
         return [
-            'deliverable_id' => $this->intOrNull($config['deliverable_id'] ?? null),
-            'heading_override' => $this->stringValue($config['heading_override'] ?? null),
-            'window_start' => $this->dateString($config['window_start'] ?? null),
-            'window_end' => $this->dateString($config['window_end'] ?? null),
+            'deliverable_id' => $deliverableId,
+            'heading_override' => $heading,
+            'window_start' => $start === $defaultStart?->toDateString() ? '' : $start,
+            'window_end' => $end === $defaultEnd?->toDateString() ? '' : $end,
             'show_breakdown_rows' => $this->boolValue($config['show_breakdown_rows'] ?? true, true),
         ];
     }
@@ -95,6 +105,7 @@ class DeliverablePageModule implements ReportModule
         $options = $deliverables->map(fn (AgreementDeliverable $deliverable): array => [
             'id' => $deliverable->id,
             'label' => $deliverable->reportLabel(),
+            'heading' => $deliverable->reportTitle(),
         ])->values()->all();
 
         $fallbackTitle = $config['heading_override'] !== '' ? $config['heading_override'] : 'Deliverable Progress';
@@ -186,6 +197,7 @@ class DeliverablePageModule implements ReportModule
             'deliverable' => [
                 'id' => $selected->id,
                 'label' => $selected->reportLabel(),
+                'heading' => $selected->reportTitle(),
             ],
             'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportLabel(),
             'page_title' => $pageTitle,
@@ -237,12 +249,17 @@ class DeliverablePageModule implements ReportModule
      */
     private function activeDeliverables(Agreement $agreement): EloquentCollection
     {
-        return $agreement->deliverables()
-            ->with(['program', 'contactFamily', 'activityType', 'subActivity'])
+        $agreement->loadMissing([
+            'deliverables.program',
+            'deliverables.contactFamily',
+            'deliverables.activityType',
+            'deliverables.subActivity',
+        ]);
+
+        return $agreement->deliverables
             ->whereNull('retired_at')
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+            ->sortBy([['sort_order', 'asc'], ['id', 'asc']])
+            ->values();
     }
 
     /**

@@ -15,6 +15,7 @@ use App\Models\CertificationCandidate;
 use App\Services\CertificateProgressService;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportPagePacker;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -61,22 +62,28 @@ class CertificationProgressModule implements ReportModule
 
     public function defaultConfig(ReportContext $context): array
     {
+        $agreement = $context->agreement();
+        $agreement->loadMissing('certificationCandidates.candidate.enrollments');
+        $candidates = $agreement->certificationCandidates->pluck('candidate')->filter();
+
         return [
-            'heading' => 'Certification Progress',
+            'heading' => '',
             'year' => ($context->periodEnd ?? now())->year,
-            'certificate_ids' => [],
-            'candidate_ids' => [],
+            'certificate_ids' => $this->intList($candidates->pluck('enrollments')->collapse()->pluck('certificate_id')->all()),
+            'candidate_ids' => $candidates->pluck('id')->all(),
             'candidates_per_page' => 2,
         ];
     }
 
     public function sanitizeConfig(array $config, ReportContext $context): array
     {
+        $available = $this->defaultConfig($context);
+
         return [
-            'heading' => $this->filledString($config['heading'] ?? null, 'Certification Progress'),
+            'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
             'year' => $this->reportYear($config['year'] ?? null, $context),
-            'certificate_ids' => $this->intList($config['certificate_ids'] ?? []),
-            'candidate_ids' => $this->intList($config['candidate_ids'] ?? []),
+            'certificate_ids' => $this->selectionIds($config['certificate_ids'] ?? [], $available['certificate_ids']),
+            'candidate_ids' => $this->selectionIds($config['candidate_ids'] ?? [], $available['candidate_ids']),
             'candidates_per_page' => $this->candidatesPerPage($config['candidates_per_page'] ?? null),
         ];
     }
@@ -84,13 +91,14 @@ class CertificationProgressModule implements ReportModule
     public function resolveData(array $config, ReportContext $context): array
     {
         $config = $this->sanitizeConfig($config, $context);
+        $heading = $this->outlineSubtitle($config, $context);
         $agreement = $context->agreement();
         $year = $config['year'];
         $cutoff = $this->cutoff($year, $context);
-        $links = $agreement->certificationCandidates()->with([
-            'candidate.enrollments.certificate.requirements',
-            'candidate.enrollments.awards',
-        ])->get();
+        $agreement->loadMissing([
+            'certificationCandidates.candidate.enrollments.certificate.requirements',
+            'certificationCandidates.candidate.enrollments.awards',
+        ]);
 
         /** @var list<array{id: int, name: string}> $availableCandidates */
         $availableCandidates = [];
@@ -101,7 +109,7 @@ class CertificationProgressModule implements ReportModule
         /** @var array<int, array<int, CertificateEnrollment>> $enrollments */
         $enrollments = [];
 
-        foreach ($links as $link) {
+        foreach ($agreement->certificationCandidates as $link) {
             $candidate = $link->candidate;
             if (! $candidate instanceof CertificationCandidate) {
                 continue;
@@ -115,7 +123,7 @@ class CertificationProgressModule implements ReportModule
                 }
             }
 
-            if ($config['candidate_ids'] !== [] && ! in_array($candidate->id, $config['candidate_ids'], true)) {
+            if (! in_array($candidate->id, $config['candidate_ids'], true)) {
                 continue;
             }
 
@@ -132,11 +140,7 @@ class CertificationProgressModule implements ReportModule
             ->map(fn (Certificate $certificate): array => ['id' => $certificate->id, 'name' => $certificate->name])
             ->all();
 
-        if ($config['certificate_ids'] !== []) {
-            $certificateModels = $certificateModels
-                ->filter(fn (Certificate $certificate): bool => in_array($certificate->id, $config['certificate_ids'], true))
-                ->values();
-        }
+        $certificateModels = $certificateModels->whereInStrict('id', $config['certificate_ids'])->values();
 
         $progress = app(CertificateProgressService::class);
         /** @var array<int, array<int, Collection<int, array<string, mixed>>>> $resultsByCandidate */
@@ -194,24 +198,27 @@ class CertificationProgressModule implements ReportModule
             'id' => $candidate->id,
             'name' => $candidate->name,
         ], $selectedCandidates);
+        $bands = $this->candidateBands($candidateRows, $sections, $config['candidates_per_page']);
+        $footnotes = [
+            'Q1 - Jan. - March, Q2 - Apr. - Jun., Q3 - Jul. - Sep., Q4 - Oct. - Dec. '.$year,
+            '"Prev." denotes any requirements met prior to the current calendar year.',
+        ];
 
         return [
-            'heading' => $config['heading'],
+            'heading' => $heading,
             'year' => $year,
             'candidates_per_page' => $config['candidates_per_page'],
             'available_candidates' => $availableCandidates,
             'available_certificates' => $availableCertificates,
-            'candidate_bands' => $this->candidateBands($candidateRows, $sections, $config['candidates_per_page']),
-            'footnotes' => [
-                'Q1 - Jan. - March, Q2 - Apr. - Jun., Q3 - Jul. - Sep., Q4 - Oct. - Dec. '.$year,
-                '"Prev." denotes any requirements met prior to the current calendar year.',
-            ],
+            'empty_message' => match (true) {
+                $config['candidate_ids'] === [] => 'No candidates selected.',
+                $config['certificate_ids'] === [] => 'No certificates selected.',
+                default => 'No certification requirements in this report.',
+            },
+            'candidate_bands' => $bands,
+            'pages' => $this->packBands($bands, $footnotes, $heading, $context->leadsWithBanner),
+            'footnotes' => $footnotes,
         ];
-    }
-
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
-    {
-        return $this->sanitizeConfig($config, $context)['heading'];
     }
 
     public function printView(): string
@@ -511,15 +518,11 @@ class CertificationProgressModule implements ReportModule
      */
     private function candidateBands(array $candidates, array $sections, int $perPage): array
     {
-        $size = max(1, $perPage);
-        $chunks = [];
-        if ($candidates === []) {
-            $chunks[] = [];
-        } else {
-            for ($start = 0; $start < count($candidates); $start += $size) {
-                $chunks[] = array_slice($candidates, $start, $size);
-            }
+        if ($sections === []) {
+            return [];
         }
+
+        $chunks = array_chunk($candidates, max(1, $perPage));
         $bands = [];
         $offset = 0;
 
@@ -544,5 +547,82 @@ class CertificationProgressModule implements ReportModule
         }
 
         return $bands;
+    }
+
+    /**
+     * @param  list<array{candidates: list<array{id: int, name: string}>, sections: list<array{heading: string, rows: list<array{label: string, cert: string, recert: string, cells: list<array{not_enrolled: bool, prev: int, q1: int, q2: int, q3: int, q4: int, total: int, percent: int|null}>}>}>}>  $bands
+     * @param  list<string>  $footnotes
+     * @return list<list<array{candidates: list<array{id: int, name: string}>, sections: list<array{heading: string, rows: list<array{label: string, cert: string, recert: string, cells: list<array{not_enrolled: bool, prev: int, q1: int, q2: int, q3: int, q4: int, total: int, percent: int|null}>}>}>}>>
+     */
+    private function packBands(array $bands, array $footnotes, string $heading, bool $leadsWithBanner): array
+    {
+        $heights = [];
+        $last = array_key_last($bands);
+        foreach ($bands as $index => $band) {
+            $height = $this->bandHeight($band);
+            if ($index === $last) {
+                $height += $this->footnoteHeight($footnotes);
+            }
+            $heights[] = $height;
+        }
+
+        [$first, $later] = ReportPagePacker::contentBudgets(ReportPagePacker::headingHeight($heading), $leadsWithBanner);
+
+        return ReportPagePacker::chunk($bands, $heights, $first, $later);
+    }
+
+    /**
+     * @param  array{candidates: list<array{id: int, name: string}>, sections: list<array{heading: string, rows: list<array{label: string, cert: string, recert: string, cells: list<mixed>}>}>}  $band
+     */
+    private function bandHeight(array $band): float
+    {
+        $nameWidth = $this->candidateNameWidth(count($band['candidates']));
+        $labelWidth = 36.0;
+        $headerLines = 1;
+        foreach ($band['candidates'] as $candidate) {
+            $headerLines = max($headerLines, ReportPagePacker::textLines($candidate['name'], $nameWidth, 7));
+        }
+
+        $height = ReportPagePacker::linesHeight($headerLines, 7, ReportPagePacker::px(8))
+            + ReportPagePacker::linesHeight(1, 7, ReportPagePacker::px(8));
+
+        foreach ($band['sections'] as $section) {
+            $height += ReportPagePacker::linesHeight(
+                ReportPagePacker::textLines($section['heading'], ReportPagePacker::CONTENT_WIDTH_MM - 8, 7),
+                7,
+                ReportPagePacker::px(6),
+            );
+
+            foreach ($section['rows'] as $row) {
+                $lines = ReportPagePacker::textLines($row['label'], $labelWidth, 7);
+                $height += ReportPagePacker::linesHeight($lines, 7, ReportPagePacker::px(6));
+            }
+        }
+
+        return $height + 3.0;
+    }
+
+    private function candidateNameWidth(int $candidates): float
+    {
+        $remaining = max(24.0, ReportPagePacker::CONTENT_WIDTH_MM - 78.0);
+
+        return max(16.0, ($remaining / max(1, $candidates)) - 4.0);
+    }
+
+    /**
+     * @param  list<string>  $footnotes
+     */
+    private function footnoteHeight(array $footnotes): float
+    {
+        $height = 2.0;
+        foreach ($footnotes as $note) {
+            $height += ReportPagePacker::linesHeight(
+                ReportPagePacker::textLines($note, ReportPagePacker::CONTENT_WIDTH_MM - 4, 8),
+                8,
+                ReportPagePacker::px(8),
+            );
+        }
+
+        return $height;
     }
 }

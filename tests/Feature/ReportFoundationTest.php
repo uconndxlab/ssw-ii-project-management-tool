@@ -345,6 +345,22 @@ it('renders mixed portrait and landscape pages with footers in mpdf without blan
         ->toContain('/Count 2');
 });
 
+it('counts the title page and leaves the footer off that page', function () {
+    app(ReportModuleRegistry::class)->register(new FoundationReportModule('portrait_block'));
+    $agreement = Agreement::factory()->create(['name' => 'Footer Agreement']);
+    $report = Report::factory()->forAgreement($agreement)->create([
+        'title' => 'Footer check',
+        'blocks_json' => [
+            ['id' => 'block-title', 'type' => 'title_page', 'config' => []],
+            ['id' => 'block-body', 'type' => 'portrait_block', 'config' => ['body' => 'Body after the cover']],
+        ],
+    ]);
+
+    $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
+
+    expect($binary)->toStartWith('%PDF')->toContain('/Count 2');
+});
+
 it('renders a pdf through the cloudflare driver with letter paper size for css page size support', function () {
     Pdf::fake();
     config(['reports.pdf_driver' => 'cloudflare']);

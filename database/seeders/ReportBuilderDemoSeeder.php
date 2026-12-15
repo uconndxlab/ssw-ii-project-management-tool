@@ -176,7 +176,7 @@ class ReportBuilderDemoSeeder extends Seeder
         $catalog = $this->certifications($agreement, $programs['NWIC'], $staff, $actor, $types);
         $this->activities($agreement, $state, $programs, $staff, $providers, $types, $foundations->id, $fields, $catalog);
 
-        return $this->drafts($agreement, $actor, $programs, $providers[4], $fields, $catalog['certificates']);
+        return $this->drafts($agreement, $actor, $programs, $providers[4], $fields);
     }
 
     /** @return array<string, int> */
@@ -207,7 +207,7 @@ class ReportBuilderDemoSeeder extends Seeder
     /**
      * @param  list<int>  $staff
      * @param  array<string, ActivityType>  $types
-     * @return array{certificates: list<int>, candidates: list<int>, instruments: list<int>, roles: list<int>}
+     * @return array{candidates: list<int>, instruments: list<int>, roles: list<int>}
      */
     private function certifications(Agreement $agreement, int $nwic, array $staff, User $actor, array $types): array
     {
@@ -271,7 +271,7 @@ class ReportBuilderDemoSeeder extends Seeder
             }
         }
 
-        return ['certificates' => [$coaching->id, $training->id], 'candidates' => $candidates, 'roles' => $roles, 'instruments' => array_values($tools)];
+        return ['candidates' => $candidates, 'roles' => $roles, 'instruments' => array_values($tools)];
     }
 
     /** @param array<string, mixed> $criteria */
@@ -292,7 +292,7 @@ class ReportBuilderDemoSeeder extends Seeder
      * @param  list<int>  $providers
      * @param  array<string, ActivityType>  $types
      * @param  array<string, int>  $fields
-     * @param  array{certificates: list<int>, candidates: list<int>, instruments: list<int>, roles: list<int>}  $catalog
+     * @param  array{candidates: list<int>, instruments: list<int>, roles: list<int>}  $catalog
      */
     private function activities(Agreement $agreement, State $state, array $programs, array $staff, array $providers, array $types, int $foundations, array $fields, array $catalog): void
     {
@@ -410,9 +410,8 @@ class ReportBuilderDemoSeeder extends Seeder
     /**
      * @param  array<string, int>  $programs
      * @param  array<string, int>  $fields
-     * @param  list<int>  $certificates
      */
-    private function drafts(Agreement $agreement, User $actor, array $programs, int $shenandoah, array $fields, array $certificates): Report
+    private function drafts(Agreement $agreement, User $actor, array $programs, int $shenandoah, array $fields): Report
     {
         $attributes = [
             'status' => ReportStatus::Draft, 'period_start' => '2026-01-01', 'period_end' => '2026-11-30',
@@ -423,10 +422,10 @@ class ReportBuilderDemoSeeder extends Seeder
         $agreement->reports()->create(['title' => 'West Virginia Report — Blank Draft'] + $attributes);
 
         $overrides = [
-            'certification_progress' => ['year' => 2026, 'certificate_ids' => $certificates, 'candidates_per_page' => 2],
+            'certification_progress' => ['year' => 2026, 'candidates_per_page' => 2],
             'contacts_by_provider' => [
                 'cancelled_column_label' => 'Cancelled by WV', 'show_end_date_column' => true,
-                'organization_end_dates' => [$shenandoah => '08/15/2026'],
+                'organization_end_dates' => [$shenandoah => '2026-08-15'],
             ],
             'strengths' => ['groups' => [
                 ['key' => 'system', 'label' => 'System', 'items' => ['Site leads now review waiting referrals together each month.']],

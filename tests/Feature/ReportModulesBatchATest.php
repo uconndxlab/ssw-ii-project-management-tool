@@ -181,6 +181,18 @@ it('lists national coaches from rostered enrollments and duties that cover the a
 
     expect($sanitized['people_source'])->toBe('national_coaches');
     expect($sanitized['custom_people'])->toBe(['Ada']);
+    $defaults = $module->sanitizeConfig([
+        'people_source' => 'agreement_staff',
+        'people_heading' => 'Agreement Staff',
+        'subtitle' => 'Technical Assistance & Training Report',
+        'agreement_title' => $agreement->name,
+    ], $context);
+    expect($defaults)->toMatchArray(['people_heading' => '', 'subtitle' => '', 'agreement_title' => '']);
+    expect($module->resolveData($defaults, $context))->toMatchArray([
+        'people_heading' => 'Agreement Staff',
+        'subtitle' => 'Technical Assistance & Training Report',
+        'agreement_title' => $agreement->name,
+    ]);
 
     $data = $module->resolveData([], $context);
 
@@ -295,11 +307,132 @@ it('labels the reporting period from the override or the report dates', function
     ])));
 
     expect($override['period_label'])->toBe('Spring cycle');
+    expect($override['default_period_label'])->toBe('January 5, 2026 – March 9, 2026');
+    expect($module->sanitizeConfig(['period_label_override' => 'January 5, 2026 – March 9, 2026'], $context)['period_label_override'])->toBe('');
+    expect($module->sanitizeConfig(['period_label_override' => 'Spring cycle'], $context)['period_display'])->toBe('custom');
     expect($formatted['period_label'])->toBe('January 5, 2026 – March 9, 2026');
     expect($formatted['agreement_title'])->toBe('Harbor Agreement');
     expect($missing['period_label'])->toBe('Reporting period not set');
     expect($module->outlineSubtitle(['agreement_title' => ''], $context))->toBe('Harbor Agreement');
     expect($module->outlineSubtitle(['agreement_title' => 'Cover title'], $context))->toBe('Cover title');
+});
+
+it('keeps additional names from a list of fields and stores the reporting period keys', function () {
+    $agreement = Agreement::factory()->create();
+    $context = ReportContext::fromReport(batchAReport($agreement, [
+        'period_start' => '2026-01-05',
+        'period_end' => '2026-03-09',
+    ]));
+    $module = app(ReportModuleRegistry::class)->get('title_page');
+
+    $people = $module->sanitizeConfig([
+        'custom_people' => ['Ada', '', ' Bea ', 'ada'],
+    ], $context);
+    $rows = $module->sanitizeConfig([
+        'custom_people' => [
+            'row-0' => ['value' => 'Cy', '_delete' => '0'],
+            'row-1' => ['value' => 'Removed', '_delete' => '1'],
+            'row-new-1' => ['value' => ' Dee '],
+        ],
+    ], $context);
+    $sameAsReport = $module->sanitizeConfig([
+        'period_start' => '2026-01-05',
+        'period_end' => '2026-03-09',
+    ], $context);
+    $legacy = $module->sanitizeConfig([
+        'period_label_override' => 'Spring cycle',
+        'period_start' => '2026-13-40',
+        'period_end' => 'not-a-date',
+        'period_display' => 'nope',
+    ], $context);
+    $months = $module->sanitizeConfig([
+        'period_display' => 'months',
+        'period_start' => '2026-02-01',
+        'period_end' => '2026-03-09',
+        'period_label_override' => 'Ignored while months',
+    ], $context);
+
+    expect($people['custom_people'])->toBe(['Ada', 'Bea']);
+    expect($rows['custom_people'])->toBe(['Cy', 'Dee']);
+    expect($sameAsReport['period_start'])->toBe('')
+        ->and($sameAsReport['period_end'])->toBe('');
+    expect($legacy['period_display'])->toBe('custom')
+        ->and($legacy['period_label_override'])->toBe('Spring cycle')
+        ->and($legacy['period_start'])->toBe('')
+        ->and($legacy['period_end'])->toBe('');
+    expect($months['period_display'])->toBe('months')
+        ->and($months['period_start'])->toBe('2026-02-01')
+        ->and($months['period_end'])->toBe('')
+        ->and($months['period_label_override'])->toBe('Ignored while months');
+});
+
+it('stores only deliverable dates that override the default window', function () {
+    $agreement = Agreement::factory()->create([
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-06-30',
+        'extension_end_date' => '2026-08-31',
+    ]);
+    $context = ReportContext::fromReport(batchAReport($agreement, ['period_end' => null]));
+    $module = app(ReportModuleRegistry::class)->get('deliverable');
+
+    $defaults = $module->sanitizeConfig(['window_start' => '2026-05-01', 'window_end' => '2026-08-31'], $context);
+    $custom = $module->sanitizeConfig(['window_start' => '2026-05-12', 'window_end' => '2026-06-30'], $context);
+
+    expect($defaults['window_start'])->toBe('')
+        ->and($defaults['window_end'])->toBe('');
+    expect($custom['window_start'])->toBe('2026-05-12')
+        ->and($custom['window_end'])->toBe('2026-06-30');
+});
+
+it('labels a title page period as full dates, months, custom text, or the report dates', function () {
+    $agreement = Agreement::factory()->create();
+    $report = batchAReport($agreement, [
+        'period_start' => '2026-01-05',
+        'period_end' => '2026-03-09',
+    ]);
+    $context = ReportContext::fromReport($report);
+    $module = app(ReportModuleRegistry::class)->get('title_page');
+
+    $full = $module->resolveData([
+        'period_display' => 'full',
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-11-30',
+    ], $context);
+    $months = $module->resolveData([
+        'period_display' => 'months',
+        'period_start' => '2026-01-05',
+        'period_end' => '2026-11-30',
+    ], $context);
+    $sameMonth = $module->resolveData([
+        'period_display' => 'months',
+        'period_start' => '2026-03-02',
+        'period_end' => '2026-03-20',
+    ], $context);
+    $crossYear = $module->resolveData([
+        'period_display' => 'months',
+        'period_start' => '2025-12-01',
+        'period_end' => '2026-02-28',
+    ], $context);
+    $custom = $module->resolveData([
+        'period_display' => 'custom',
+        'period_label_override' => 'Spring cycle',
+        'period_start' => '2025-12-01',
+        'period_end' => '2026-02-28',
+    ], $context);
+    $inverted = $module->resolveData([
+        'period_display' => 'full',
+        'period_start' => '2026-05-01',
+        'period_end' => '2026-01-02',
+    ], $context);
+
+    expect($full['period_label'])->toBe('January 1, 2026 – November 30, 2026');
+    expect($months['period_label'])->toBe('January – November 2026');
+    expect($sameMonth['period_label'])->toBe('March 2026');
+    expect($crossYear['period_label'])->toBe('Dec 2025 – Feb 2026');
+    expect($custom['period_label'])->toBe('Spring cycle');
+    expect($inverted['period_label'])->toBe('January 5, 2026 – March 9, 2026');
+    expect($inverted['period_range_invalid'])->toBeTrue();
+    expect($full['period_range_invalid'])->toBeFalse();
 });
 
 it('merges agreement programs with programs used in the reporting window', function () {
@@ -398,6 +531,7 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
     $module = app(ReportModuleRegistry::class)->get('deliverable');
     $data = $module->resolveData([], $context);
 
+    expect($module->sanitizeConfig(['deliverable_id' => $deliverable->id, 'heading_override' => 'Coaching'], $context)['heading_override'])->toBe('');
     expect($data['page_title'])->toBe('Coaching');
     expect($data['eyebrow'])->toBe('Foster Care · Families');
     expect($data['heading'])->toBe('Coaching (Foster Care)');
@@ -531,7 +665,7 @@ it('uses the module window and ignores a retired deliverable id', function () {
     ])));
 
     expect($window['completed'])->toBe(5.0);
-    expect($clean['window_start'])->toBe('2026-05-01');
+    expect($clean['window_start'])->toBe('');
     expect($clean['window_end'])->toBe('');
     expect($limited['completed'])->toBe(1.0);
     expect($limited['heading'])->toBe('May only');
@@ -663,7 +797,7 @@ it('cleans grouped bullet lines and drops a program that is not on the agreement
     expect($clean['groups'][3]['program_id'])->toBeNull();
     expect($clean['groups'][3]['label'])->toBe('Outsider Program');
     expect($module->sanitizeConfig([], $context)['groups'][0]['key'])->toBe('system');
-    expect($module->sanitizeConfig(['heading' => ''], $context)['heading'])->toBe('Strengths');
+    expect($module->sanitizeConfig(['heading' => 'Strengths'], $context)['heading'])->toBe('');
 
     $data = $module->resolveData($clean, $context);
 
@@ -677,9 +811,9 @@ it('cleans grouped bullet lines and drops a program that is not on the agreement
         ],
     ], $context);
 
-    expect($actionClean['heading'])->toBe('Action Items');
+    expect($actionClean['heading'])->toBe('');
     expect($actionClean['groups'][0]['items'])->toBe(['Call the site', 'Send the note']);
-    expect($actions->sanitizeConfig(['heading' => ''], $context)['heading'])->toBe('Action Items');
+    expect($actions->resolveData($actionClean, $context)['heading'])->toBe('Action Items');
 });
 
 it('renders strengths and action items on separate pages and skips a blank group', function () {
@@ -829,32 +963,51 @@ it('renders drawer fields for the batch A modules', function () {
         ])->render();
     }
 
-    expect($html['title_page'])->toContain('name="config[agreement_title]"')
+    expect($html['title_page'])->toContain('name="config[agreement_title]" value="" placeholder="Harbor Agreement"')
+        ->toContain('name="config[people_heading]" value="" placeholder="National Coaches"')
+        ->toContain('name="config[subtitle]" value="" placeholder="Technical Assistance &amp; Training Report"')
         ->toContain('name="config[people_source]"')
-        ->toContain('name="config[custom_people]"')
+        ->toContain('data-inline-string-list')
+        ->toContain('data-name="config[custom_people]"')
+        ->toContain('data-inline-string-add')
+        ->toContain('Add name')
+        ->toContain('name="config[period_start]"')
+        ->toContain('name="config[period_end]"')
+        ->toContain('Report dates: May 1, 2026 – Jun 30, 2026')
+        ->toContain('name="config[period_display]"')
+        ->toContain('Full dates')
         ->toContain('Choose people')
         ->toContain('data-people-source')
         ->toContain('data-people-picker')
         ->toContain('name="config[selected_user_ids][]"')
         ->toContain('type="checkbox"')
-        ->toContain('One name per line. Added after the people above.')
+        ->toContain('Listed after the people above.')
         ->not->toContain('Custom list')
         ->not->toContain('Currently shows')
         ->not->toContain('multiple')
         ->toContain('Show programs')
         ->not->toContain('Show program badges');
     expect($html['deliverable'])->toContain('name="config[deliverable_id]"')
-        ->toContain('name="config[window_start]"')
+        ->toContain('name="config[heading_override]" value="" placeholder="Coaching"')
+        ->toContain('name="config[window_start]" value="2026-05-01"')
+        ->toContain('name="config[window_end]" value="2026-06-30"')
+        ->toContain('Default: May 1, 2026 – Jun 30, 2026')
         ->toContain('name="config[show_breakdown_rows]"');
     expect($html['strengths'])->toContain('data-grouped-bullets-editor')
-        ->toContain('data-bullet-list')
-        ->toContain('+ Add strength')
-        ->toContain('Families are engaged')
-        ->toContain('Add System')
-        ->not->toContain('+ Add action item');
-    expect($html['action_items'])->toContain('+ Add action item')
+        ->toContain('data-inline-string-list')
+        ->toContain('data-group-template="system"')
+        ->toContain('type="hidden" name="config[groups][0][label]" value="System"')
+        ->toContain('aria-label="Remove System"')
+        ->not->toContain('Group name')
+        ->toContain('Add strength')
+        ->toContain('aria-label="Remove Families are engaged"')
+        ->toContain('bi-plus-lg')
+        ->toContain('value="Families are engaged"')
+        ->toContain('data-add-group="system"')
+        ->not->toContain('Add action item');
+    expect($html['action_items'])->toContain('Add action item')
         ->toContain('Schedule the next visit')
-        ->not->toContain('+ Add strength');
+        ->not->toContain('Add strength');
 });
 
 function batchAReport(Agreement $agreement, array $overrides = []): Report

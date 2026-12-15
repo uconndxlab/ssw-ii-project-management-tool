@@ -1,6 +1,23 @@
 @php
     $sort = $reportSort ?? 'last_edited';
     $direction = $reportDirection ?? 'desc';
+    $perPage = \App\Support\TablePagination::perPage(request());
+    $reportCount = $reports->count();
+    // Exports of deleted drafts page after the reports, so every row on screen is counted by the footer.
+    $rows = $reports->map(fn ($report) => ['report' => $report])
+        ->concat($orphanReportExports->map(fn ($export) => ['export' => $export]));
+    $page = min(\Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage('reports_page'), max(1, (int) ceil($rows->count() / $perPage)));
+    $rows = new \Illuminate\Pagination\LengthAwarePaginator(
+        $rows->forPage($page, $perPage)->values(),
+        $rows->count(),
+        $perPage,
+        $page,
+        [
+            'pageName' => 'reports_page',
+            'path' => route('agreements.report-builder.index', $agreement),
+            'query' => ['sort' => $sort, 'direction' => $direction, 'per_page' => $perPage],
+        ],
+    );
     $flip = function (string $col) use ($sort, $direction): string {
         if ($sort === $col) {
             return $direction === 'asc' ? 'desc' : 'asc';
@@ -12,18 +29,19 @@
         'agreement' => $agreement,
         'sort' => $col,
         'direction' => $flip($col),
+        'per_page' => $perPage,
+        'reports_page' => 1,
     ]);
 @endphp
 
-<section class="card shadow-sm entity-show-card app-index-table-card" aria-labelledby="reports-heading">
-    <div class="card-header py-2 px-3 d-flex align-items-center justify-content-between gap-2 flex-wrap">
-        <div class="d-flex align-items-center gap-2">
-            <h2 class="h5 mb-0" id="reports-heading">Reports</h2>
-            @if ($reports->isNotEmpty())
-                <span class="app-count">{{ $reports->count() }}</span>
-            @endif
-            <span class="visually-hidden" data-result-count>Showing {{ $reports->count() }} {{ \Illuminate\Support\Str::plural('report', $reports->count()) }}</span>
-        </div>
+<x-section-card class="app-index-table-card mb-lg-0">
+    <x-slot:title>
+        Reports
+        @if ($reportCount)
+            <span class="app-count">{{ $reportCount }}</span>
+        @endif
+    </x-slot:title>
+    <x-slot:actions>
         <div class="d-flex align-items-center gap-2">
             <form method="POST" action="{{ route('agreements.reports.store', $agreement) }}">
                 @csrf
@@ -37,7 +55,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </x-slot:actions>
     <form id="report-new-standard" method="POST" action="{{ route('agreements.report-builder.store', $agreement) }}" class="d-none">
         @csrf
         <input type="hidden" name="starter" value="1">
@@ -46,12 +64,11 @@
         @csrf
     </form>
 
-    <div class="card-body">
-        @if ($reports->isEmpty() && $orphanReportExports->isEmpty())
-            <p class="text-muted mb-0">No reports yet. Start one with New report.</p>
-        @else
-            <x-table-scroll aria-label="Agreement reports" frame-class="app-embedded-table">
-                <table class="table table-hover align-middle mb-0 app-data-table">
+    @if (! $rows->total())
+        <p class="text-muted mb-0 flex-grow-1">No reports yet. Start one with New report.</p>
+    @else
+        <x-table-scroll frame-class="app-embedded-table rounded-3" class="report-scroll" aria-label="Agreement reports">
+            <table class="table table-hover align-middle mb-0 app-data-table">
                 <thead>
                     <tr>
                         <th scope="col">
@@ -67,8 +84,18 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($reports as $report)
+                    @foreach ($rows as $row)
+                        @if (isset($row['export']))
+                            @if ($loop->first || isset($rows[$loop->index - 1]['report']))
+                                <tr>
+                                    <th colspan="4" scope="rowgroup" class="small text-muted fw-semibold">From deleted drafts</th>
+                                </tr>
+                            @endif
+                            @include('agreements.partials.report-export-row', ['export' => $row['export'], 'showTitle' => true])
+                            @continue
+                        @endif
                         @php
+                            $report = $row['report'];
                             $actionKey = 'report-draft-'.$report->id;
                             $exports = $reportExports->get($report->id, collect());
                             $latestExport = $exports->first();
@@ -140,18 +167,10 @@
                         @endforeach
                     @endforeach
                 </tbody>
-                @if ($orphanReportExports->isNotEmpty())
-                    <tbody>
-                        <tr>
-                            <th colspan="4" scope="rowgroup" class="small text-muted fw-semibold">From deleted drafts</th>
-                        </tr>
-                        @foreach ($orphanReportExports as $export)
-                            @include('agreements.partials.report-export-row', ['showTitle' => true])
-                        @endforeach
-                    </tbody>
-                @endif
             </table>
         </x-table-scroll>
-        @endif
+    @endif
+    <div class="mt-3 flex-shrink-0" hx-params="not reports_page">
+        <x-htmx-pagination :paginator="$rows" target="#agreement-reports" :push-url="false" />
     </div>
-</section>
+</x-section-card>

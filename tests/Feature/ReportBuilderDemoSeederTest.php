@@ -122,7 +122,7 @@ it('renders every module from real demo evidence into a portrait PDF', function 
     expect($providers['cancelled_total'])->toBe(3);
     expect($providers['cancelled_column_label'])->toBe('Cancelled by WV');
     expect($providers['show_end_date_column'])->toBeTrue();
-    expect(collect($providers['rows'])->firstWhere('name', 'Shenandoah Community Partners')['end_date'])->toBe('08/15/2026');
+    expect(collect($providers['rows'])->firstWhere('name', 'Shenandoah Community Partners')['end_date'])->toBe('Aug 15, 2026');
     $strengths = $data['strengths']['groups'];
     $actions = $data['action_items']['groups'];
     expect(array_column($strengths, 'label'))->toBe(['System', 'NWIC', 'FOCUS']);

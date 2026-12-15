@@ -12,7 +12,7 @@ document.addEventListener('focusin', (event) => {
 function setBackgroundInert(drawer, inert) {
     for (let node = drawer; node && node !== document.body; node = node.parentElement) {
         for (const sibling of node.parentElement.children) {
-            if (sibling === node || sibling.matches('[data-confirm-dialog], [data-app-toasts]')) {
+            if (sibling === node || sibling.matches('.modal, [data-confirm-dialog], [data-app-toasts]')) {
                 continue;
             }
 

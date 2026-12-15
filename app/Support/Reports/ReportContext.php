@@ -21,7 +21,26 @@ class ReportContext
         public readonly bool $excludeCancelled,
         public readonly bool $excludeNotYetComplete,
         public readonly bool $isPdf = false,
+        public readonly bool $leadsWithBanner = false,
     ) {}
+
+    /**
+     * Context for the report's first section when it is not a title page, which the PDF tops with the report banner.
+     */
+    public function withLeadingBanner(): self
+    {
+        return new self(
+            $this->reportable,
+            $this->report,
+            $this->periodStart,
+            $this->periodEnd,
+            $this->excludeInternalOnly,
+            $this->excludeCancelled,
+            $this->excludeNotYetComplete,
+            $this->isPdf,
+            true,
+        );
+    }
 
     public static function fromReport(Report $report, bool $isPdf = false): self
     {

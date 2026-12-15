@@ -14,6 +14,7 @@ use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportExportService;
 use App\Support\Reports\ReportModuleRegistry;
 use App\Support\Reports\ReportPdfRenderer;
+use App\Support\TablePagination;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -47,6 +48,8 @@ class AgreementReportBuilderController extends Controller
                 'agreement' => $agreement,
                 'report_sort' => $data['reportSort'],
                 'report_direction' => $data['reportDirection'],
+                'per_page' => $request->has('per_page') ? TablePagination::perPage($request) : null,
+                'reports_page' => $request->has('reports_page') ? $request->integer('reports_page') : null,
             ]).'#reporting');
         }
 
@@ -78,15 +81,23 @@ class AgreementReportBuilderController extends Controller
             ]);
         }
 
-        return redirect()->route('agreements.report-builder.edit', [$agreement, $report]);
+        return redirect()->route('agreements.report-builder.edit', [$agreement, $report, 'setup' => 1]);
     }
 
-    public function edit(Agreement $agreement, Report $report): View
+    public function edit(Request $request, Agreement $agreement, Report $report): View
     {
         $this->scopedReport($agreement, $report);
         $this->authorize('view', $report);
 
+        $setup = $request->query('setup') === '1';
+
         return view('reports.builder', [
+            'setup' => $setup,
+            'starterSections' => $setup && $report->blocks() === []
+                ? $this->modules->starterModules(ReportContext::fromReport($report))
+                    ->map(fn (ReportModule $module): array => ['id' => $module->key(), 'name' => $module->label()])
+                    ->values()->all()
+                : [],
             'agreement' => $agreement,
             'report' => $report,
             'blocks' => $this->renderer->resolveBlocks($report),
@@ -105,23 +116,25 @@ class AgreementReportBuilderController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'period_start' => ['nullable', 'date'],
             'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+            'active_block_id' => ['sometimes', 'string'],
+            'sections' => ['sometimes', 'array', 'list'],
+            'sections.*' => ['string'],
             'settings' => ['sometimes', 'array'],
-            'settings.exclude_internal_only' => ['sometimes', 'boolean'],
-            'settings.exclude_cancelled' => ['sometimes', 'boolean'],
-            'settings.exclude_not_yet_complete' => ['sometimes', 'boolean'],
+            'settings.include_internal_only' => ['sometimes', 'boolean'],
+            'settings.include_cancelled' => ['sometimes', 'boolean'],
+            'settings.include_not_yet_complete' => ['sometimes', 'boolean'],
         ], [
             'title.required' => 'Enter a report title.',
             'period_end.after_or_equal' => 'The period end must be on or after the period start.',
         ]);
 
-        $settings = $report->effectiveSettings();
-        foreach (array_keys(Report::defaultSettings()) as $key) {
-            if ($request->exists('settings.'.$key)) {
-                $settings[$key] = $request->boolean('settings.'.$key);
-            }
-        }
+        $settings = [
+            'exclude_internal_only' => ! $request->boolean('settings.include_internal_only'),
+            'exclude_cancelled' => ! $request->boolean('settings.include_cancelled'),
+            'exclude_not_yet_complete' => ! $request->boolean('settings.include_not_yet_complete'),
+        ];
 
-        $report->update([
+        $report->fill([
             'title' => $validated['title'],
             'period_start' => $validated['period_start'] ?? null,
             'period_end' => $validated['period_end'] ?? null,
@@ -129,11 +142,22 @@ class AgreementReportBuilderController extends Controller
             'updated_by_user_id' => $this->actor()->id,
         ]);
 
-        $fragments = $this->fragments($report);
+        if (isset($validated['sections']) && $report->blocks() === []) {
+            $report->blocks_json = $this->modules->starterBlocks(
+                ReportContext::fromReport($report),
+                $validated['sections'],
+            );
+        }
+        $report->save();
+
+        $resolved = $this->renderer->resolveBlocks($report->refresh());
+        $fragments = $this->fragments($report, $resolved);
+        $activeBlock = collect($resolved)->firstWhere('id', '===', $validated['active_block_id'] ?? null);
 
         return $this->respond($request, [
             'title' => $fragments['title'],
             'period_label' => $fragments['period_label'],
+            'editor_html' => $activeBlock === null ? null : $this->editorHtml($activeBlock, $report),
             'outline_html' => $fragments['outline_html'],
             'canvas_html' => $fragments['canvas_html'],
             'saved_at' => now()->toIso8601String(),
@@ -465,6 +489,7 @@ class AgreementReportBuilderController extends Controller
             'canvas_html' => view('reports.partials.canvas', [
                 'report' => $report,
                 'blocks' => $blocks,
+                'modules' => $blocks === [] ? $this->modules->forReportable(ReportContext::fromReport($report)->reportable) : [],
             ])->render(),
             'block_count' => count($blocks),
         ];

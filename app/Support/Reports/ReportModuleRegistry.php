@@ -63,13 +63,31 @@ class ReportModuleRegistry
     }
 
     /**
+     * @return Collection<string, ReportModule>
+     */
+    public function starterModules(ReportContext $context): Collection
+    {
+        return $this->forReportable($context->reportable)->filter(fn (ReportModule $module): bool => match (true) {
+            $module instanceof DeliverablePageModule => $context->agreement()->deliverables()->whereNull('retired_at')->exists(),
+            $module instanceof CertificationProgressModule => $context->agreement()->certificationCandidates()->exists(),
+            $module instanceof ContactsByProviderModule => $context->agreement()->organizations()->exists(),
+            default => true,
+        });
+    }
+
+    /**
+     * @param  list<string>|null  $types
      * @return list<array{id: string, type: string, config: array<string, mixed>}>
      */
-    public function starterBlocks(ReportContext $context): array
+    public function starterBlocks(ReportContext $context, ?array $types = null): array
     {
         $blocks = [];
 
-        foreach ($this->forReportable($context->reportable) as $module) {
+        foreach ($this->starterModules($context) as $module) {
+            if ($types !== null && ! in_array($module->key(), $types, true)) {
+                continue;
+            }
+
             if ($module instanceof DeliverablePageModule) {
                 $deliverables = $context->agreement()->deliverables()
                     ->whereNull('retired_at')
@@ -83,14 +101,6 @@ class ReportModuleRegistry
                     ]);
                 }
 
-                continue;
-            }
-
-            if ($module instanceof CertificationProgressModule && ! $context->agreement()->certificationCandidates()->exists()) {
-                continue;
-            }
-
-            if ($module instanceof ContactsByProviderModule && ! $context->agreement()->organizations()->exists()) {
                 continue;
             }
 
