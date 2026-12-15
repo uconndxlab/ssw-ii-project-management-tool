@@ -7,8 +7,9 @@
         'activity_deliverers' => 'Activity deliverers',
         'principal_investigators' => 'Principal investigators',
         'agreement_staff' => 'Agreement staff',
-        'custom' => 'Custom list',
+        'custom' => 'Choose people',
     ];
+    $customPeople = $config['people_source'] === 'custom';
 @endphp
 
 <div class="report-module-editor">
@@ -29,26 +30,37 @@
     </x-form-field>
 
     <x-form-field label="People source" :for="$uid.'-source'" name="config.people_source" :help="$data['resolved_source_note']">
-        <select id="{{ $uid }}-source" class="form-select" name="config[people_source]">
+        <select id="{{ $uid }}-source" class="form-select" name="config[people_source]" data-people-source>
             @foreach ($sources as $value => $label)
                 <option value="{{ $value }}" @selected($config['people_source'] === $value)>{{ $label }}</option>
             @endforeach
         </select>
     </x-form-field>
 
-    @if ($data['people'] !== [])
-        <p class="form-text">Currently shows {{ implode(', ', $data['people']) }}.</p>
-    @endif
+    <div data-people-picker @if (! $customPeople) hidden @endif>
+        <x-form-field label="People" group :for="$uid.'-people'" name="config.selected_user_ids">
+            <div @class(['report-people-picker', 'report-people-picker--scroll' => $data['available_users']->count() > 8])>
+                @forelse ($data['available_users'] as $user)
+                    <div class="form-check">
+                        <input
+                            id="{{ $uid }}-person-{{ $user->id }}"
+                            class="form-check-input"
+                            type="checkbox"
+                            name="config[selected_user_ids][]"
+                            value="{{ $user->id }}"
+                            @checked(in_array($user->id, $config['selected_user_ids'], true))
+                            @disabled(! $customPeople)
+                        >
+                        <label class="form-check-label" for="{{ $uid }}-person-{{ $user->id }}">{{ $user->name }}</label>
+                    </div>
+                @empty
+                    <p class="text-muted small mb-0">No people are linked to this agreement yet. Add names below.</p>
+                @endforelse
+            </div>
+        </x-form-field>
+    </div>
 
-    <x-form-field label="Selected people" :for="$uid.'-people'" name="config.selected_user_ids" help="Choose people to replace the source list. Leave this blank to use the source.">
-        <select id="{{ $uid }}-people" class="form-select" name="config[selected_user_ids][]" multiple size="6">
-            @foreach ($data['available_users'] as $user)
-                <option value="{{ $user->id }}" @selected(in_array($user->id, $config['selected_user_ids'], true))>{{ $user->name }}</option>
-            @endforeach
-        </select>
-    </x-form-field>
-
-    <x-form-field label="Additional names" :for="$uid.'-custom'" name="config.custom_people" help="One name per line. These are added after the selected people.">
+    <x-form-field label="Additional names" :for="$uid.'-custom'" name="config.custom_people" help="One name per line. Added after the people above.">
         <textarea id="{{ $uid }}-custom" class="form-control" name="config[custom_people]" rows="3">{{ implode("\n", $config['custom_people']) }}</textarea>
     </x-form-field>
 
@@ -56,7 +68,7 @@
         <x-form-switch
             name="config[show_program_badges]"
             :id="$uid.'-badges'"
-            label="Show program badges"
+            label="Show programs"
             :checked="$config['show_program_badges']"
         />
     </x-form-options>

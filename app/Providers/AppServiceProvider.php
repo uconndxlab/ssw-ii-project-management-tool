@@ -5,12 +5,13 @@ namespace App\Providers;
 use App\Models\User;
 use App\Support\Authorization\HydratedRecordIds;
 use App\Support\NightwatchSqlMessage;
+use App\Support\Reports\Modules\ActionItemsModule;
 use App\Support\Reports\Modules\CertificationProgressModule;
 use App\Support\Reports\Modules\ContactDetailsModule;
 use App\Support\Reports\Modules\ContactListModule;
 use App\Support\Reports\Modules\ContactsByProviderModule;
 use App\Support\Reports\Modules\DeliverablePageModule;
-use App\Support\Reports\Modules\StrengthsActionItemsModule;
+use App\Support\Reports\Modules\StrengthsModule;
 use App\Support\Reports\Modules\TitlePageModule;
 use App\Support\Reports\ReportModuleRegistry;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -35,7 +36,8 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new DeliverablePageModule);
             $registry->register(new CertificationProgressModule);
             $registry->register(new ContactsByProviderModule);
-            $registry->register(new StrengthsActionItemsModule);
+            $registry->register(new StrengthsModule);
+            $registry->register(new ActionItemsModule);
             $registry->register(new ContactListModule);
             $registry->register(new ContactDetailsModule);
 

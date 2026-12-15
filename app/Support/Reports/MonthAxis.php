@@ -63,6 +63,48 @@ class MonthAxis
             $cursor->addMonth();
         }
 
+        return [
+            'months' => $months,
+            'years' => self::yearSpans($months),
+            'truncated' => $truncated,
+        ];
+    }
+
+    /**
+     * Split a month axis into tables of at most $size months, in order.
+     *
+     * An empty axis returns one empty chunk so a totals-only table can still render.
+     *
+     * @param  array{months: list<array{key: string, year: int, month: int, label: string}>, years: list<array{year: int, colspan: int}>, truncated: bool}  $axis
+     * @return list<array{months: list<array{key: string, year: int, month: int, label: string}>, years: list<array{year: int, colspan: int}>}>
+     */
+    public static function chunks(array $axis, int $size = 6): array
+    {
+        $months = $axis['months'];
+        if ($months === []) {
+            return [[
+                'months' => [],
+                'years' => [],
+            ]];
+        }
+
+        $chunks = [];
+        foreach (array_chunk($months, max(1, $size)) as $slice) {
+            $chunks[] = [
+                'months' => $slice,
+                'years' => self::yearSpans($slice),
+            ];
+        }
+
+        return $chunks;
+    }
+
+    /**
+     * @param  list<array{key: string, year: int, month: int, label: string}>  $months
+     * @return list<array{year: int, colspan: int}>
+     */
+    private static function yearSpans(array $months): array
+    {
         $years = [];
         foreach ($months as $month) {
             $index = count($years) - 1;
@@ -78,10 +120,6 @@ class MonthAxis
             $years[$index]['colspan']++;
         }
 
-        return [
-            'months' => $months,
-            'years' => $years,
-            'truncated' => $truncated,
-        ];
+        return $years;
     }
 }

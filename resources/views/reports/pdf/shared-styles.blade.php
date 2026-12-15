@@ -16,20 +16,19 @@
         margin: 0 0 4px;
         color: #116E88;
         font-size: 9pt;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        font-weight: 600;
     }
 
     .report-title {
         color: #000E2F;
         font-size: 20pt;
+        font-weight: 600;
         line-height: 1.2;
     }
 
     .report-period {
         margin-top: 4px;
-        color: #4E4C59;
+        color: #5D6675;
         font-size: 10pt;
     }
 
@@ -43,15 +42,22 @@
 
     .section-header {
         margin: 0 0 10px;
-        padding: 0 0 4px;
-        border-bottom: 1px solid #D4DBE3;
+        padding: 0;
+        border-bottom: 0;
         color: #000E2F;
-        font-size: 14pt;
+        font-size: 15pt;
+        font-weight: 600;
+    }
+
+    .section-eyebrow {
+        margin: 0 0 2px;
+        color: #5D6675;
+        font-size: 9pt;
     }
 
     .section-subtitle {
         margin-top: 2px;
-        color: #4E4C59;
+        color: #5D6675;
         font-size: 10pt;
         font-weight: 400;
     }
@@ -69,16 +75,16 @@
     .report-table th,
     .report-table td {
         padding: 6px 8px;
-        border-bottom: 1px solid #D4DBE3;
+        border-bottom: 1px solid #E1E6ED;
         text-align: left;
         vertical-align: top;
     }
 
     .report-table th {
-        background: #E8EBEF;
+        background: #F0F2F5;
         color: #000E2F;
         font-size: 9pt;
-        font-weight: 700;
+        font-weight: 600;
     }
 
     .report-table td {
@@ -89,91 +95,59 @@
         page-break-inside: avoid;
     }
 
-    .progress {
-        width: 100%;
-        height: 8px;
-        background: #E8EBEF;
-        border: 1px solid #D4DBE3;
-    }
-
-    .progress__fill {
-        height: 8px;
-        background: #0A9AA8;
-    }
-
-    .highlight {
-        color: #0A9AA8;
-    }
-
-    .cover-band,
-    .cover-rule,
-    .kpi-strip,
-    .kpi-bar,
-    .matrix,
-    .bullet-pair,
-    .program-badges {
+    .cover-spacer {
         width: 100%;
         border-collapse: collapse;
-    }
-
-    .cover-band td {
-        background: #000E2F;
-        color: #ffffff;
-        padding: 22px 16px 18px;
-    }
-
-    .cover-school {
-        margin: 0 0 4px;
-        color: #ffffff;
-        font-size: 10pt;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .cover-org {
         margin: 0;
-        color: #0A9AA8;
-        font-size: 13pt;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
     }
 
-    .cover-rule {
-        margin: 0 0 28px;
-    }
-
-    .cover-rule td {
-        background: #116E88;
-        height: 4px;
+    .cover-spacer td {
+        height: 120px;
         padding: 0;
-        font-size: 1px;
-        line-height: 1px;
+        border: 0;
+        font-size: 90pt;
+        line-height: 90pt;
     }
 
     .cover-title {
-        margin: 0 0 8px;
+        margin: 0;
         color: #000E2F;
-        font-size: 28pt;
-        line-height: 1.15;
+        font-size: 26pt;
+        font-weight: 600;
+        line-height: 1.2;
     }
 
     .cover-subtitle {
-        margin: 0 0 28px;
-        color: #116E88;
-        font-size: 14pt;
+        margin: 8px 0 0;
+        color: #5D6675;
+        font-size: 13pt;
+    }
+
+    .cover-accent {
+        width: 48px;
+        border-collapse: collapse;
+        margin: 16px 0 22px;
+    }
+
+    .cover-accent td {
+        height: 2px;
+        padding: 0;
+        border: 0;
+        background: #116E88;
+        font-size: 1px;
+        line-height: 1px;
     }
 
     .cover-meta {
         width: 100%;
         border-collapse: collapse;
-        margin: 0 0 28px;
+        margin: 0;
     }
 
     .cover-meta th,
     .cover-meta td {
         padding: 10px 0;
-        border-bottom: 1px solid #D4DBE3;
+        border-bottom: 1px solid #E1E6ED;
         vertical-align: top;
         text-align: left;
     }
@@ -181,72 +155,31 @@
     .cover-meta th {
         width: 32%;
         padding-right: 16px;
-        color: #116E88;
+        color: #5D6675;
         font-size: 9pt;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        font-weight: 600;
     }
 
     .cover-meta td {
         color: #000E2F;
-        font-size: 12pt;
+        font-size: 11pt;
     }
 
     .cover-people {
         margin: 0;
-        padding: 0 0 0 18px;
-    }
-
-    .cover-people li {
-        margin: 0 0 3px;
     }
 
     .cover-note,
     .placeholder-note {
         margin: 6px 0 0;
-        color: #4E4C59;
+        color: #5D6675;
         font-size: 10pt;
-    }
-
-    .program-kicker {
-        margin: 0 0 8px;
-        color: #4E4C59;
-        font-size: 9pt;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .program-badges td {
-        padding: 4px 8px 4px 0;
-        vertical-align: middle;
-    }
-
-    .program-badge {
-        display: inline-block;
-        background: #E8EBEF;
-        border: 1px solid #D4DBE3;
-        color: #000E2F;
-        font-size: 9pt;
-        font-weight: 700;
-        padding: 4px 8px;
-    }
-
-    .program-badge-mark {
-        display: inline-block;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #0A9AA8;
-        margin-right: 5px;
-        vertical-align: middle;
     }
 
     .module-intro {
         margin: 0 0 14px;
         padding: 0 0 8px;
-        border-bottom: 1px solid #D4DBE3;
+        border-bottom: 1px solid #E1E6ED;
     }
 
     .module-intro .section-header {
@@ -255,97 +188,173 @@
         border-bottom: 0;
     }
 
-    .kpi-strip {
+    .summary-line {
+        width: 100%;
+        border-collapse: collapse;
         margin: 0 0 8px;
     }
 
-    .kpi-strip td {
-        width: 33.33%;
-        background: #E8EBEF;
-        border: 1px solid #D4DBE3;
-        border-top: 3px solid #0A9AA8;
-        padding: 10px 12px;
-        vertical-align: top;
+    .summary-line td {
+        padding: 0;
+        border: 0;
+        vertical-align: baseline;
     }
 
-    .kpi-label {
-        color: #4E4C59;
-        font-size: 8pt;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .kpi-value {
-        margin-top: 2px;
+    .summary-percent {
         color: #000E2F;
-        font-size: 18pt;
-        font-weight: 700;
-        line-height: 1.15;
+        font-size: 20pt;
+        font-weight: 600;
+        padding-right: 10px;
     }
 
-    .kpi-unit {
-        color: #4E4C59;
-        font-size: 9pt;
+    .summary-caption {
+        color: #5D6675;
+        font-size: 10pt;
     }
 
-    .kpi-bar {
+    .summary-bar {
+        width: 100%;
+        border-collapse: collapse;
         margin: 0 0 16px;
-        border: 1px solid #D4DBE3;
         table-layout: fixed;
     }
 
-    .kpi-bar td {
-        height: 8px;
+    .summary-bar td {
+        height: 6px;
         padding: 0;
+        border: 0;
         font-size: 1px;
         line-height: 1px;
     }
 
-    .kpi-bar__fill {
-        background: #0A9AA8;
+    .summary-bar__fill {
+        background: #116E88;
     }
 
-    .kpi-bar__rest {
-        background: #E8EBEF;
+    .summary-bar__rest {
+        background: #ECEFF3;
     }
 
     .matrix {
+        width: 100%;
+        border-collapse: collapse;
         margin: 0;
         font-variant-numeric: tabular-nums;
     }
 
     .matrix th,
     .matrix td {
-        border: 1px solid #D4DBE3;
+        border: 0;
         padding: 4px 6px;
         font-size: 8pt;
         text-align: right;
         vertical-align: middle;
+        background: #ffffff;
     }
 
-    .matrix th {
-        background: #E8EBEF;
+    .matrix td {
+        border-bottom: 1px solid #E1E6ED;
+    }
+
+    .matrix thead th {
+        background: #ffffff;
+        color: #5D6675;
+        font-size: 8pt;
+        font-weight: 600;
+        text-align: center;
+        border-bottom: 1px solid #CFD5DD;
+    }
+
+    .matrix thead th.matrix-year {
+        background: #F0F2F5;
         color: #000E2F;
-        font-weight: 700;
+        font-weight: 600;
+        border-bottom: 0;
+    }
+
+    .matrix thead th.matrix-candidate {
+        background: #ECF3F5;
+        color: #01495E;
         text-align: center;
     }
 
-    .matrix .matrix-year {
-        background: #000E2F;
-        color: #ffffff;
-    }
-
-    .matrix .matrix-label {
+    .matrix th.matrix-label,
+    .matrix td.matrix-label {
         text-align: left;
-        font-weight: 700;
+        font-weight: 600;
         color: #000E2F;
     }
 
+    .matrix-chunk {
+        table-layout: fixed;
+    }
+
+    .matrix-chunk .matrix-label {
+        width: 34%;
+    }
+
+    .matrix-gap {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+    }
+
+    .matrix-gap td {
+        height: 6pt;
+        padding: 0;
+        border: 0;
+        background: #ffffff;
+        font-size: 1px;
+        line-height: 1px;
+    }
+
+    .matrix .matrix-year-line {
+        width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+    }
+
+    .matrix .matrix-year-line td {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: #000E2F;
+        font-size: 8pt;
+        font-weight: 600;
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    .matrix .matrix-year-line .matrix-continued {
+        width: 1%;
+        color: #5D6675;
+        font-size: 7pt;
+        font-weight: 400;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    /* No fixed widths here: mPDF then sizes each column to its longest word and never splits a header mid-word. */
+    .provider-matrix th,
+    .provider-matrix td {
+        padding: 4px 3px;
+    }
+
+    .provider-matrix th {
+        white-space: normal;
+        font-size: 7pt;
+    }
+
+    .provider-matrix .matrix-text {
+        white-space: nowrap;
+    }
+
     .matrix tr.matrix-total td {
-        background: #E8EBEF;
-        font-weight: 700;
-        border-top: 2px solid #116E88;
+        background: transparent;
+        font-weight: 600;
+        border-top: 1px solid #000E2F;
+        border-bottom: 0;
+        color: #000E2F;
     }
 
     .matrix tr {
@@ -353,64 +362,37 @@
     }
 
     .matrix-note {
-        margin: 4px 0 4px;
-        color: #4E4C59;
+        margin: 4px 0;
+        color: #5D6675;
         font-size: 8pt;
     }
 
     .group-heading {
-        margin: 14px 0 8px;
-        padding: 0 0 4px;
-        border-bottom: 1px solid #D4DBE3;
+        margin: 14px 0 6px;
         color: #000E2F;
-        font-size: 13pt;
+        font-size: 12pt;
+        font-weight: 600;
     }
 
-    .bullet-pair {
-        margin: 0 0 8px;
+    .bullet-list {
+        margin: 0 0 10px;
+        padding: 0 0 0 18px;
     }
 
-    .bullet-pair td {
-        width: 50%;
-        vertical-align: top;
-        border: 1px solid #D4DBE3;
-        padding: 10px 12px;
-    }
-
-    .bullet-pair h3 {
-        margin: 0 0 6px;
-        color: #116E88;
-        font-size: 9pt;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .bullet-pair ul {
-        margin: 0;
-        padding: 0 0 0 16px;
-    }
-
-    .bullet-pair li {
-        margin: 0 0 4px;
+    .bullet-list li {
+        margin: 0 0 3px;
     }
 
     .matrix thead {
         display: table-header-group;
     }
 
-    .matrix .matrix-group td {
-        background: #000E2F;
-        color: #ffffff;
-        font-weight: 700;
-        letter-spacing: 0.04em;
+    .matrix tr.matrix-group td {
+        background: #F0F2F5;
+        color: #000E2F;
+        font-weight: 600;
         text-align: left;
-    }
-
-    .matrix .matrix-candidate {
-        background: #116E88;
-        color: #ffffff;
-        text-align: center;
+        border-bottom: 0;
     }
 
     .matrix .matrix-subhead {
@@ -422,10 +404,11 @@
     .matrix.cert-matrix td {
         font-size: 7pt;
         padding: 3px 4px;
+        white-space: normal;
     }
 
     .matrix .cert-unenrolled {
-        color: #4E4C59;
+        color: #5D6675;
         text-align: center;
     }
 
@@ -435,12 +418,13 @@
     }
 
     .matrix .column-sublabel {
-        color: #4E4C59;
+        color: #5D6675;
         font-size: 7pt;
         font-weight: 400;
     }
 
-    .cert-band-break {
+    .cert-band-break,
+    [data-page-break] {
         page-break-before: always;
     }
 
@@ -454,7 +438,8 @@
     .detail-card th,
     .detail-card td {
         padding: 6px 8px;
-        border: 1px solid #D4DBE3;
+        border: 0;
+        border-bottom: 1px solid #E1E6ED;
         text-align: left;
         vertical-align: top;
         font-size: 10pt;
@@ -462,27 +447,26 @@
 
     .detail-card th {
         width: 22%;
-        background: #E8EBEF;
-        color: #116E88;
+        background: #ffffff;
+        color: #5D6675;
         font-size: 8pt;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
+        font-weight: 600;
     }
 
     .detail-card .detail-banner td {
-        background: #000E2F;
-        color: #ffffff;
-        font-weight: 700;
+        background: #F0F2F5;
+        color: #000E2F;
+        font-weight: 600;
+        border-bottom: 0;
     }
 
     .detail-card .detail-date {
-        color: #0A9AA8;
+        color: #000E2F;
         font-size: 9pt;
-        font-weight: 700;
+        font-weight: 600;
     }
 
     .detail-card .detail-title {
-        color: #ffffff;
+        color: #000E2F;
         font-size: 11pt;
     }

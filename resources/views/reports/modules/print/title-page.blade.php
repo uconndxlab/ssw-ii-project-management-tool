@@ -2,17 +2,9 @@
     $data = $block['data'];
 @endphp
 
-<table class="cover-band">
+<table class="cover-spacer">
     <tr>
-        <td>
-            <p class="cover-school">UConn School of Social Work</p>
-            <p class="cover-org">Innovate Impact</p>
-        </td>
-    </tr>
-</table>
-<table class="cover-rule">
-    <tr>
-        <td>&nbsp;</td>
+        <td height="120">&nbsp;</td>
     </tr>
 </table>
 
@@ -21,20 +13,26 @@
     <p class="cover-subtitle">{{ $data['subtitle'] }}</p>
 @endif
 
+<table class="cover-accent">
+    <tr>
+        <td>&nbsp;</td>
+    </tr>
+</table>
+
 <table class="cover-meta">
     <tr>
-        <th>Reporting Period</th>
+        <th>Reporting period</th>
         <td>{{ $data['period_label'] }}</td>
     </tr>
     <tr>
         <th>{{ $data['people_heading'] }}</th>
         <td>
             @if ($data['people'] !== [])
-                <ul class="cover-people">
+                <p class="cover-people">
                     @foreach ($data['people'] as $person)
-                        <li>{{ $person }}</li>
+                        {{ $person }}@if (! $loop->last)<br>@endif
                     @endforeach
-                </ul>
+                </p>
             @else
                 <p class="placeholder-note">None listed</p>
             @endif
@@ -43,19 +41,10 @@
             @endif
         </td>
     </tr>
+    @if ($data['show_program_badges'] && $data['programs']->isNotEmpty())
+        <tr>
+            <th>Programs</th>
+            <td>{{ $data['programs']->pluck('name')->join(', ') }}</td>
+        </tr>
+    @endif
 </table>
-
-@if ($data['show_program_badges'] && $data['programs']->isNotEmpty())
-    <p class="program-kicker">Involved Programs</p>
-    <table class="program-badges">
-        @foreach ($data['programs']->chunk(3) as $row)
-            <tr>
-                @foreach ($row as $program)
-                    <td>
-                        <span class="program-badge"><span class="program-badge-mark" aria-hidden="true"></span>{{ $program->name }}</span>
-                    </td>
-                @endforeach
-            </tr>
-        @endforeach
-    </table>
-@endif

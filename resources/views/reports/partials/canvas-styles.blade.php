@@ -5,8 +5,6 @@
     }
 
     & {
-        margin: 0;
-        padding: 0;
         color: #000E2F;
         background: #ffffff;
         font-family: sans-serif;

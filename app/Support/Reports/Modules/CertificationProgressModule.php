@@ -51,7 +51,7 @@ class CertificationProgressModule implements ReportModule
 
     public function orientation(): string
     {
-        return 'landscape';
+        return 'portrait';
     }
 
     public function supports(Model $reportable): bool

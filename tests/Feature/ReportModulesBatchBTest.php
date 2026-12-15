@@ -213,8 +213,9 @@ it('builds the certification matrix with quarters, cutoffs, bands, and unenrolle
         ->and($sanitized['candidate_ids'])->toBe([$ada->id])
         ->and($module->sanitizeConfig(['candidates_per_page' => 0], $context)['candidates_per_page'])->toBe(1)
         ->and($module->defaultConfig($context)['year'])->toBe(2026)
+        ->and($module->defaultConfig($context)['candidates_per_page'])->toBe(2)
         ->and($module->label())->toBe('Certification Progress')
-        ->and($module->orientation())->toBe('landscape')
+        ->and($module->orientation())->toBe('portrait')
         ->and($module->allowsMultiple())->toBeFalse()
         ->and($module->icon())->toBe('bi-award')
         ->and($module->supports($agreement))->toBeTrue()
@@ -297,6 +298,8 @@ it('builds the certification matrix with quarters, cutoffs, bands, and unenrolle
     expect($html)->toContain('COACHING CERTIFICATION')
         ->toContain('Ada Coach')
         ->toContain('cert-band-break')
+        ->toContain('data-page-break')
+        ->toContain('Certification Progress (continued)')
         ->toContain('cert-unenrolled')
         ->toContain('Q1 - Jan. - March, Q2 - Apr. - Jun., Q3 - Jul. - Sep., Q4 - Oct. - Dec. 2026')
         ->toContain('denotes any requirements met prior to the current calendar year.');
@@ -466,7 +469,7 @@ it('cross-tabulates provider contacts, cancellations, end dates, and totals', fu
     $html = view($module->printView(), ['block' => ['data' => $data], 'report' => $report])->render();
 
     expect($html)->toContain('Called off')->toContain('March 2026')->toContain('No longer coaching')->toContain('Alpha Clinic');
-    expect($module->orientation())->toBe('landscape');
+    expect($module->orientation())->toBe('portrait');
     expect($module->icon())->toBe('bi-building');
 });
 
@@ -512,7 +515,7 @@ it('lists contacts with deliverables, organizations, and an automatic model colu
     expect($auto['involved_program_count'])->toBe(1);
     expect($auto['rows'][0])->toMatchArray([
         'date' => 'May 12, 2026',
-        'deliverable' => 'Harbor Program — Coaching / Families',
+        'deliverable' => 'Coaching (Harbor Program)',
         'contact' => 'Coaching › Home visit',
         'organizations' => 'North Clinic, South Clinic',
     ]);
@@ -538,7 +541,7 @@ it('lists contacts with deliverables, organizations, and an automatic model colu
     $html = view($module->printView(), ['block' => ['data' => $hidden], 'report' => $report])->render();
 
     expect($hidden['show_organizations'])->toBeFalse();
-    expect($html)->toContain('Harbor Program — Coaching / Families')->not->toContain('>Organizations<')->not->toContain('>Model<');
+    expect($html)->toContain('Coaching (Harbor Program)')->not->toContain('>Organizations<')->not->toContain('>Model<');
 });
 
 it('matches attendee and summary fields and formats extra logging answers', function () {
@@ -657,7 +660,7 @@ it('uses the current year when a certification report has no period end', functi
     expect($module->defaultConfig(ReportContext::fromReport($report))['year'])->toBe(2024);
 });
 
-it('registers seven modules and starts the blocks that fit the agreement', function () {
+it('registers the report modules and starts the blocks that fit the agreement', function () {
     $registry = app(ReportModuleRegistry::class);
 
     expect($registry->all()->keys()->all())->toBe([
@@ -665,7 +668,8 @@ it('registers seven modules and starts the blocks that fit the agreement', funct
         'deliverable',
         'certification_progress',
         'contacts_by_provider',
-        'strengths_action_items',
+        'strengths',
+        'action_items',
         'contact_list',
         'contact_details',
     ]);
@@ -691,7 +695,8 @@ it('registers seven modules and starts the blocks that fit the agreement', funct
         'deliverable',
         'certification_progress',
         'contacts_by_provider',
-        'strengths_action_items',
+        'strengths',
+        'action_items',
         'contact_list',
         'contact_details',
     ]);
@@ -702,19 +707,21 @@ it('registers seven modules and starts the blocks that fit the agreement', funct
 
     expect(array_column($bareBlocks, 'type'))->toBe([
         'title_page',
-        'strengths_action_items',
+        'strengths',
+        'action_items',
         'contact_list',
         'contact_details',
     ]);
 });
 
-it('renders all seven modules to html and an mpdf document', function () {
+it('renders the agreement modules to html and an mpdf document', function () {
     $report = batchBPublicationReport();
 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
     $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report->fresh());
 
-    expect($html)->toContain('UConn School of Social Work')
+    expect($html)->not->toContain('UConn')
+        ->not->toContain('Innovate Impact')
         ->toContain('Batch Harbor Agreement')
         ->toContain('BATCH CERTIFICATE')
         ->toContain('Harbor Clinic')
@@ -929,12 +936,12 @@ function batchBPublicationReport(): Report
     $report = batchBReport($agreement, ['title' => 'Batch Harbor Agreement']);
     $blocks = app(ReportModuleRegistry::class)->starterBlocks(ReportContext::fromReport($report));
     foreach ($blocks as $index => $block) {
-        if ($block['type'] !== 'strengths_action_items') {
-            continue;
+        if ($block['type'] === 'strengths') {
+            $blocks[$index]['config']['groups'][0]['items'] = ['Families are engaged'];
         }
-
-        $blocks[$index]['config']['groups'][0]['strengths'] = ['Families are engaged'];
-        $blocks[$index]['config']['groups'][0]['action_items'] = ['Schedule the next visit'];
+        if ($block['type'] === 'action_items') {
+            $blocks[$index]['config']['groups'][0]['items'] = ['Schedule the next visit'];
+        }
     }
     $report->update(['blocks_json' => $blocks]);
 

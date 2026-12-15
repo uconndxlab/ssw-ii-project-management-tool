@@ -9,7 +9,7 @@
 @if ($data['rows'] === [])
     <p class="placeholder-note">No provider organizations in this report.</p>
 @else
-    <table class="matrix">
+    <table class="matrix provider-matrix">
         <thead>
             <tr>
                 <th class="matrix-label">Provider</th>
@@ -34,7 +34,7 @@
                 <tr>
                     <td class="matrix-label">{{ $row['name'] }}</td>
                     @if ($data['show_end_date_column'])
-                        <td class="matrix-text">{{ $row['end_date'] !== '' ? $row['end_date'] : '—' }}</td>
+                        <td class="matrix-text" nowrap>{{ $row['end_date'] !== '' ? $row['end_date'] : '—' }}</td>
                     @endif
                     @foreach ($data['columns'] as $column)
                         <td>{{ $row['counts'][$column['id']] ?? 0 }}</td>

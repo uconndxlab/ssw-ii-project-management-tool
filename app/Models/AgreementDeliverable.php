@@ -26,25 +26,51 @@ class AgreementDeliverable extends Model
             : null;
     }
 
-    public function reportLabel(): string
+    public function reportTitle(): string
     {
-        $this->loadMissing(['program', 'activityType', 'subActivity', 'contactFamily']);
+        $this->loadMissing(['activityType', 'subActivity', 'contactFamily']);
 
-        $core = $this->classificationLabel();
-        $family = $this->contactFamily?->name;
-
-        if (is_string($family) && $family !== '') {
-            $core = $core !== null ? $core.' / '.$family : $family;
+        $classification = $this->classificationLabel();
+        if ($classification !== null) {
+            return $classification;
         }
 
-        $core ??= 'Deliverable';
+        $family = $this->contactFamily?->name;
+
+        return is_string($family) && $family !== '' ? $family : 'Deliverable';
+    }
+
+    public function reportEyebrow(): ?string
+    {
+        $this->loadMissing(['program', 'activityType', 'contactFamily']);
+
+        $parts = [];
+        $program = $this->program?->name;
+        if (is_string($program) && $program !== '') {
+            $parts[] = $program;
+        }
+
+        if ($this->activityType !== null) {
+            $family = $this->contactFamily?->name;
+            if (is_string($family) && $family !== '') {
+                $parts[] = $family;
+            }
+        }
+
+        return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    public function reportLabel(): string
+    {
+        $this->loadMissing(['program']);
+        $title = $this->reportTitle();
         $program = $this->program?->name;
 
         if (is_string($program) && $program !== '') {
-            return $program.' — '.$core;
+            return $title.' ('.$program.')';
         }
 
-        return $core;
+        return $title;
     }
 
     protected $fillable = [

@@ -82,14 +82,16 @@ it('describes the batch A modules for an agreement', function () {
         'deliverable',
         'certification_progress',
         'contacts_by_provider',
-        'strengths_action_items',
+        'strengths',
+        'action_items',
         'contact_list',
         'contact_details',
     ]);
 
     $title = $registry->get('title_page');
     $deliverable = $registry->get('deliverable');
-    $strengths = $registry->get('strengths_action_items');
+    $strengths = $registry->get('strengths');
+    $actions = $registry->get('action_items');
 
     expect($title->label())->toBe('Title Page');
     expect($title->allowsMultiple())->toBeFalse();
@@ -97,11 +99,19 @@ it('describes the batch A modules for an agreement', function () {
     expect($title->icon())->toBe('bi-file-earmark-richtext');
     expect($deliverable->label())->toBe('Deliverable Progress');
     expect($deliverable->allowsMultiple())->toBeTrue();
-    expect($deliverable->orientation())->toBe('landscape');
+    expect($deliverable->orientation())->toBe('portrait');
+    expect($strengths->label())->toBe('Strengths');
+    expect($strengths->description())->toBe('Bullet-point strengths grouped by System and involved programs.');
     expect($strengths->orientation())->toBe('portrait');
-    expect($strengths->icon())->toBe('bi-list-check');
+    expect($strengths->allowsMultiple())->toBeFalse();
+    expect($strengths->icon())->toBe('bi-hand-thumbs-up');
+    expect($actions->label())->toBe('Action Items');
+    expect($actions->description())->toBe('Bullet-point action items grouped by System and involved programs.');
+    expect($actions->orientation())->toBe('portrait');
+    expect($actions->allowsMultiple())->toBeFalse();
+    expect($actions->icon())->toBe('bi-list-check');
 
-    foreach ([$title, $deliverable, $strengths] as $module) {
+    foreach ([$title, $deliverable, $strengths, $actions] as $module) {
         expect($module->supports($agreement))->toBeTrue();
         expect($module->supports($organization))->toBeFalse();
     }
@@ -220,7 +230,7 @@ it('falls back to agreement staff when the period has no activity deliverers', f
     expect($data['resolved_source_note'])->toBe(TitlePageModule::FALLBACK_STAFF);
 });
 
-it('uses selected people and appends custom names', function () {
+it('uses chosen people only for the custom source and still appends extra names', function () {
     $agreement = Agreement::factory()->create();
     $chosen = User::factory()->create(['name' => 'Zoe Logger']);
     $agreement->users()->attach(User::factory()->create(['name' => 'Sam Staff']));
@@ -234,8 +244,25 @@ it('uses selected people and appends custom names', function () {
         'custom_people' => ['Extra Person', 'zoe logger', 'Extra Person'],
     ], $context);
 
-    expect($data['people'])->toBe(['Zoe Logger', 'Extra Person']);
+    expect($data['people'])->toBe(['Sam Staff', 'Extra Person', 'zoe logger']);
     expect($data['resolved_source_note'])->toBeNull();
+
+    $picked = $module->resolveData([
+        'people_source' => 'custom',
+        'selected_user_ids' => [$chosen->id],
+        'custom_people' => ['Extra Person'],
+    ], $context);
+
+    expect($picked['people'])->toBe(['Zoe Logger', 'Extra Person']);
+
+    $cleared = $module->sanitizeConfig(['people_source' => 'custom'], $context);
+    expect($cleared['selected_user_ids'])->toBe([]);
+
+    $stored = $module->sanitizeConfig([
+        'people_source' => 'national_coaches',
+        'selected_user_ids' => [$chosen->id],
+    ], $context);
+    expect($stored['selected_user_ids'])->toBe([$chosen->id]);
 
     $custom = $module->resolveData([
         'people_source' => 'custom',
@@ -300,8 +327,12 @@ it('merges agreement programs with programs used in the reporting window', funct
     ])->render();
 
     expect($data['programs']->pluck('name')->all())->toBe(['Alpha Program', 'Middle Program']);
-    expect($shown)->toContain('program-badge')->toContain('Middle Program');
-    expect($withoutBadges)->not->toContain('program-badge');
+    expect($shown)->toContain('Programs')
+        ->toContain('Alpha Program, Middle Program')
+        ->not->toContain('program-badge')
+        ->not->toContain('UConn')
+        ->not->toContain('Innovate Impact');
+    expect($withoutBadges)->not->toContain('Middle Program')->not->toContain('>Programs<');
 });
 
 it('totals a deliverable by month and leaves out excluded contributions', function () {
@@ -367,8 +398,10 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
     $module = app(ReportModuleRegistry::class)->get('deliverable');
     $data = $module->resolveData([], $context);
 
-    expect($data['heading'])->toBe('Foster Care — Coaching / Families');
-    expect($module->outlineSubtitle([], $context))->toBe('Foster Care — Coaching / Families');
+    expect($data['page_title'])->toBe('Coaching');
+    expect($data['eyebrow'])->toBe('Foster Care · Families');
+    expect($data['heading'])->toBe('Coaching (Foster Care)');
+    expect($module->outlineSubtitle([], $context))->toBe('Coaching (Foster Care)');
     expect($data['unit'])->toBe('completions');
     expect($data['target'])->toBe(10.0);
     expect($data['completed'])->toBe(7.5);
@@ -399,7 +432,7 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
         'report' => $report,
     ])->render();
 
-    expect($hidden)->toContain('Contracted')->toContain('75%')->toContain('Total');
+    expect($hidden)->toContain('7.5 of 10 completions completed')->toContain('75%')->toContain('Total');
     expect($hidden)->not->toContain('Workshop');
 });
 
@@ -518,89 +551,195 @@ it('leaves the deliverable page empty when none are active', function () {
     expect($data['deliverable_options'])->toBe([]);
 });
 
-it('cleans strength and action item lines and keeps a system group', function () {
+it('names a deliverable from its activity type, family, and program', function () {
+    $agreement = Agreement::factory()->create();
+    $program = Program::factory()->create(['name' => 'FOCUS']);
+    $family = ContactFamily::factory()->create(['name' => 'Implementation Support']);
+    $type = ActivityType::factory()->create([
+        'name' => 'Organization Meeting',
+        'contact_family_id' => $family->id,
+    ]);
+    $sub = SubActivity::factory()->create([
+        'name' => 'Intake',
+        'activity_type_id' => $type->id,
+    ]);
+
+    $full = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create([
+        'program_id' => $program->id,
+        'activity_type_id' => $type->id,
+        'sub_activity_id' => $sub->id,
+        'contact_family_id' => $family->id,
+    ]);
+    $familyOnly = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create([
+        'program_id' => $program->id,
+        'contact_family_id' => $family->id,
+    ]);
+    $empty = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create();
+
+    expect($full->reportTitle())->toBe('Organization Meeting › Intake');
+    expect($full->reportEyebrow())->toBe('FOCUS · Implementation Support');
+    expect($full->reportLabel())->toBe('Organization Meeting › Intake (FOCUS)');
+    expect($familyOnly->reportTitle())->toBe('Implementation Support');
+    expect($familyOnly->reportEyebrow())->toBe('FOCUS');
+    expect($familyOnly->reportLabel())->toBe('Implementation Support (FOCUS)');
+    expect($empty->reportTitle())->toBe('Deliverable');
+    expect($empty->reportEyebrow())->toBeNull();
+    expect($empty->reportLabel())->toBe('Deliverable');
+});
+
+it('wraps a twelve month deliverable calendar into two tables', function () {
+    $agreement = Agreement::factory()->create([
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+    ]);
+    $deliverable = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create();
+    $report = batchAReport($agreement, [
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-12-31',
+    ]);
+    $module = app(ReportModuleRegistry::class)->get('deliverable');
+    $data = $module->resolveData([
+        'deliverable_id' => $deliverable->id,
+    ], ReportContext::fromReport($report));
+    $html = view($module->printView(), [
+        'block' => ['data' => $data],
+        'report' => $report,
+    ])->render();
+
+    $parts = explode('class="matrix matrix-chunk"', $html);
+
+    expect($parts)->toHaveCount(3);
+    expect(substr_count($html, 'class="matrix-gap"'))->toBe(1);
+    expect($parts[1])->toContain('>Jan<')->toContain('>June<')->not->toContain('>July<')->not->toContain('>Total</th>')->not->toContain('continued');
+    expect($parts[2])->toContain('>July<')->toContain('>Dec<')->toContain('>Total</th>')->toContain('continued');
+    expect(substr_count($html, '>Total</th>'))->toBe(1);
+    expect(substr_count($html, '>Total</td>'))->toBe(2);
+});
+
+it('cleans grouped bullet lines and drops a program that is not on the agreement', function () {
     $agreement = Agreement::factory()->create();
     $program = Program::factory()->create(['name' => 'Foster Program']);
     $linked = Program::factory()->create(['name' => 'Linked Program']);
+    $outsider = Program::factory()->create(['name' => 'Outsider Program']);
     $agreement->programs()->attach($program);
     $activity = Activity::factory()->hasAttached($agreement)->create();
     $activity->programs()->attach($linked);
     $report = batchAReport($agreement);
     $context = ReportContext::fromReport($report);
-    $module = app(ReportModuleRegistry::class)->get('strengths_action_items');
+    $module = app(ReportModuleRegistry::class)->get('strengths');
 
     $clean = $module->sanitizeConfig([
         'heading' => '  Notes ',
         'groups' => [
-            ['label' => '   ', 'strengths' => ['Kept bullet']],
+            ['label' => '   ', 'items' => ['Kept bullet']],
             [
                 'key' => 'system',
                 'label' => ' System ',
                 'program_id' => 'abc',
-                'strengths' => ['  Clear ', ' ', 'Also clear'],
-                'action_items' => "Fix the roster\n\nCall the site",
+                'items' => ['  Clear ', ' ', 'Also clear'],
             ],
             [
                 'label' => '   ',
                 'program_id' => (string) $program->id,
-                'strengths' => [],
-                'action_items' => ['Visit'],
+                'items' => ['Visit'],
+            ],
+            [
+                'label' => 'Outsider Program',
+                'program_id' => $outsider->id,
+                'items' => ['Nope'],
             ],
         ],
     ], $context);
 
     expect($clean['heading'])->toBe('Notes');
-    expect($clean['groups'])->toHaveCount(3);
+    expect($clean['groups'])->toHaveCount(4);
     expect($clean['groups'][0]['label'])->toBe('System');
-    expect($clean['groups'][0]['strengths'])->toBe(['Kept bullet']);
+    expect($clean['groups'][0]['items'])->toBe(['Kept bullet']);
     expect($clean['groups'][1]['program_id'])->toBeNull();
-    expect($clean['groups'][1]['strengths'])->toBe(['Clear', 'Also clear']);
-    expect($clean['groups'][1]['action_items'])->toBe(['Fix the roster', 'Call the site']);
+    expect($clean['groups'][1]['items'])->toBe(['Clear', 'Also clear']);
     expect($clean['groups'][2]['key'])->toBe('program-'.$program->id);
     expect($clean['groups'][2]['label'])->toBe('Foster Program');
     expect($clean['groups'][2]['program_id'])->toBe($program->id);
+    expect($clean['groups'][3]['program_id'])->toBeNull();
+    expect($clean['groups'][3]['label'])->toBe('Outsider Program');
     expect($module->sanitizeConfig([], $context)['groups'][0]['key'])->toBe('system');
-    expect($module->sanitizeConfig(['heading' => ''], $context)['heading'])->toBe('Strengths & Action Items');
+    expect($module->sanitizeConfig(['heading' => ''], $context)['heading'])->toBe('Strengths');
 
     $data = $module->resolveData($clean, $context);
 
     expect($data['has_any_items'])->toBeTrue();
     expect($data['available_programs']->pluck('name')->all())->toBe(['Foster Program', 'Linked Program']);
+
+    $actions = app(ReportModuleRegistry::class)->get('action_items');
+    $actionClean = $actions->sanitizeConfig([
+        'groups' => [
+            ['label' => 'System', 'items' => "Call the site\n\nSend the note"],
+        ],
+    ], $context);
+
+    expect($actionClean['heading'])->toBe('Action Items');
+    expect($actionClean['groups'][0]['items'])->toBe(['Call the site', 'Send the note']);
+    expect($actions->sanitizeConfig(['heading' => ''], $context)['heading'])->toBe('Action Items');
 });
 
-it('hides empty strengths groups on the pdf and shows a note in preview', function () {
+it('renders strengths and action items on separate pages and skips a blank group', function () {
     $agreement = Agreement::factory()->create();
     $report = batchAReport($agreement, ['title' => 'Notes']);
-    $module = app(ReportModuleRegistry::class)->get('strengths_action_items');
+    $registry = app(ReportModuleRegistry::class);
+    $strengths = $registry->get('strengths');
+    $actions = $registry->get('action_items');
+    $context = ReportContext::fromReport($report, true);
+    $previewContext = ReportContext::fromReport($report, false);
     $config = [
-        'heading' => 'Strengths & Action Items',
         'groups' => [
-            ['key' => 'system', 'label' => 'System', 'program_id' => null, 'strengths' => ['Families are engaged'], 'action_items' => []],
-            ['key' => 'unused', 'label' => 'Unused Group', 'program_id' => null, 'strengths' => [], 'action_items' => []],
+            ['key' => 'system', 'label' => 'System', 'program_id' => null, 'items' => ['Families are engaged']],
+            ['key' => 'unused', 'label' => 'Unused Group', 'program_id' => null, 'items' => []],
         ],
     ];
 
-    $preview = view($module->printView(), [
-        'block' => ['data' => $module->resolveData($config, ReportContext::fromReport($report, false))],
+    $preview = view($strengths->printView(), [
+        'block' => ['data' => $strengths->resolveData($config, $previewContext)],
         'report' => $report,
     ])->render();
-    $pdf = view($module->printView(), [
-        'block' => ['data' => $module->resolveData($config, ReportContext::fromReport($report, true))],
+    $pdf = view($strengths->printView(), [
+        'block' => ['data' => $strengths->resolveData($config, $context)],
         'report' => $report,
     ])->render();
-    $emptyPreview = view($module->printView(), [
-        'block' => ['data' => $module->resolveData([], ReportContext::fromReport($report, false))],
+    $emptyPreview = view($actions->printView(), [
+        'block' => ['data' => $actions->resolveData([], $previewContext)],
         'report' => $report,
     ])->render();
-    $emptyPdf = view($module->printView(), [
-        'block' => ['data' => $module->resolveData([], ReportContext::fromReport($report, true))],
+    $emptyPdf = view($actions->printView(), [
+        'block' => ['data' => $actions->resolveData([], $context)],
+        'report' => $report,
+    ])->render();
+    $namedOnly = view($strengths->printView(), [
+        'block' => ['data' => $strengths->resolveData([
+            'groups' => [
+                ['key' => 'focus', 'label' => 'FOCUS', 'program_id' => null, 'items' => ['Family partners helped']],
+            ],
+        ], $context)],
+        'report' => $report,
+    ])->render();
+    $bothGroups = view($actions->printView(), [
+        'block' => ['data' => $actions->resolveData([
+            'groups' => [
+                ['key' => 'system', 'label' => 'System', 'program_id' => null, 'items' => ['Call the site']],
+                ['key' => 'focus', 'label' => 'FOCUS', 'program_id' => null, 'items' => ['Send the note']],
+            ],
+        ], $context)],
         'report' => $report,
     ])->render();
 
-    expect($preview)->toContain('Unused Group')->toContain('None yet.');
-    expect($pdf)->toContain('Families are engaged')->not->toContain('Unused Group')->not->toContain('None yet.');
-    expect($emptyPreview)->toContain('Add strengths and action items for each group.');
-    expect($emptyPdf)->not->toContain('Add strengths and action items for each group.')->not->toContain('>System<');
+    expect($preview)->toContain('Families are engaged')->not->toContain('Unused Group')->not->toContain('bullet-pair');
+    expect($pdf)->toContain('Families are engaged')
+        ->not->toContain('Unused Group')
+        ->not->toContain('bullet-pair')
+        ->not->toContain('<h3');
+    expect($emptyPreview)->toContain('Add action items for each group.');
+    expect($emptyPdf)->not->toContain('Add action items for each group.')->not->toContain('>System<');
+    expect($namedOnly)->toContain('group-heading')->toContain('FOCUS');
+    expect($bothGroups)->toContain('>System<')->toContain('>FOCUS<')->toContain('Call the site');
 });
 
 it('adds one deliverable block per active deliverable in sort order', function () {
@@ -616,7 +755,8 @@ it('adds one deliverable block per active deliverable in sort order', function (
         'title_page',
         'deliverable',
         'deliverable',
-        'strengths_action_items',
+        'strengths',
+        'action_items',
         'contact_list',
         'contact_details',
     ]);
@@ -630,19 +770,34 @@ it('renders the three batch A modules to html and an mpdf document', function ()
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
     $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report->fresh());
 
-    expect($html)->toContain('UConn School of Social Work')
-        ->toContain('Innovate Impact')
-        ->toContain('Harbor Agreement')
+    expect($html)->toContain('Harbor Agreement')
         ->toContain('Technical Assistance &amp; Training Report')
         ->toContain('Riley Staff')
         ->not->toContain(TitlePageModule::FALLBACK_DELIVERERS)
-        ->toContain('Harbor Program')
-        ->toContain('Harbor Program — Coaching / Families')
+        ->toContain('Harbor Program · Families')
+        ->toContain('2 of 4 completions completed')
         ->toContain('50%')
-        ->toContain('Contracted')
         ->toContain('Families are engaged')
         ->toContain('Schedule the next visit')
+        ->not->toContain('UConn')
+        ->not->toContain('Innovate Impact')
+        ->not->toContain('bullet-pair')
         ->not->toContain('<header class="report-banner">');
+
+    $pages = preg_split('/class="report-page/', $html) ?: [];
+    $strengthsPage = null;
+    $actionPage = null;
+    foreach ($pages as $page) {
+        if (str_contains($page, 'Families are engaged')) {
+            $strengthsPage = $page;
+        }
+        if (str_contains($page, 'Schedule the next visit')) {
+            $actionPage = $page;
+        }
+    }
+
+    expect($strengthsPage)->not->toBeNull()->not->toContain('Schedule the next visit');
+    expect($actionPage)->not->toBeNull()->not->toContain('Families are engaged');
     expect($binary)->toStartWith('%PDF');
 });
 
@@ -676,15 +831,30 @@ it('renders drawer fields for the batch A modules', function () {
 
     expect($html['title_page'])->toContain('name="config[agreement_title]"')
         ->toContain('name="config[people_source]"')
-        ->toContain('name="config[custom_people]"');
+        ->toContain('name="config[custom_people]"')
+        ->toContain('Choose people')
+        ->toContain('data-people-source')
+        ->toContain('data-people-picker')
+        ->toContain('name="config[selected_user_ids][]"')
+        ->toContain('type="checkbox"')
+        ->toContain('One name per line. Added after the people above.')
+        ->not->toContain('Custom list')
+        ->not->toContain('Currently shows')
+        ->not->toContain('multiple')
+        ->toContain('Show programs')
+        ->not->toContain('Show program badges');
     expect($html['deliverable'])->toContain('name="config[deliverable_id]"')
         ->toContain('name="config[window_start]"')
         ->toContain('name="config[show_breakdown_rows]"');
-    expect($html['strengths_action_items'])->toContain('data-bullet-list')
+    expect($html['strengths'])->toContain('data-grouped-bullets-editor')
+        ->toContain('data-bullet-list')
         ->toContain('+ Add strength')
-        ->toContain('+ Add action item')
         ->toContain('Families are engaged')
-        ->toContain('Add System');
+        ->toContain('Add System')
+        ->not->toContain('+ Add action item');
+    expect($html['action_items'])->toContain('+ Add action item')
+        ->toContain('Schedule the next visit')
+        ->not->toContain('+ Add strength');
 });
 
 function batchAReport(Agreement $agreement, array $overrides = []): Report
@@ -765,12 +935,12 @@ function batchAPublicationReport(): Report
     $report = batchAReport($agreement, ['title' => 'Harbor Agreement']);
     $blocks = app(ReportModuleRegistry::class)->starterBlocks(ReportContext::fromReport($report));
     foreach ($blocks as $index => $block) {
-        if ($block['type'] !== 'strengths_action_items') {
-            continue;
+        if ($block['type'] === 'strengths') {
+            $blocks[$index]['config']['groups'][0]['items'] = ['Families are engaged'];
         }
-
-        $blocks[$index]['config']['groups'][0]['strengths'] = ['Families are engaged'];
-        $blocks[$index]['config']['groups'][0]['action_items'] = ['Schedule the next visit'];
+        if ($block['type'] === 'action_items') {
+            $blocks[$index]['config']['groups'][0]['items'] = ['Schedule the next visit'];
+        }
     }
     $report->update(['blocks_json' => $blocks]);
 

@@ -66,7 +66,7 @@ it('preserves existing work and reuses the two demo drafts and their immutable e
     expect($actor->fresh()->getRawOriginal())->toBe($originalUser);
 });
 
-it('renders all seven modules from real demo evidence into a mixed orientation PDF', function () {
+it('renders every module from real demo evidence into a portrait PDF', function () {
     Storage::fake();
     config(['reports.pdf_driver' => 'mpdf']);
     $this->seed(ReportBuilderDemoSeeder::class);
@@ -76,7 +76,7 @@ it('renders all seven modules from real demo evidence into a mixed orientation P
     $blocks = collect($renderer->resolveBlocks($report));
     expect($blocks->pluck('type')->all())->toBe([
         'title_page', 'deliverable', 'deliverable', 'deliverable',
-        'certification_progress', 'contacts_by_provider', 'strengths_action_items', 'contact_list', 'contact_details',
+        'certification_progress', 'contacts_by_provider', 'strengths', 'action_items', 'contact_list', 'contact_details',
     ]);
     $data = $blocks->pluck('data', 'type');
     expect($data['title_page']['people'])->toBe(['Dr. Elena Vance', 'Marcus Holloway', 'Priya Nair']);
@@ -123,11 +123,15 @@ it('renders all seven modules from real demo evidence into a mixed orientation P
     expect($providers['cancelled_column_label'])->toBe('Cancelled by WV');
     expect($providers['show_end_date_column'])->toBeTrue();
     expect(collect($providers['rows'])->firstWhere('name', 'Shenandoah Community Partners')['end_date'])->toBe('08/15/2026');
-    $groups = $data['strengths_action_items']['groups'];
-    expect(array_column($groups, 'label'))->toBe(['System', 'NWIC', 'FOCUS']);
-    foreach ($groups as $group) {
-        expect($group['strengths'])->not->toBeEmpty();
-        expect($group['action_items'])->not->toBeEmpty();
+    $strengths = $data['strengths']['groups'];
+    $actions = $data['action_items']['groups'];
+    expect(array_column($strengths, 'label'))->toBe(['System', 'NWIC', 'FOCUS']);
+    expect(array_column($actions, 'label'))->toBe(['System', 'NWIC', 'FOCUS']);
+    foreach ($strengths as $group) {
+        expect($group['items'])->not->toBeEmpty();
+    }
+    foreach ($actions as $group) {
+        expect($group['items'])->not->toBeEmpty();
     }
 
     expect($data['contact_list']['show_model'])->toBeTrue();
@@ -143,7 +147,8 @@ it('renders all seven modules from real demo evidence into a mixed orientation P
 
     $binary = $renderer->renderPdfBinary($report);
     expect($binary)->toStartWith('%PDF')
-        ->toContain('/MediaBox [0 0 612.000 792.000]', '/MediaBox [0 0 792.000 612.000]');
+        ->toContain('/MediaBox [0 0 612.000 792.000]')
+        ->not->toContain('/MediaBox [0 0 792.000 612.000]');
     expect(preg_match_all('~/Type\s*/Page\b~', $binary))->toBeGreaterThanOrEqual(9);
 
     $report->settings_json = ['exclude_cancelled' => false, 'exclude_internal_only' => false, 'exclude_not_yet_complete' => false];

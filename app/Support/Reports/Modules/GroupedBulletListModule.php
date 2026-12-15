@@ -9,29 +9,19 @@ use App\Support\Reports\ReportContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-class StrengthsActionItemsModule implements ReportModule
+abstract class GroupedBulletListModule implements ReportModule
 {
     use InterpretsReportConfig;
 
-    public function key(): string
-    {
-        return 'strengths_action_items';
-    }
+    abstract public function key(): string;
 
-    public function label(): string
-    {
-        return 'Strengths & Action Items';
-    }
+    abstract public function label(): string;
 
-    public function description(): string
-    {
-        return 'Bullet-point strengths and action items grouped by System and involved programs.';
-    }
+    abstract public function description(): string;
 
-    public function icon(): string
-    {
-        return 'bi-list-check';
-    }
+    abstract public function icon(): string;
+
+    abstract public function itemNoun(): string;
 
     public function allowsMultiple(): bool
     {
@@ -51,19 +41,14 @@ class StrengthsActionItemsModule implements ReportModule
     public function defaultConfig(ReportContext $context): array
     {
         return [
-            'heading' => 'Strengths & Action Items',
-            'groups' => [[
-                'key' => 'system',
-                'label' => 'System',
-                'program_id' => null,
-                'strengths' => [],
-                'action_items' => [],
-            ]],
+            'heading' => $this->label(),
+            'groups' => [$this->systemGroup()],
         ];
     }
 
     public function sanitizeConfig(array $config, ReportContext $context): array
     {
+        $programs = $this->availablePrograms($context->agreement())->keyBy('id');
         $groups = [];
         $rawGroups = $config['groups'] ?? null;
 
@@ -74,11 +59,16 @@ class StrengthsActionItemsModule implements ReportModule
                 }
 
                 $programId = $this->intOrNull($group['program_id'] ?? null);
+                $program = $programId !== null ? $programs->get($programId) : null;
+                if (! $program instanceof Program) {
+                    $programId = null;
+                    $program = null;
+                }
+
                 $label = $this->stringValue($group['label'] ?? null);
                 if ($label === '') {
-                    $label = $programId !== null
-                        ? (Program::query()->whereKey($programId)->value('name') ?: 'Program')
-                        : 'System';
+                    $name = $program instanceof Program ? trim($program->name) : '';
+                    $label = $name !== '' ? $name : ($programId !== null ? 'Program' : 'System');
                 }
 
                 $key = $this->stringValue($group['key'] ?? null);
@@ -90,24 +80,17 @@ class StrengthsActionItemsModule implements ReportModule
                     'key' => $key,
                     'label' => $label,
                     'program_id' => $programId,
-                    'strengths' => $this->cleanLines($group['strengths'] ?? []),
-                    'action_items' => $this->cleanLines($group['action_items'] ?? []),
+                    'items' => $this->cleanLines($group['items'] ?? []),
                 ];
             }
         }
 
         if ($groups === []) {
-            $groups[] = [
-                'key' => 'system',
-                'label' => 'System',
-                'program_id' => null,
-                'strengths' => [],
-                'action_items' => [],
-            ];
+            $groups[] = $this->systemGroup();
         }
 
         return [
-            'heading' => $this->filledString($config['heading'] ?? null, 'Strengths & Action Items'),
+            'heading' => $this->filledString($config['heading'] ?? null, $this->label()),
             'groups' => $groups,
         ];
     }
@@ -118,7 +101,7 @@ class StrengthsActionItemsModule implements ReportModule
         $hasItems = false;
 
         foreach ($config['groups'] as $group) {
-            if ($group['strengths'] !== [] || $group['action_items'] !== []) {
+            if ($group['items'] !== []) {
                 $hasItems = true;
                 break;
             }
@@ -127,6 +110,8 @@ class StrengthsActionItemsModule implements ReportModule
         return [
             'heading' => $config['heading'],
             'groups' => $config['groups'],
+            'item_noun' => $this->itemNoun(),
+            'empty_note' => 'Add '.$this->itemNoun().'s for each group.',
             'available_programs' => $this->availablePrograms($context->agreement()),
             'has_any_items' => $hasItems,
             'is_pdf' => $context->isPdf,
@@ -135,17 +120,30 @@ class StrengthsActionItemsModule implements ReportModule
 
     public function outlineSubtitle(array $config, ReportContext $context): ?string
     {
-        return $this->sanitizeConfig($config, $context)['heading'];
+        return $this->filledString($config['heading'] ?? null, $this->label());
     }
 
     public function printView(): string
     {
-        return 'reports.modules.print.strengths-action-items';
+        return 'reports.modules.print.grouped-bullets';
     }
 
     public function editorView(): string
     {
-        return 'reports.modules.editor.strengths-action-items';
+        return 'reports.modules.editor.grouped-bullets';
+    }
+
+    /**
+     * @return array{key: string, label: string, program_id: null, items: list<string>}
+     */
+    private function systemGroup(): array
+    {
+        return [
+            'key' => 'system',
+            'label' => 'System',
+            'program_id' => null,
+            'items' => [],
+        ];
     }
 
     /**

@@ -1,5 +1,5 @@
 @if ($blocks === [])
-    <article class="report-paper-sheet">
+    <article class="report-paper-sheet report-paper-sheet--empty">
         <div class="report-paper-scope report-paper-empty">
             <h2 class="h4">This report is empty</h2>
             <p>Start with the standard agreement report, or add one section at a time.</p>
@@ -11,17 +11,16 @@
     </article>
 @else
     @foreach ($blocks as $block)
-        <article class="report-paper-sheet {{ $block['orientation'] === 'landscape' ? 'report-paper-sheet--landscape' : '' }}" data-canvas-block="{{ $block['id'] }}" data-block-label="{{ $block['module']->label() }}">
-            <div class="report-paper-chrome">
-                <span>Section {{ $loop->iteration }} · {{ $block['module']->label() }} · {{ ucfirst($block['orientation']) }}</span>
-                <span class="report-paper-chrome-actions">
-                    <button type="button" class="btn btn-sm btn-outline-primary" data-edit-block="{{ $block['id'] }}">Edit section</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger" data-remove-block="{{ $block['id'] }}">Remove</button>
-                </span>
+        <section class="report-sheet" data-canvas-block="{{ $block['id'] }}" data-block-label="{{ $block['module']->label() }}">
+            <div class="report-paper-label" data-paper-label>
+                <span>{{ $loop->iteration }} · {{ $block['module']->label() }}</span>
+                <button type="button" class="btn btn-link btn-sm" data-edit-block="{{ $block['id'] }}">Edit</button>
             </div>
-            <div class="report-paper-scope" data-open-block="{{ $block['id'] }}">
-                @include($block['module']->printView(), ['block' => $block, 'report' => $report])
-            </div>
-        </article>
+            <article class="report-paper-sheet" data-open-block="{{ $block['id'] }}">
+                <div class="report-paper-scope">
+                    @include($block['module']->printView(), ['block' => $block, 'report' => $report])
+                </div>
+            </article>
+        </section>
     @endforeach
 @endif

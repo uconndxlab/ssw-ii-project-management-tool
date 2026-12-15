@@ -3,11 +3,13 @@
     $data = $block['data'];
     $uid = $block['id'];
     $groups = $config['groups'];
+    $noun = $data['item_noun'];
+    $nounLabel = mb_strtoupper(mb_substr($noun, 0, 1)).mb_substr($noun, 1);
     $usedProgramIds = collect($groups)->pluck('program_id')->filter()->map(fn ($id) => (int) $id)->all();
     $groupKeys = collect($groups)->pluck('key')->all();
 @endphp
 
-<div class="report-module-editor" data-strengths-editor>
+<div class="report-module-editor" data-grouped-bullets-editor data-item-noun="{{ $noun }}">
     <x-form-field label="Heading" :for="$uid.'-heading'" name="config.heading">
         <input id="{{ $uid }}-heading" class="form-control" type="text" name="config[heading]" value="{{ $config['heading'] }}">
     </x-form-field>
@@ -31,28 +33,17 @@
                 <x-form-field label="Group name" :for="$uid.'-group-'.$index" name="config.groups.{{ $index }}.label">
                     <input id="{{ $uid }}-group-{{ $index }}" class="form-control" type="text" name="config[groups][{{ $index }}][label]" value="{{ $group['label'] }}">
                 </x-form-field>
-                <div class="mb-3" data-bullet-list data-bullet-name="config[groups][{{ $index }}][strengths][]" data-bullet-label="Strength">
-                    <div class="form-label">Strengths</div>
-                    @foreach ($group['strengths'] as $item)
+                <div data-bullet-list data-bullet-name="config[groups][{{ $index }}][items][]" data-bullet-label="{{ $nounLabel }}">
+                    <div class="form-label">{{ $nounLabel }}s</div>
+                    @foreach ($group['items'] as $item)
                         <div class="d-flex gap-2 mb-2" data-bullet-row>
-                            <input class="form-control" type="text" name="config[groups][{{ $index }}][strengths][]" value="{{ $item }}" aria-label="Strength">
+                            <input class="form-control" type="text" name="config[groups][{{ $index }}][items][]" value="{{ $item }}" aria-label="{{ $nounLabel }}">
                             <button type="button" class="btn btn-sm btn-outline-danger" data-remove-bullet>Remove</button>
                         </div>
                     @endforeach
-                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-bullet>+ Add strength</button>
-                </div>
-                <div data-bullet-list data-bullet-name="config[groups][{{ $index }}][action_items][]" data-bullet-label="Action item">
-                    <div class="form-label">Action items</div>
-                    @foreach ($group['action_items'] as $item)
-                        <div class="d-flex gap-2 mb-2" data-bullet-row>
-                            <input class="form-control" type="text" name="config[groups][{{ $index }}][action_items][]" value="{{ $item }}" aria-label="Action item">
-                            <button type="button" class="btn btn-sm btn-outline-danger" data-remove-bullet>Remove</button>
-                        </div>
-                    @endforeach
-                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-bullet>+ Add action item</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-bullet>+ Add {{ $noun }}</button>
                 </div>
             </fieldset>
         @endforeach
     </div>
 </div>
-

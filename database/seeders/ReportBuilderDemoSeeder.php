@@ -428,10 +428,15 @@ class ReportBuilderDemoSeeder extends Seeder
                 'cancelled_column_label' => 'Cancelled by WV', 'show_end_date_column' => true,
                 'organization_end_dates' => [$shenandoah => '08/15/2026'],
             ],
-            'strengths_action_items' => ['groups' => [
-                ['key' => 'system', 'label' => 'System', 'strengths' => ['Site leads now review waiting referrals together each month.'], 'action_items' => ['Assign a backup contact for every rural referral over the winter break.']],
-                ['program_id' => $programs['NWIC'], 'label' => 'NWIC', 'strengths' => ['Coaches use paired observations to calibrate fidelity scores.'], 'action_items' => ['Schedule the remaining observed sessions before the next certification review.']],
-                ['program_id' => $programs['FOCUS'], 'label' => 'FOCUS', 'strengths' => ['Family partners helped redesign meeting invitations and handoffs.'], 'action_items' => ['Ask families who received evening callbacks whether the new schedule worked.']],
+            'strengths' => ['groups' => [
+                ['key' => 'system', 'label' => 'System', 'items' => ['Site leads now review waiting referrals together each month.']],
+                ['program_id' => $programs['NWIC'], 'label' => 'NWIC', 'items' => ['Coaches use paired observations to calibrate fidelity scores.']],
+                ['program_id' => $programs['FOCUS'], 'label' => 'FOCUS', 'items' => ['Family partners helped redesign meeting invitations and handoffs.']],
+            ]],
+            'action_items' => ['groups' => [
+                ['key' => 'system', 'label' => 'System', 'items' => ['Assign a backup contact for every rural referral over the winter break.']],
+                ['program_id' => $programs['NWIC'], 'label' => 'NWIC', 'items' => ['Schedule the remaining observed sessions before the next certification review.']],
+                ['program_id' => $programs['FOCUS'], 'label' => 'FOCUS', 'items' => ['Ask families who received evening callbacks whether the new schedule worked.']],
             ]],
             'contact_details' => [
                 'attendees_field_id' => $fields['external-attendees'], 'summary_field_id' => $fields['activity-summary'],

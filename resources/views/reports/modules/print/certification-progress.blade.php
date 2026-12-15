@@ -13,9 +13,9 @@
             $candidateCount = count($band['candidates']);
             $tableSpan = 3 + ($candidateCount * 7);
         @endphp
-        <div class="{{ $loop->first ? '' : 'cert-band-break' }}">
+        <div @class(['cert-band-break' => ! $loop->first]) @unless ($loop->first) data-page-break @endunless>
             <div class="module-intro">
-                <h2 class="section-header">{{ $data['heading'] }}</h2>
+                <h2 class="section-header">{{ $loop->first ? $data['heading'] : $data['heading'].' (continued)' }}</h2>
             </div>
 
             <table class="matrix cert-matrix">

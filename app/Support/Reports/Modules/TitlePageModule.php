@@ -108,7 +108,7 @@ class TitlePageModule implements ReportModule
         $investigators = $this->sortUsers($agreement->principalInvestigators);
 
         $note = null;
-        if ($config['selected_user_ids'] !== []) {
+        if ($config['people_source'] === 'custom') {
             $people = $this->namesForIds($config['selected_user_ids']);
         } else {
             [$people, $note] = $this->peopleForSource($config['people_source'], $coaches, $deliverers, $investigators, $staff);

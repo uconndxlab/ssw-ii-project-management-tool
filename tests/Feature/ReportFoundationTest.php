@@ -251,7 +251,8 @@ it('builds starter blocks in registration order for modules that fit the record'
 
     expect(array_column($blocks, 'type'))->toBe([
         'title_page',
-        'strengths_action_items',
+        'strengths',
+        'action_items',
         'contact_list',
         'contact_details',
         'zeta',

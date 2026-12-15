@@ -47,7 +47,7 @@ class DeliverablePageModule implements ReportModule
 
     public function orientation(): string
     {
-        return 'landscape';
+        return 'portrait';
     }
 
     public function supports(Model $reportable): bool
@@ -97,10 +97,13 @@ class DeliverablePageModule implements ReportModule
             'label' => $deliverable->reportLabel(),
         ])->values()->all();
 
+        $fallbackTitle = $config['heading_override'] !== '' ? $config['heading_override'] : 'Deliverable Progress';
         $empty = [
             'deliverable_options' => $options,
             'deliverable' => null,
-            'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : 'Deliverable Progress',
+            'heading' => $fallbackTitle,
+            'page_title' => $fallbackTitle,
+            'eyebrow' => null,
             'period_label' => $this->rangeLabel($from, $to),
             'unit' => null,
             'unit_label' => null,
@@ -176,14 +179,17 @@ class DeliverablePageModule implements ReportModule
         usort($rows, fn (array $left, array $right): int => strcasecmp($left['label'], $right['label']));
         $grand = round(array_sum(array_column($rows, 'total')), 2);
 
+        $pageTitle = $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportTitle();
+
         return [
             'deliverable_options' => $options,
             'deliverable' => [
                 'id' => $selected->id,
                 'label' => $selected->reportLabel(),
-                'program_name' => $selected->program?->name,
             ],
             'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportLabel(),
+            'page_title' => $pageTitle,
+            'eyebrow' => $selected->reportEyebrow(),
             'period_label' => $this->rangeLabel($from, $to),
             'unit' => $unit,
             'unit_label' => $this->unitLabel($unit),

@@ -102,22 +102,58 @@ it('starts a standard draft with the registry sections', function () {
     $draft = Report::query()->whereKeyNot($this->report->id)->where('reportable_id', $this->agreement->id)->first();
 
     expect($draft)->not->toBeNull();
-    expect(array_column($draft->blocks(), 'type'))->toContain('title_page', 'strengths_action_items', 'contact_list');
+    expect(array_column($draft->blocks(), 'type'))->toContain('title_page', 'strengths', 'action_items', 'contact_list');
 });
 
-it('renders the builder with breadcrumbs, outline, and paper', function () {
-    $this->actingAs($this->admin)
-        ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]))
+it('renders the builder toolbar, outline actions, and paper', function () {
+    $this->report->update([
+        'blocks_json' => [
+            ['id' => 'block-title', 'type' => 'title_page', 'config' => []],
+            ['id' => 'block-del-a', 'type' => 'deliverable', 'config' => []],
+            ['id' => 'block-del-b', 'type' => 'deliverable', 'config' => []],
+            ['id' => 'block-del-c', 'type' => 'deliverable', 'config' => []],
+        ],
+    ]);
+
+    $response = $this->actingAs($this->admin)
+        ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]));
+
+    // The bare data-confirm attribute is what makes the shared dialog intercept the export.
+    expect($response->getContent())->toMatch('/<button[^>]*data-export-button[^>]*\sdata-confirm\s/');
+
+    $response
         ->assertOk()
-        ->assertSeeInOrder(['Agreements', 'Texas Agreement', 'Texas Summary'])
+        ->assertSee('data-builder-toolbar', false)
+        ->assertSee('aria-label="Back to Texas Agreement"', false)
+        ->assertSee(route('agreements.show', $this->agreement).'#reporting', false)
         ->assertSee('data-report-builder', false)
+        ->assertSee('app-rail-hidden', false)
+        ->assertSee('data-builder-title', false)
+        ->assertDontSee('data-builder-period', false)
+        ->assertDontSee('aria-label="Breadcrumb"', false)
         ->assertSee('Add section')
-        ->assertSee('Report settings')
+        ->assertSee('aria-label="Report settings"', false)
         ->assertSee('Export PDF')
+        ->assertSee('data-confirm-title="Export this report?"', false)
+        ->assertSee('data-confirm-record="Texas Summary"', false)
+        ->assertSee('data-confirm-action="Export PDF"', false)
+        ->assertSee('data-confirm-tone="primary"', false)
+        ->assertSee('This logs an export and saves a snapshot of the report as it is now.', false)
+        ->assertSee('The report stays a draft you can keep editing.', false)
+        ->assertSee('All changes saved')
+        ->assertSee('aria-label="Move Title Page up"', false)
+        ->assertSee('aria-label="Move Deliverable Progress down"', false)
+        ->assertSee('aria-label="Remove Title Page"', false)
+        ->assertSee('3 in report', false)
+        ->assertSee('data-editor-done', false)
         ->assertSee('data-canvas-block="block-title"', false)
+        ->assertSee('data-paper-label', false)
         ->assertSee('data-outline-item="block-title"', false)
         ->assertSee('id="report-block-drawer"', false)
+        ->assertSee('form-drawer--dock', false)
         ->assertSee('id="report-settings-drawer"', false)
+        ->assertDontSee('Save section', false)
+        ->assertDontSee('data-drag-handle', false)
         ->assertDontSee('data-export-button disabled', false);
 });
 

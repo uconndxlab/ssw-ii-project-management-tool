@@ -30,7 +30,7 @@
     <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.10" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
 </head>
-<body data-repeater-has-errors="{{ $errors->any() ? 'true' : 'false' }}">
+<body @class(['app-rail-hidden' => $__env->hasSection('hide-rail')]) data-repeater-has-errors="{{ $errors->any() ? 'true' : 'false' }}">
     <a href="#main" class="visually-hidden-focusable app-skip-link">Skip to content</a>
     <div id="app-live" class="visually-hidden" role="status" aria-live="polite"></div>
     @auth
