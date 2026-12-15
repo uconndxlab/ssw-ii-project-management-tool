@@ -21,7 +21,7 @@
         </dl>
 
         <x-relationship-scroll-panel title="Projects" kind="project" :count="$program->projects->count()" collapsible collapsed class="mt-3">
-            @foreach($program->projects->sortBy('name') as $project)
+            @foreach($program->projects->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $project)
                 <x-relationship-ledger-row :title="$project->name" :href="route('projects.show', $project)" />
             @endforeach
         </x-relationship-scroll-panel>
@@ -34,7 +34,7 @@
             collapsible
             :collapsed="true"
             class="mt-3">
-            @forelse($states->sortBy('name') as $state)
+            @forelse($states->sortBy('name', SORT_STRING | SORT_FLAG_CASE) as $state)
                 <x-relationship-ledger-row
                     :title="$state->name"
                     :href="route('states.show', $state)"

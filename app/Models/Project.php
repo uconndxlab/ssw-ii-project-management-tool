@@ -86,7 +86,7 @@ class Project extends Model
                 };
             })
             ->unique('id')
-            ->sortBy('name')
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
             ->values();
     }
 }

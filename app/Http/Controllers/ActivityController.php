@@ -28,6 +28,7 @@ use App\Support\ProgramParticipantDirectory;
 use App\Support\ProjectProgramScope;
 use App\Support\SubActivityOptions;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -154,19 +155,19 @@ class ActivityController extends Controller
 
         switch ($sort) {
             case 'organization':
-                $query->orderByRaw("COALESCE((SELECT MIN(organizations.name) FROM organizations
+                $query->orderByRaw("COALESCE((SELECT MIN(LOWER(organizations.name)) FROM organizations
                     INNER JOIN activity_organization ON activity_organization.organization_id = organizations.id
                     WHERE activity_organization.activity_id = activities.id), '') {$direction}");
                 break;
 
             case 'program':
-                $query->orderByRaw("COALESCE((SELECT MIN(programs.name) FROM programs
+                $query->orderByRaw("COALESCE((SELECT MIN(LOWER(programs.name)) FROM programs
                     INNER JOIN activity_program ON activity_program.program_id = programs.id
                     WHERE activity_program.activity_id = activities.id), '') {$direction}");
                 break;
 
             case 'project':
-                $query->orderByRaw("COALESCE((SELECT MIN(projects.name) FROM projects
+                $query->orderByRaw("COALESCE((SELECT MIN(LOWER(projects.name)) FROM projects
                     INNER JOIN program_project ON program_project.project_id = projects.id
                     INNER JOIN activity_program ON activity_program.program_id = program_project.program_id
                     WHERE activity_program.activity_id = activities.id), '') {$direction}");
@@ -179,13 +180,13 @@ class ActivityController extends Controller
             case 'activity_type':
                 $query->join('activity_types', 'activities.activity_type_id', '=', 'activity_types.id')
                     ->select('activities.*')
-                    ->orderBy('activity_types.name', $direction);
+                    ->orderBy(TextSort::lower('activity_types.name'), $direction);
                 break;
 
             case 'logged_by':
                 $query->join('users', 'activities.user_id', '=', 'users.id')
                     ->select('activities.*')
-                    ->orderBy('users.name', $direction);
+                    ->orderBy(TextSort::lower('users.name'), $direction);
                 break;
 
             case 'date':
@@ -211,8 +212,8 @@ class ActivityController extends Controller
         $visibleAgreements = $this->getVisibleAgreements()->load(['organizations', 'states']);
         $visibleAgreementIds = $visibleAgreements->pluck('id');
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         // Filter option lists for cascading filters
         $visibleStateIds = $visibleAgreements
@@ -227,7 +228,7 @@ class ActivityController extends Controller
 
         $states = State::query()
             ->whereIn('id', $visibleStateIds)
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get(['id', 'name']);
 
         $organizationsQuery = Organization::query()
@@ -243,7 +244,7 @@ class ActivityController extends Controller
         }
 
         $organizations = $organizationsQuery
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get(['id', 'name']);
 
         $agreementsQuery = Agreement::query()
@@ -263,16 +264,16 @@ class ActivityController extends Controller
         }
 
         $agreements = $agreementsQuery
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
 
         $activityTypes = ActivityType::query()
             ->where('active', true)
             ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
 
-        $subActivities = SubActivity::with('activityType')->orderBy('name')->get()->groupBy('activity_type_id');
+        $subActivities = SubActivity::with('activityType')->orderBy(TextSort::lower('name'))->get()->groupBy('activity_type_id');
 
         if ($embedded) {
             return view('agreements.partials.activity-tab', compact(
@@ -321,18 +322,18 @@ class ActivityController extends Controller
         }
 
         $agreements = $this->getPickerAgreements()->load('agreementLoggingFields.programs:id');
-        $states = State::orderBy('name')->get();
-        $organizations = Organization::active()->orderBy('name')->get();
+        $states = State::orderBy(TextSort::lower('name'))->get();
+        $organizations = Organization::active()->orderBy(TextSort::lower('name'))->get();
         $organizations->load(['states:id', 'programs.projects:id']);
         $contactFamilies = ContactFamily::where('active', true)
             ->with(['contactFamilyLoggingFields.programs:id', 'activityTypes' => function ($query) {
                 $query->where('active', true)
                     ->with(['activityTypeLoggingFields.programs:id', 'subActivities.subActivityLoggingFields.programs:id'])
                     ->orderBy('sort_order')
-                    ->orderBy('name');
+                    ->orderBy(TextSort::lower('name'));
             }])
             ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
 
         // Pre-load agreement-scoped selections used to constrain the activity form.
@@ -556,14 +557,14 @@ class ActivityController extends Controller
     private function activityFormView(Activity $activity, bool $asCopy): View
     {
         $agreements = $this->getPickerAgreements()->load('agreementLoggingFields.programs:id');
-        $states = State::orderBy('name')->get();
+        $states = State::orderBy(TextSort::lower('name'))->get();
         $activity->loadMissing('organizations');
         $organizations = Organization::active()
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get()
             ->merge($activity->organizations)
             ->unique('id')
-            ->sortBy('name')
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
             ->values();
         $organizations->load(['states:id', 'programs.projects:id']);
         $contactFamilies = ContactFamily::where('active', true)
@@ -571,16 +572,16 @@ class ActivityController extends Controller
                 $query->where('active', true)
                     ->with(['activityTypeLoggingFields.programs:id', 'subActivities.subActivityLoggingFields.programs:id'])
                     ->orderBy('sort_order')
-                    ->orderBy('name');
+                    ->orderBy(TextSort::lower('name'));
             }])
             ->orderBy('sort_order')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
         $activity->load(['subActivity', 'activityType.contactFamily', 'activityType.activityTypeLoggingFields', 'subActivity.subActivityLoggingFields.programs:id', 'agreements', 'states', 'organizations', 'programs.projects', 'participants', 'participantTimes.user', 'contactTime', 'loggingFieldAnswers', 'agreementFundingSources']);
         $agreements = $agreements
             ->merge($activity->agreements)
             ->unique('id')
-            ->sortBy('name')
+            ->sortBy('name', SORT_STRING | SORT_FLAG_CASE)
             ->values();
         $agreements->load([
             'organizations',
@@ -869,7 +870,7 @@ class ActivityController extends Controller
     private function minActivityAgreementNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(agreements.name)
+            SELECT MIN(LOWER(agreements.name))
             FROM agreements
             INNER JOIN activity_agreement ON activity_agreement.agreement_id = agreements.id
                 AND activity_agreement.activity_id = activities.id
@@ -887,7 +888,7 @@ class ActivityController extends Controller
             ->visibleTo($this->actor())
             ->where('agreements.active', true)
             ->with('organizations')
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
     }
 
@@ -898,7 +899,7 @@ class ActivityController extends Controller
      */
     private function getPickerAgreements(): EloquentCollection
     {
-        return Agreement::query()->active()->with('organizations')->orderBy('name')->get();
+        return Agreement::query()->active()->with('organizations')->orderBy(TextSort::lower('name'))->get();
     }
 
     /**
@@ -1760,6 +1761,7 @@ class ActivityController extends Controller
         return match ($fieldType) {
             'number' => [$inputKey => array_merge($prefix, ['integer'])],
             'decimal' => [$inputKey => array_merge($prefix, ['numeric'])],
+            'date' => [$inputKey => array_merge($prefix, ['date_format:Y-m-d'])],
             LoggingField::FIELD_TYPE_CHECKBOX => [$inputKey => array_merge($prefix, ['boolean'])],
             LoggingField::FIELD_TYPE_SELECT => [$inputKey => array_merge($prefix, [Rule::in($optionValues)])],
             LoggingField::FIELD_TYPE_MULTISELECT => [

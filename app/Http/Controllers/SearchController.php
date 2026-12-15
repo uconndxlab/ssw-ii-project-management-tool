@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Agreement;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -40,7 +41,7 @@ class SearchController extends Controller
                     ->orWhereHas('states', fn ($s) => $s->whereLike('name', $like));
             })
             ->active()
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->limit(10)
             ->get();
 
@@ -48,7 +49,7 @@ class SearchController extends Controller
             ->visibleTo($user)
             ->with('states')
             ->whereLike('name', $like)
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->limit(10)
             ->get();
 
@@ -65,7 +66,7 @@ class SearchController extends Controller
                     $q->whereLike('name', $like)
                         ->orWhereLike('email', $like);
                 })
-                ->orderBy('name')
+                ->orderBy(TextSort::lower('name'))
                 ->limit(10)
                 ->get();
         }

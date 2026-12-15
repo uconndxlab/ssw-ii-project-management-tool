@@ -16,6 +16,7 @@ use App\Support\Authorization\ScopeSync;
 use App\Support\ProjectProgramScope;
 use App\Support\SubActivityOptions;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -82,10 +83,10 @@ class SubActivityController extends Controller
         }
 
         $activityTypes = ActivityType::query()->with('contactFamily')->orderBy('sort_order', 'asc')
-            ->orderBy('name', 'asc')
+            ->orderBy(TextSort::lower('name'), 'asc')
             ->get();
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         if ($request->header('HX-Request') === 'true' && $request->input('partial') === 'filters') {
             return view('admin.sub-activities.partials.filters', compact(
@@ -117,39 +118,39 @@ class SubActivityController extends Controller
             case 'activity_type':
                 $query->join('activity_types', 'sub_activities.activity_type_id', '=', 'activity_types.id')
                     ->select('sub_activities.*')
-                    ->orderBy('activity_types.name', $direction)
+                    ->orderBy(TextSort::lower('activity_types.name'), $direction)
                     ->orderBy('activity_types.sort_order', $direction)
-                    ->orderBy('sub_activities.name', $direction);
+                    ->orderBy(TextSort::lower('sub_activities.name'), $direction);
                 break;
 
             case 'duration_days':
                 $query->orderByRaw('CASE WHEN sub_activities.duration_days > 0 OR sub_activities.duration_hours > 0 THEN sub_activities.duration_days ELSE (SELECT duration_days FROM activity_types WHERE activity_types.id = sub_activities.activity_type_id) END'.($direction === 'desc' ? ' DESC' : ' ASC'))
-                    ->orderBy('sub_activities.name');
+                    ->orderBy(TextSort::lower('sub_activities.name'));
                 break;
 
             case 'duration_hours':
                 $query->orderByRaw('CASE WHEN sub_activities.duration_days > 0 OR sub_activities.duration_hours > 0 THEN sub_activities.duration_hours ELSE (SELECT duration_hours FROM activity_types WHERE activity_types.id = sub_activities.activity_type_id) END'.($direction === 'desc' ? ' DESC' : ' ASC'))
-                    ->orderBy('sub_activities.name');
+                    ->orderBy(TextSort::lower('sub_activities.name'));
                 break;
 
             case 'active':
                 $query->orderBy('sub_activities.active', $direction)
-                    ->orderBy('sub_activities.name');
+                    ->orderBy(TextSort::lower('sub_activities.name'));
                 break;
 
             case 'projects':
                 $query->orderByRaw($this->minSubActivityProjectNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))
-                    ->orderBy('sub_activities.name');
+                    ->orderBy(TextSort::lower('sub_activities.name'));
                 break;
 
             case 'programs':
                 $query->orderByRaw($this->minSubActivityProgramNameSql().($direction === 'desc' ? ' DESC' : ' ASC'))
-                    ->orderBy('sub_activities.name');
+                    ->orderBy(TextSort::lower('sub_activities.name'));
                 break;
 
             case 'name':
             default:
-                $query->orderBy('sub_activities.name', $direction);
+                $query->orderBy(TextSort::lower('sub_activities.name'), $direction);
                 break;
         }
     }
@@ -160,7 +161,7 @@ class SubActivityController extends Controller
     private function minSubActivityProjectNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM projects p
             INNER JOIN program_project pp ON pp.project_id = p.id
             INNER JOIN sub_activity_program atp ON atp.program_id = pp.program_id AND atp.sub_activity_id = sub_activities.id
@@ -173,7 +174,7 @@ class SubActivityController extends Controller
     private function minSubActivityProgramNameSql(): string
     {
         return "COALESCE((
-            SELECT MIN(p.name)
+            SELECT MIN(LOWER(p.name))
             FROM programs p
             INNER JOIN sub_activity_program atp ON atp.program_id = p.id AND atp.sub_activity_id = sub_activities.id
         ), '')";
@@ -182,7 +183,7 @@ class SubActivityController extends Controller
     public function create(): View
     {
         $this->authorize('create', SubActivity::class);
-        $activityTypes = ActivityType::query()->with('contactFamily')->orderBy('sort_order', 'asc')->orderBy('name', 'asc')->get();
+        $activityTypes = ActivityType::query()->with('contactFamily')->orderBy('sort_order', 'asc')->orderBy(TextSort::lower('name'), 'asc')->get();
         $subActivityLoggingFields = LoggingField::active()
             ->ordered()
             ->where('available_in_sub_activities', true)
@@ -244,7 +245,7 @@ class SubActivityController extends Controller
     public function edit(SubActivity $subActivity): View
     {
         $this->authorize('update', $subActivity);
-        $activityTypes = ActivityType::query()->with('contactFamily')->orderBy('sort_order', 'asc')->orderBy('name', 'asc')->get();
+        $activityTypes = ActivityType::query()->with('contactFamily')->orderBy('sort_order', 'asc')->orderBy(TextSort::lower('name'), 'asc')->get();
         $subActivityLoggingFields = LoggingField::active()
             ->ordered()
             ->where('available_in_sub_activities', true)

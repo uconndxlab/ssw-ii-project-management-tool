@@ -32,7 +32,7 @@ class RouteBreadcrumbs
             if ($enrollment instanceof CertificateEnrollment && $actor instanceof User) {
                 $agreements = Agreement::query()->visibleTo($actor)
                     ->whereHas('certificationCandidates', fn ($query) => $query->where('certification_candidate_id', $enrollment->certification_candidate_id))
-                    ->orderBy('name')->get();
+                    ->orderBy(TextSort::lower('name'))->get();
                 $agreement = $agreements->firstWhere('id', $request->integer('agreement_id'))
                     ?? $agreements->firstWhere('id', $enrollment->sponsoring_agreement_id)
                     ?? $agreements->first();

@@ -9,7 +9,7 @@
     $activityOnlyPrograms = $programs->filter(fn ($program) => !$agreementProgramIds->contains((int) $program->id));
     $organizationKfsNumbers = $agreement->organizationKfsAccounts
         ->groupBy(fn ($account) => (int) $account->pivot->organization_id)
-        ->map(fn ($accounts) => $accounts->pluck('number')->sort()->values()->all())
+        ->map(fn ($accounts) => $accounts->pluck('number')->sort(SORT_STRING | SORT_FLAG_CASE)->values()->all())
         ->all();
     $periodStart = $agreement->start_date;
     $periodEnd = $agreement->extension_end_date ?? $agreement->end_date;
@@ -61,6 +61,15 @@
             @empty
                 Not assigned
             @endforelse
+        </dd></div>
+        <div><dt>COI</dt><dd>
+            @if(! $agreement->coi_required)
+                Not required
+            @elseif($agreement->coi_approved)
+                Required · <i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> Approved
+            @else
+                Required · Not yet approved
+            @endif
         </dd></div>
     </x-slot:facts>
 </x-page-header>

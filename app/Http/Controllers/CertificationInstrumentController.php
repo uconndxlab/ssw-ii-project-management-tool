@@ -17,6 +17,7 @@ use App\Models\Project;
 use App\Support\Authorization\ScopeSync;
 use App\Support\ProjectProgramScope;
 use App\Support\TablePagination;
+use App\Support\TextSort;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,14 +66,14 @@ class CertificationInstrumentController extends Controller
         $direction = $request->input('direction', 'asc') === 'desc' ? 'desc' : 'asc';
 
         match ($sort) {
-            'active' => $query->orderBy('certification_instruments.active', $direction)->orderBy('certification_instruments.name'),
-            default => $query->orderBy('certification_instruments.sort_order')->orderBy('certification_instruments.name', $direction),
+            'active' => $query->orderBy('certification_instruments.active', $direction)->orderBy(TextSort::lower('certification_instruments.name')),
+            default => $query->orderBy('certification_instruments.sort_order')->orderBy(TextSort::lower('certification_instruments.name'), $direction),
         };
 
         $certificationInstruments = $query->paginate(TablePagination::perPage($request))->withQueryString();
 
-        $filterProjects = Project::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
-        $filterPrograms = Program::query()->where('active', true)->orderBy('name')->get(['id', 'name']);
+        $filterProjects = Project::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
+        $filterPrograms = Program::query()->where('active', true)->orderBy(TextSort::lower('name'))->get(['id', 'name']);
 
         if ($request->header('HX-Request')) {
             return view('admin.certification-instruments.partials.table', compact('certificationInstruments', 'sort', 'direction'));
@@ -206,7 +207,7 @@ class CertificationInstrumentController extends Controller
     {
         return ActivityType::query()->with('contactFamily:id,name')
             ->where(fn ($query) => $query->where('active', true)->orWhere('id', $instrument?->activity_type_id))
-            ->orderBy('sort_order')->orderBy('name')->get();
+            ->orderBy('sort_order')->orderBy(TextSort::lower('name'))->get();
     }
 
     private function isUsed(CertificationInstrument $instrument): bool

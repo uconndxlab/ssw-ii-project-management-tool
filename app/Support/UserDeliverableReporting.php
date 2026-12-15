@@ -38,7 +38,7 @@ class UserDeliverableReporting
                 'deliverables.contributions.contributor',
                 'deliverables.contributions.activityHistory',
             ])
-            ->orderBy('name')
+            ->orderBy(TextSort::lower('name'))
             ->get();
 
         return $agreements->map(function (Agreement $agreement) use ($user, $accessMeta) {
