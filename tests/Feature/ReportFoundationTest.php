@@ -11,12 +11,10 @@ use App\Models\ReportRequest;
 use App\Models\User;
 use App\Policies\ReportPolicy;
 use App\Policies\ReportRequestPolicy;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportExportService;
 use App\Support\Reports\ReportModuleRegistry;
 use App\Support\Reports\ReportPdfRenderer;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -25,6 +23,7 @@ use Illuminate\Support\Facades\View;
 use InvalidArgumentException;
 use LogicException;
 use Spatie\LaravelPdf\Facades\Pdf;
+use Tests\Support\FoundationReportModule;
 
 beforeEach(function () {
     View::addNamespace('report-fixtures', base_path('tests/Fixtures/reports'));
@@ -545,86 +544,3 @@ it('builds a draft from an export snapshot instead of the live report', function
     expect($copy->updated_by_user_id)->toBe($actor->id);
     expect($live->fresh()?->title)->toBe('Changed live report');
 });
-
-final class FoundationReportModule implements ReportModule
-{
-    public function __construct(
-        private readonly string $moduleKey,
-        private readonly bool $supportsAgreements = true,
-        private readonly string $moduleOrientation = 'portrait',
-    ) {}
-
-    public function key(): string
-    {
-        return $this->moduleKey;
-    }
-
-    public function label(): string
-    {
-        return 'Summary';
-    }
-
-    public function description(): string
-    {
-        return 'Stub module';
-    }
-
-    public function icon(): string
-    {
-        return 'document';
-    }
-
-    public function allowsMultiple(): bool
-    {
-        return false;
-    }
-
-    public function orientation(): string
-    {
-        return $this->moduleOrientation;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $this->supportsAgreements && $reportable instanceof Agreement;
-    }
-
-    public function defaultConfig(ReportContext $context): array
-    {
-        return ['body' => 'Summary'];
-    }
-
-    public function sanitizeConfig(array $config, ReportContext $context): array
-    {
-        $body = $config['body'] ?? null;
-
-        return [
-            'body' => is_string($body) ? $body : 'Summary',
-        ];
-    }
-
-    public function resolveData(array $config, ReportContext $context): array
-    {
-        $body = $config['body'] ?? null;
-
-        return [
-            'body' => is_string($body) ? $body : 'Summary',
-            'pdf' => $context->isPdf,
-        ];
-    }
-
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
-    {
-        return null;
-    }
-
-    public function printView(): string
-    {
-        return 'report-fixtures::stub-module';
-    }
-
-    public function editorView(): string
-    {
-        return 'report-fixtures::stub-module';
-    }
-}
