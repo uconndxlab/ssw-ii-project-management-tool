@@ -111,6 +111,7 @@
             <div class="modal-dialog modal-dialog-centered">
                 <form class="modal-content" id="report-settings-form" data-settings-form>
                     @csrf
+                    <input type="hidden" name="version" value="{{ $report->version }}" data-report-version>
                     <div class="modal-header align-items-start">
                         <div class="min-w-0 me-3">
                             <h5 class="modal-title" id="report-settings-heading">{{ $setup ? 'Set up this report' : 'Report settings' }}</h5>

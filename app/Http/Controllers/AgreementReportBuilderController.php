@@ -117,6 +117,7 @@ class AgreementReportBuilderController extends Controller
         $this->authorize('update', $report);
 
         $validated = $request->validate([
+            'version' => ['required', 'integer'],
             'title' => ['required', 'string', 'max:255'],
             'period_start' => ['nullable', 'date'],
             'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
@@ -138,15 +139,20 @@ class AgreementReportBuilderController extends Controller
             'exclude_not_yet_complete' => ! $request->boolean('settings.include_not_yet_complete'),
         ];
 
-        $report->fill([
-            'title' => $validated['title'],
-            'period_start' => $validated['period_start'] ?? null,
-            'period_end' => $validated['period_end'] ?? null,
-            'settings_json' => $settings,
-        ]);
+        $saved = DB::transaction(function () use ($report, $validated, $settings): bool {
+            $locked = $this->lockReport($report);
+            if ($locked !== (int) $validated['version']) {
+                return false;
+            }
 
-        DB::transaction(function () use ($report, $validated): void {
-            $this->lockReport($report);
+            $report->version = $locked + 1;
+            $report->fill([
+                'title' => $validated['title'],
+                'period_start' => $validated['period_start'] ?? null,
+                'period_end' => $validated['period_end'] ?? null,
+                'settings_json' => $settings,
+            ]);
+
             if (isset($validated['sections']) && ! $report->blocks()->exists()) {
                 $report->blocks()->createMany($this->modules->starterBlocks(
                     ReportContext::fromReport($report),
@@ -155,16 +161,23 @@ class AgreementReportBuilderController extends Controller
             }
 
             $this->touchReport($report);
-        });
 
-        $resolved = $this->renderer->resolveBlocks($report->refresh());
+            return true;
+        });
+        if (! $saved) {
+            return $this->conflict($request, 'The report settings were changed in another tab or by someone else.');
+        }
+
+        $resolved = $this->renderer->resolveBlocks($report->load('blocks'));
         $fragments = $this->fragments($report, $resolved);
         $activeBlock = collect($resolved)->firstWhere('id', '===', $validated['active_block_id'] ?? null);
 
         return $this->respond($request, [
+            'version' => $report->version,
             'title' => $fragments['title'],
             'period_label' => $fragments['period_label'],
             'editor_html' => $activeBlock === null ? null : $this->editorHtml($activeBlock, $report),
+            'editor_version' => $activeBlock === null ? null : $report->blocks->firstWhere('id', $activeBlock['id'])?->version,
             'outline_html' => $fragments['outline_html'],
             'canvas_html' => $fragments['canvas_html'],
             'saved_at' => now()->toIso8601String(),
@@ -262,6 +275,7 @@ class AgreementReportBuilderController extends Controller
         $this->authorize('update', $report);
 
         $validated = $request->validate([
+            'version' => ['required', 'integer'],
             'config' => ['present', 'array'],
         ], [
             'config.present' => 'Enter the section settings.',
@@ -278,10 +292,25 @@ class AgreementReportBuilderController extends Controller
         $config = array_filter($validated['config'], 'is_string', ARRAY_FILTER_USE_KEY);
 
         $sanitized = $module->sanitizeConfig($config, ReportContext::fromReport($report));
-        DB::transaction(function () use ($report, $block, $sanitized): void {
-            $block->update(['config' => $sanitized]);
+        $saved = DB::transaction(function () use ($report, $block, $sanitized, $validated): bool {
+            $locked = ReportBlock::query()->whereKey($block->getKey())->lockForUpdate()->value('version');
+            if ($locked === null) {
+                abort(404);
+            }
+            if ((int) $locked !== (int) $validated['version']) {
+                return false;
+            }
+
+            $block->config = $sanitized;
+            $block->version = (int) $locked + 1;
+            $block->save();
             $this->touchReport($report);
+
+            return true;
         });
+        if (! $saved) {
+            return $this->conflict($request, 'This section was changed in another tab or by someone else.');
+        }
 
         $report->load('blocks');
         $resolved = $this->renderer->resolveBlocks($report);
@@ -290,6 +319,7 @@ class AgreementReportBuilderController extends Controller
 
         return $this->respond($request, [
             'block_id' => $editor['block_id'],
+            'version' => $editor['version'],
             'label' => $editor['label'],
             'subtitle' => $editor['subtitle'],
             'index' => $editor['index'],
@@ -452,11 +482,11 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * Serializes section-list changes on one report (adds, removes, reorders, starter sets) so they can't interleave.
+     * Serializes settings and section-list changes on one report.
      */
-    private function lockReport(Report $report): void
+    private function lockReport(Report $report): int
     {
-        Report::query()->whereKey($report->getKey())->lockForUpdate()->first();
+        return (int) Report::query()->whereKey($report->getKey())->lockForUpdate()->value('version');
     }
 
     private function touchReport(Report $report): void
@@ -492,7 +522,7 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * @return array{block_id: string, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
+     * @return array{block_id: string, version: int, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
      */
     private function editorPayload(Agreement $agreement, Report $report, ReportBlock $block): array
     {
@@ -517,12 +547,12 @@ class AgreementReportBuilderController extends Controller
             ];
         }
 
-        return $this->assembleEditorPayload($agreement, $report, $resolved, $registered);
+        return $this->assembleEditorPayload($agreement, $report, $resolved, $registered, $block->version);
     }
 
     /**
      * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}>  $resolved
-     * @return array{block_id: string, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
+     * @return array{block_id: string, version: int, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
      */
     private function editorPayloadFromResolved(Agreement $agreement, Report $report, ReportBlock $block, array $resolved): array
     {
@@ -543,15 +573,15 @@ class AgreementReportBuilderController extends Controller
             abort(404);
         }
 
-        return $this->assembleEditorPayload($agreement, $report, $target, $navMeta);
+        return $this->assembleEditorPayload($agreement, $report, $target, $navMeta, $block->version);
     }
 
     /**
      * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}  $block
      * @param  list<array{id: string, label: string, subtitle: ?string}>  $navMeta
-     * @return array{block_id: string, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
+     * @return array{block_id: string, version: int, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
      */
-    private function assembleEditorPayload(Agreement $agreement, Report $report, array $block, array $navMeta): array
+    private function assembleEditorPayload(Agreement $agreement, Report $report, array $block, array $navMeta, int $version): array
     {
         $index = null;
         $nav = [];
@@ -577,6 +607,7 @@ class AgreementReportBuilderController extends Controller
 
         return [
             'block_id' => $block['id'],
+            'version' => $version,
             'type' => $block['type'],
             'label' => $block['module']->label(),
             'subtitle' => $block['subtitle'],
@@ -648,6 +679,15 @@ class AgreementReportBuilderController extends Controller
         return $disk->download($path, $name, [
             'Content-Type' => 'application/pdf',
         ]);
+    }
+
+    private function conflict(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'conflict' => true], 409);
+        }
+
+        return back()->with('error', $message);
     }
 
     private function invalid(Request $request, string $key, string $message): RedirectResponse

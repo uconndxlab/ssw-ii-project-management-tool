@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $id
  * @property int $report_id
  * @property int $position
+ * @property int $version
  * @property string $type
  * @property array<string, mixed> $config
  */
@@ -44,6 +45,7 @@ class ReportBlock extends Model
         return [
             'config' => 'array',
             'position' => 'integer',
+            'version' => 'integer',
         ];
     }
 

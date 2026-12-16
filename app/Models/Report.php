@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property ReportStatus $status
+ * @property int $version
  * @property Carbon|null $period_start
  * @property Carbon|null $period_end
  * @property array<string, mixed>|null $settings_json
@@ -40,6 +41,7 @@ class Report extends Model
     {
         return [
             'status' => ReportStatus::class,
+            'version' => 'integer',
             'period_start' => 'date',
             'period_end' => 'date',
             'settings_json' => 'array',

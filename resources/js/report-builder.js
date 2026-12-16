@@ -29,6 +29,8 @@ if (shell instanceof HTMLElement) {
     let nextBlockId = null;
     let prevBlockId = null;
     let editorDirty = false;
+    let conflicted = false;
+    let conflictDialogOpen = false;
     let autosaveTimer = null;
     let autosaveFlight = null;
     let dragIds = [];
@@ -62,7 +64,7 @@ if (shell instanceof HTMLElement) {
 
     function setStatus(text) {
         shell.querySelectorAll('[data-builder-status]').forEach((element) => {
-            element.textContent = text;
+            element.textContent = conflicted ? 'Not saved' : text;
         });
     }
 
@@ -92,6 +94,36 @@ if (shell instanceof HTMLElement) {
 
     function outlineIds() {
         return outlineItems().map((item) => item.dataset.outlineItem).filter((id) => typeof id === 'string');
+    }
+
+    async function showConflict(message) {
+        if (conflictDialogOpen) {
+            return;
+        }
+
+        announce(message);
+        if (typeof window.appConfirm !== 'function') {
+            toast(message, 'danger');
+            return;
+        }
+
+        conflictDialogOpen = true;
+        // appConfirm refuses while another confirm (e.g. Remove section) is open, so wait for it to close.
+        const openDialog = document.querySelector('[data-confirm-dialog]');
+        if (openDialog instanceof HTMLDialogElement && openDialog.open) {
+            await new Promise((resolve) => openDialog.addEventListener('close', resolve, { once: true }));
+        }
+        const reload = await window.appConfirm({
+            title: 'Changed elsewhere',
+            message: message + ' Reload to see the latest. Your unsaved changes here will be lost.',
+            action: 'Reload',
+            tone: 'warning',
+        });
+        conflictDialogOpen = false;
+        if (reload) {
+            discardPending();
+            window.location.reload();
+        }
     }
 
     async function request(url, method, body, options = {}) {
@@ -130,6 +162,13 @@ if (shell instanceof HTMLElement) {
             const message = loading
                 ? 'That section could not be loaded. Try again.'
                 : (firstError(payload) || 'The report could not be saved. Try again.');
+            if (response.status === 409) {
+                conflicted = true;
+                setStatus('Not saved');
+                cancelAutosaveTimer();
+                void showConflict(message);
+                return null;
+            }
             if (!loading) {
                 setStatus('Not saved');
             }
@@ -608,7 +647,7 @@ if (shell instanceof HTMLElement) {
 
     async function persistOrder(ids) {
         // Edits and reorders write separate rows, but both responses redraw the preview, so the edit lands first.
-        if (!(await flushPending())) {
+        if (!conflicted && !(await flushPending())) {
             return;
         }
 
@@ -720,6 +759,9 @@ if (shell instanceof HTMLElement) {
         }
         if (editorForm instanceof HTMLFormElement && typeof payload.update_url === 'string') {
             editorForm.dataset.updateUrl = payload.update_url;
+            if (typeof payload.version === 'number') {
+                editorForm.dataset.version = String(payload.version);
+            }
         }
     }
 
@@ -763,7 +805,8 @@ if (shell instanceof HTMLElement) {
     }
 
     async function runAutosave() {
-        while (editorDirty) {
+        // A 409 for an earlier section can land while this loop is already saving the next one.
+        while (editorDirty && !conflicted) {
             editorDirty = false;
             setStatus('Saving…');
             const ok = await saveEditor();
@@ -772,12 +815,19 @@ if (shell instanceof HTMLElement) {
                 return false;
             }
         }
+        if (conflicted) {
+            return false;
+        }
 
         setStatus('All changes saved');
         return true;
     }
 
     function startAutosave() {
+        if (conflicted) {
+            return Promise.resolve(false);
+        }
+
         if (autosaveFlight) {
             return autosaveFlight;
         }
@@ -799,14 +849,18 @@ if (shell instanceof HTMLElement) {
         return autosaveFlight;
     }
 
-    function scheduleAutosave(immediate) {
-        editorDirty = true;
+    function cancelAutosaveTimer() {
         if (autosaveTimer !== null) {
             clearTimeout(autosaveTimer);
             autosaveTimer = null;
         }
+    }
 
-        if (immediate) {
+    function scheduleAutosave(immediate) {
+        editorDirty = true;
+        cancelAutosaveTimer();
+
+        if (immediate || conflicted) {
             return startAutosave();
         }
 
@@ -819,10 +873,7 @@ if (shell instanceof HTMLElement) {
     }
 
     async function flushPending() {
-        if (autosaveTimer !== null) {
-            clearTimeout(autosaveTimer);
-            autosaveTimer = null;
-        }
+        cancelAutosaveTimer();
 
         let guard = 0;
         while ((editorDirty || autosaveFlight) && guard < 8) {
@@ -851,10 +902,7 @@ if (shell instanceof HTMLElement) {
 
     function discardPending() {
         editorDirty = false;
-        if (autosaveTimer !== null) {
-            clearTimeout(autosaveTimer);
-            autosaveTimer = null;
-        }
+        cancelAutosaveTimer();
     }
 
     function openWasReplaced(sequence) {
@@ -972,7 +1020,9 @@ if (shell instanceof HTMLElement) {
             return true;
         }
 
-        const payload = await request(updateUrl, 'PUT', new URLSearchParams(new FormData(editorForm)), { ignoreMissing: true });
+        const body = new URLSearchParams(new FormData(editorForm));
+        body.set('version', editorForm.dataset.version || '');
+        const payload = await request(updateUrl, 'PUT', body, { ignoreMissing: true });
         if (payload?.missing) {
             if (currentBlockId === savedId) {
                 discardPending();
@@ -1023,6 +1073,8 @@ if (shell instanceof HTMLElement) {
         if (!payload) {
             return;
         }
+        const version = form.querySelector('[data-report-version]');
+        version.value = version.defaultValue = String(payload.version);
         for (const field of form.querySelectorAll('input:not([type="hidden"])')) {
             if (field.type === 'checkbox') {
                 field.defaultChecked = body.has(field.name, field.value);
@@ -1036,12 +1088,15 @@ if (shell instanceof HTMLElement) {
         // The returned editor belongs to the section open at submit; never mount it over another one.
         if (payload.editor_html && submittedBlockId === currentBlockId && !openWasReplaced(sequence) && !editorDirty && !autosaveFlight) {
             mountEditor(payload.editor_html);
+            if (editorForm instanceof HTMLFormElement && typeof payload.editor_version === 'number') {
+                editorForm.dataset.version = String(payload.editor_version);
+            }
         }
         markSaved('Report settings saved');
     }
 
     async function addBlock(type, keyboard) {
-        if (blockDrawer?.classList.contains('is-open')) {
+        if (!conflicted && blockDrawer?.classList.contains('is-open')) {
             const saved = await flushPending();
             if (!saved) {
                 return;
@@ -1057,7 +1112,7 @@ if (shell instanceof HTMLElement) {
         }
         applyFragments(payload);
         markSaved('Section added');
-        if (typeof payload.block_id === 'string') {
+        if (!conflicted && typeof payload.block_id === 'string') {
             await openBlock(payload.block_id, keyboard);
         }
     }
@@ -1097,7 +1152,7 @@ if (shell instanceof HTMLElement) {
                 await flight;
             }
             discardPending();
-        } else if (editorDirty || autosaveTimer !== null || autosaveFlight) {
+        } else if (!conflicted && (editorDirty || autosaveTimer !== null || autosaveFlight)) {
             const saved = await flushPending();
             if (!saved) {
                 return;

@@ -52,7 +52,13 @@ it('refuses report builder routes to a program admin', function (string $method,
         default => route($name, [$agreement, $report]),
     };
 
-    $this->actingAs(createProgramAdmin($program))->call($method, $url)->assertForbidden();
+    $data = match ($method) {
+        'PATCH' => ['version' => $report->refresh()->version],
+        'PUT' => ['version' => $block->refresh()->version],
+        default => [],
+    };
+
+    $this->actingAs(createProgramAdmin($program))->call($method, $url, $data)->assertForbidden();
 })->with([
     ['GET', 'agreements.report-builder.index'],
     ['POST', 'agreements.report-builder.store'],
@@ -109,6 +115,7 @@ it('saves setup with only the selected standard sections in registry order', fun
 
     $this->actingAs($this->admin)
         ->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+            'version' => $this->report->refresh()->version,
             'title' => 'Selected sections',
         ] + $sections)->assertOk()->assertJsonPath('title', 'Selected sections');
 
@@ -198,6 +205,7 @@ it('hides a draft that belongs to another agreement', function () {
 
     $this->actingAs($this->admin)
         ->patchJson(route('agreements.report-builder.update', [$other, $this->report]), [
+            'version' => $this->report->refresh()->version,
             'title' => 'Stolen',
         ])
         ->assertNotFound();
@@ -212,7 +220,10 @@ it('rejects a non numeric report id before it reaches the database', function ()
 });
 
 it('saves report settings and refreshes the paper and open section defaults', function () {
+    $this->titleBlock->forceFill(['version' => 4])->save();
+
     $response = $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => $this->report->refresh()->version,
         'title' => 'Winter report',
         'period_start' => '2026-02-01',
         'period_end' => '2026-02-28',
@@ -226,12 +237,15 @@ it('saves report settings and refreshes the paper and open section defaults', fu
     ]);
 
     $response->assertOk()
+        ->assertJsonPath('version', 2)
+        ->assertJsonPath('editor_version', 4)
         ->assertJsonPath('title', 'Winter report')
         ->assertJsonPath('period_label', 'February 1, 2026 to February 28, 2026')
         ->assertJsonStructure(['outline_html', 'canvas_html', 'saved_at']);
     expect($response->json('editor_html'))->toContain('data-default-value="2026-02-01"', 'data-default-value="2026-02-28"');
 
     $this->report->refresh();
+    expect($this->report->version)->toBe(2);
     expect($this->report->title)->toBe('Winter report');
     expect($this->report->blocks->modelKeys())->toBe([$this->titleBlock->id]);
     expect($this->report->period_start?->toDateString())->toBe('2026-02-01');
@@ -243,8 +257,39 @@ it('saves report settings and refreshes the paper and open section defaults', fu
     ]);
 });
 
+it('returns 409 for stale settings without changing the report or adding starter sections', function () {
+    $this->report->blocks()->delete();
+    $this->report->version = 2;
+    $this->report->save();
+
+    $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => 1,
+        'title' => 'Stale title',
+        'period_start' => '2026-04-01',
+        'period_end' => '2026-06-30',
+        'sections' => ['title_page'],
+    ])->assertConflict()->assertExactJson([
+        'message' => 'The report settings were changed in another tab or by someone else.',
+        'conflict' => true,
+    ]);
+
+    $this->report->refresh();
+    expect($this->report->title)->toBe('Texas Summary');
+    expect($this->report->period_start?->toDateString())->toBe('2026-01-01');
+    expect($this->report->period_end?->toDateString())->toBe('2026-03-31');
+    expect($this->report->version)->toBe(2);
+    expect($this->report->blocks)->toBeEmpty();
+});
+
+it('returns 422 when saving report settings without a version', function () {
+    $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'title' => 'Winter report',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['version']);
+});
+
 it('rejects a period that ends before it starts', function () {
     $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => $this->report->refresh()->version,
         'title' => 'Winter report',
         'period_start' => '2026-03-01',
         'period_end' => '2026-02-01',
@@ -278,21 +323,26 @@ it('adds, rejects, and inserts sections', function () {
         'after_block_id' => $this->titleBlock->id,
     ])->assertOk();
 
-    $blocks = $this->report->fresh()->blocks;
+    $blocks = $this->report->refresh()->blocks;
 
+    expect($this->report->version)->toBe(1);
     expect($inserted->json('block_count'))->toBe(3);
     expect($blocks->pluck('type')->all())->toBe(['title_page', 'contact_list', 'deliverable']);
     expect($added->json('block_id'))->toBe($blocks[2]->id);
 });
 
 it('returns the section editor and stores only sanitized settings', function () {
+    $this->titleBlock->version = 2;
+    $this->titleBlock->save();
+
     $this->actingAs($this->admin)
         ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, 'missing']))
         ->assertNotFound();
 
-    $this->actingAs($this->admin)
+    $editor = $this->actingAs($this->admin)
         ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $this->titleBlock->id]))
         ->assertOk()
+        ->assertJsonPath('version', 2)
         ->assertJsonPath('label', 'Title Page')
         ->assertJsonPath('index', 1)
         ->assertJsonPath('total', 1)
@@ -300,19 +350,46 @@ it('returns the section editor and stores only sanitized settings', function () 
         ->assertJsonPath('next_block_id', null);
 
     $this->actingAs($this->admin)->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock->id]), [
+        'version' => $editor->json('version'),
         'config' => [
             'agreement_title' => 'Winter report',
             'injected' => true,
         ],
     ])->assertOk()
         ->assertJsonPath('block_id', $this->titleBlock->id)
+        ->assertJsonPath('version', 3)
         ->assertJsonPath('subtitle', 'Winter report')
         ->assertJsonStructure(['outline_html', 'canvas_html', 'editor_html', 'saved_at']);
 
-    $config = $this->report->fresh()->blocks[0]->config;
+    $config = $this->titleBlock->refresh()->config;
+    expect($this->titleBlock->version)->toBe(3);
     expect($config['agreement_title'])->toBe('Winter report');
     expect($config)->not->toHaveKey('injected');
     expect($this->report->fresh()->updated_by_user_id)->toBe($this->admin->id);
+});
+
+it('returns 409 for a stale section without overwriting its settings', function () {
+    $this->titleBlock->config = ['agreement_title' => 'Latest title'];
+    $this->titleBlock->version = 2;
+    $this->titleBlock->save();
+
+    $this->actingAs($this->admin)->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock]), [
+        'version' => 1,
+        'config' => ['agreement_title' => 'Stale title'],
+    ])->assertConflict()->assertExactJson([
+        'message' => 'This section was changed in another tab or by someone else.',
+        'conflict' => true,
+    ]);
+
+    $this->titleBlock->refresh();
+    expect($this->titleBlock->config)->toBe(['agreement_title' => 'Latest title']);
+    expect($this->titleBlock->version)->toBe(2);
+});
+
+it('returns 422 when saving a section without a version', function () {
+    $this->actingAs($this->admin)->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock]), [
+        'config' => ['agreement_title' => 'Winter report'],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['version']);
 });
 
 it('preserves a newer edit to another section when saving an open section', function () {
@@ -323,19 +400,24 @@ it('preserves a newer edit to another section when saving an open section', func
         ->assertOk();
 
     $newerConfig = ['heading' => 'Updated elsewhere'];
-    ReportBlock::query()->whereKey($other->id)->update(['config' => json_encode($newerConfig, JSON_THROW_ON_ERROR)]);
+    $other->config = $newerConfig;
+    $other->version = 3;
+    $other->save();
     $other->refresh();
     $this->travel(1)->minute();
 
     $this->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock]), [
+        'version' => $this->titleBlock->refresh()->version,
         'config' => ['agreement_title' => 'New title'],
     ])->assertOk();
 
     expect($this->titleBlock->fresh()->config['agreement_title'])->toBe('New title');
     $saved = $other->fresh();
     expect($saved->config)->toBe($newerConfig);
+    expect($saved->version)->toBe(3);
     expect($saved->updated_at)->toEqual($other->updated_at);
     $report = $this->report->fresh();
+    expect($report->version)->toBe(1);
     expect($report->updated_at)->toBeGreaterThan($this->report->updated_at);
     expect($report->updated_by_user_id)->toBe($editor->id);
 });
@@ -361,7 +443,8 @@ it('closes the position gap after removing the middle section of three', functio
         ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, $middle]))
         ->assertOk();
 
-    $blocks = $this->report->fresh()->blocks;
+    $blocks = $this->report->refresh()->blocks;
+    expect($this->report->version)->toBe(1);
     expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $last->id]);
     expect($blocks->pluck('position')->all())->toBe([0, 1]);
 });
@@ -371,8 +454,10 @@ it('returns 404 for a section from another report on the same agreement', functi
     $block = ReportBlock::factory()->for($other)->create();
     $url = route("agreements.report-builder.blocks.{$action}", [$this->agreement, $this->report, $block]);
 
-    $this->actingAs($this->admin)->json($method, $url, ['config' => ['agreement_title' => 'Wrong draft']])
-        ->assertNotFound();
+    $this->actingAs($this->admin)->json($method, $url, [
+        'version' => $block->refresh()->version,
+        'config' => ['agreement_title' => 'Wrong draft'],
+    ])->assertNotFound();
 
     expect($block->fresh()->config)->toBe([]);
 })->with([
@@ -390,6 +475,7 @@ it('stores the activity type checklist selection', function (string $selection) 
 
     $this->actingAs($this->admin)
         ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $providers]), [
+            'version' => $providers->refresh()->version,
             'config' => [
                 'activity_type_ids' => match ($selection) {
                     'all' => [(string) $first->id, (string) $second->id],
@@ -444,7 +530,8 @@ it('reorders sections only when the ids match the draft', function () {
         'block_ids' => [$deliverableId, $this->titleBlock->id],
     ])->assertOk()->assertJsonStructure(['outline_html', 'canvas_html']);
 
-    expect($this->report->fresh()->blocks->modelKeys())->toBe([$deliverableId, $this->titleBlock->id]);
+    expect($this->report->refresh()->blocks->modelKeys())->toBe([$deliverableId, $this->titleBlock->id]);
+    expect($this->report->version)->toBe(1);
     expect(strpos($response->json('outline_html'), 'Deliverable Progress'))
         ->toBeLessThan(strpos($response->json('outline_html'), 'Title Page'));
 });
