@@ -44,6 +44,9 @@ if (shell instanceof HTMLElement) {
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     const paperGutter = 24;
+    // Section labels sit in a left gutter (matches .has-side-labels padding) unless the canvas is phone-narrow.
+    const labelGutter = 120;
+    const labelGutterMinWidth = 480;
 
     function announce(message) {
         const live = document.getElementById('app-live');
@@ -332,7 +335,10 @@ if (shell instanceof HTMLElement) {
             clearTimeout(scrollTimer);
             scrollTimer = setTimeout(finishJump, 350);
         }
-        const label = block.querySelector('[data-paper-label]');
+        const label = [
+            block.querySelector('[data-paper-label]'),
+            canvasRoot.querySelector(`.report-paper-label--shared[data-label-for="${CSS.escape(id)}"]`),
+        ].find((element) => element instanceof HTMLElement && element.offsetParent !== null);
         (label ?? block).scrollIntoView({ behavior: motion, block: 'start' });
     }
 
@@ -363,10 +369,30 @@ if (shell instanceof HTMLElement) {
         }
 
         const basis = canvasRoot.querySelector('.report-sheet--landscape') ? 1056 : 816;
-        const zoom = String(Math.min(1, Math.max(0, (canvasRoot.clientWidth - paperGutter * 2) / basis)));
+        const sideLabels = canvasRoot.clientWidth >= labelGutterMinWidth;
+        canvasRoot.classList.toggle('has-side-labels', sideLabels);
+        const leftGutter = sideLabels ? labelGutter : paperGutter;
+        const zoom = String(Math.min(1, Math.max(0, (canvasRoot.clientWidth - leftGutter - paperGutter) / basis)));
         if (canvasRoot.style.getPropertyValue('--report-paper-zoom') !== zoom) {
             canvasRoot.style.setProperty('--report-paper-zoom', zoom);
         }
+        placeSharedLabels();
+    }
+
+    function placeSharedLabels() {
+        if (!(canvasRoot instanceof HTMLElement)) {
+            return;
+        }
+
+        canvasRoot.querySelectorAll('.report-paper-label--shared').forEach((label) => {
+            const region = canvasRoot.querySelector(`.report-shared-region[data-canvas-block="${CSS.escape(label.dataset.labelFor || '')}"]`);
+            const section = label.parentElement;
+            if (!(label instanceof HTMLElement) || !region || !section) {
+                return;
+            }
+
+            label.style.top = `${region.getBoundingClientRect().top - section.getBoundingClientRect().top}px`;
+        });
     }
 
     function bindPaperZoom() {
@@ -527,6 +553,7 @@ if (shell instanceof HTMLElement) {
             [...section.querySelectorAll(':scope > .report-paper-sheet')].forEach(splitSheet);
         });
         packSharedSections();
+        placeSharedLabels();
 
         const sheets = [...canvasRoot.querySelectorAll('.report-paper-sheet')];
         sheets.forEach((sheet) => sheet.querySelectorAll('[data-page-footer]').forEach((node) => node.remove()));
@@ -640,9 +667,14 @@ if (shell instanceof HTMLElement) {
             region.className = 'report-shared-region';
             region.dataset.openBlock = id;
             region.dataset.canvasBlock = id;
+            // The label sits outside the paper, which clips overflow; placeSharedLabels() lines it up with the region.
             const label = section.querySelector(':scope > [data-paper-label]');
-            if (label) {
-                region.append(label.cloneNode(true));
+            const targetSection = target.closest('.report-sheet');
+            if (label && targetSection) {
+                const sharedLabel = label.cloneNode(true);
+                sharedLabel.classList.add('report-paper-label--shared');
+                sharedLabel.dataset.labelFor = id;
+                targetSection.append(sharedLabel);
             }
             while (scope.firstChild) {
                 region.append(scope.firstChild);

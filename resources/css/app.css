@@ -5023,6 +5023,7 @@ a.app-row-link:focus-visible::after {
 }
 
 .report-sheet {
+    position: relative;
     width: calc(8.5in * var(--report-paper-zoom, 1));
     max-width: 100%;
     margin-inline: auto;
@@ -5090,20 +5091,34 @@ a.app-row-link:focus-visible::after {
 .report-shared-region {
     position: relative;
     margin-top: 10mm;
+    scroll-margin-top: var(--report-page-gap);
 }
 
-.report-shared-region > .report-paper-label {
+/* Labels sit in a left gutter so nothing reads as printed content; shared labels get their top from JS. */
+.report-builder-canvas.has-side-labels {
+    /* labelGutter (120px) minus paperGutter (24px) in report-builder.js */
+    padding-left: 96px;
+}
+
+.has-side-labels .report-sheet > .report-paper-label {
     position: absolute;
-    right: 0;
-    bottom: 100%;
-    left: 0;
-    margin: 0 0 1.5mm;
-    color: var(--app-muted);
-    font-size: 8pt;
+    top: 0;
+    right: calc(100% + 0.75rem);
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.125rem;
+    width: 6.5rem;
+    margin: 0;
+    text-align: right;
 }
 
-.report-shared-region > .report-paper-label .btn-link {
-    font-size: 8pt;
+/* Phone-narrow canvas: no gutter, and the gap between shared sections is too small for a label. */
+.report-builder-canvas:not(.has-side-labels) .report-paper-label--shared {
+    display: none;
+}
+
+.has-side-labels .report-sheet.is-active > .report-paper-label:not(.report-paper-label--shared) {
+    color: var(--app-ink);
 }
 
 .report-shared-region.is-active {
