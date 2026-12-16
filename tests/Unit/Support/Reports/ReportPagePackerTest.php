@@ -41,3 +41,17 @@ test('page packer leaves room for the report banner on the first page only', fun
     expect($bannerFirst)->toBe($first - ReportPagePacker::BANNER_MM)
         ->and($bannerLater)->toBe($later);
 });
+
+test('page packer sizes a landscape page and leaves the portrait page unchanged', function () {
+    [$portraitFirst, $portraitLater] = ReportPagePacker::contentBudgets(20.0);
+    [$landscapeFirst, $landscapeLater] = ReportPagePacker::contentBudgets(20.0, false, true);
+
+    expect(ReportPagePacker::contentWidth())->toBe(187.9)
+        ->and(ReportPagePacker::contentWidth(true))->toBe(251.4)
+        ->and(ReportPagePacker::printableHeight())->toBe(247.4)
+        ->and(ReportPagePacker::printableHeight(true))->toBe(183.9);
+    expect($portraitFirst)->toBe(247.4 - 20.0 - ReportPagePacker::FIRST_SLACK_MM)
+        ->and($portraitLater)->toBe(247.4 - 20.0 - ReportPagePacker::LATER_SLACK_MM);
+    expect($landscapeFirst)->toBe(183.9 - 20.0 - ReportPagePacker::FIRST_SLACK_MM)
+        ->and($landscapeLater)->toBe(183.9 - 20.0 - ReportPagePacker::LATER_SLACK_MM);
+});

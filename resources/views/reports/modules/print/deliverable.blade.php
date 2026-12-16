@@ -23,7 +23,16 @@
     $caption = $target > 0
         ? $completedLabel.' of '.$figure($target).$unitSuffix.' completed'
         : $completedLabel.$unitSuffix.' completed';
-    $chunks = \App\Support\Reports\MonthAxis::chunks($axis);
+    $landscape = ($block['orientation'] ?? null) === 'landscape';
+    if ($landscape) {
+        $tableWidth = 250;
+        $labelWidth = 70;
+        $chunks = \App\Support\Reports\MonthAxis::chunks($axis, 12);
+    } else {
+        $tableWidth = 186;
+        $labelWidth = 64;
+        $chunks = \App\Support\Reports\MonthAxis::chunks($axis);
+    }
 @endphp
 
 <div class="module-intro">
@@ -69,8 +78,6 @@
         @foreach ($chunks as $chunk)
             @php
                 $showTotal = $loop->last;
-                $tableWidth = 186;
-                $labelWidth = 64;
                 $slots = max(1, count($chunk['months']) + ($showTotal ? 1 : 0));
                 $slotWidth = ($tableWidth - $labelWidth) / $slots;
                 $slot = number_format($slotWidth, 2, '.', '');

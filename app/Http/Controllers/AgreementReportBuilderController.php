@@ -14,6 +14,7 @@ use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportExportService;
 use App\Support\Reports\ReportModuleRegistry;
+use App\Support\Reports\ReportPageLayout;
 use App\Support\Reports\ReportPdfRenderer;
 use App\Support\TablePagination;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -291,7 +292,8 @@ class AgreementReportBuilderController extends Controller
         /** @var array<string, mixed> $config */
         $config = array_filter($validated['config'], 'is_string', ARRAY_FILTER_USE_KEY);
 
-        $sanitized = $module->sanitizeConfig($config, ReportContext::fromReport($report));
+        $sanitized = $module->sanitizeConfig($config, ReportContext::fromReport($report))
+            + ReportPageLayout::sanitize($module, $config);
         $saved = DB::transaction(function () use ($report, $block, $sanitized, $validated): bool {
             $locked = ReportBlock::query()->whereKey($block->getKey())->lockForUpdate()->value('version');
             if ($locked === null) {
@@ -496,7 +498,7 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}>|null  $resolved
+     * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}>|null  $resolved
      * @return array{title: string, period_label: string, outline_html: string, canvas_html: string, block_count: int}
      */
     private function fragments(Report $report, ?array $resolved = null): array
@@ -551,7 +553,7 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}>  $resolved
+     * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}>  $resolved
      * @return array{block_id: string, version: int, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
      */
     private function editorPayloadFromResolved(Agreement $agreement, Report $report, ReportBlock $block, array $resolved): array
@@ -577,7 +579,7 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}  $block
+     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}  $block
      * @param  list<array{id: string, label: string, subtitle: ?string}>  $navMeta
      * @return array{block_id: string, version: int, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
      */
@@ -622,7 +624,7 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}  $block
+     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}  $block
      */
     private function editorHtml(array $block, Report $report): string
     {
@@ -633,10 +635,18 @@ class AgreementReportBuilderController extends Controller
             abort(404);
         }
 
-        return $views->make($editorView, [
+        $html = $views->make($editorView, [
             'block' => $block,
             'report' => $report,
         ])->render();
+
+        if (ReportPageLayout::supports($block['module'])) {
+            $html .= $views->make('reports.modules.editor.partials.page-layout', [
+                'block' => $block,
+            ])->render();
+        }
+
+        return $html;
     }
 
     private function periodLabel(Report $report): string

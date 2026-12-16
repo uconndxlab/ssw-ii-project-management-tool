@@ -19,7 +19,7 @@ class ReportPdfRenderer
     public function __construct(private ReportModuleRegistry $modules) {}
 
     /**
-     * @return list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}>
+     * @return list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}>
      */
     public function resolveBlocks(Report $report, bool $isPdf = false): array
     {
@@ -28,16 +28,20 @@ class ReportPdfRenderer
 
         foreach ($report->blocks as $index => $block) {
             $entry = $this->resolveBlockEntry($block, $context, $index === 0);
-            if ($entry !== null) {
-                $resolved[] = $entry;
+            if ($entry === null) {
+                continue;
             }
+
+            $previous = $resolved === [] ? null : $resolved[array_key_last($resolved)];
+            $entry['share_page'] = $this->effectiveSharePage($entry, $previous);
+            $resolved[] = $entry;
         }
 
         return $resolved;
     }
 
     /**
-     * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}|null
+     * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null
      */
     public function resolveBlock(Report $report, ReportBlock $block, bool $isPdf = false): ?array
     {
@@ -92,10 +96,15 @@ class ReportPdfRenderer
 
         $pages = $blocks === [] ? [null] : $blocks;
         foreach ($pages as $index => $block) {
-            $orientation = is_array($block) && $block['orientation'] === 'landscape' ? 'L' : 'P';
-            $mpdf->AddPage($orientation);
-            $isTitle = is_array($block) && $block['type'] === 'title_page';
-            $mpdf->SetHTMLFooter($isTitle ? '' : $footer);
+            $sharesPage = is_array($block) && $block['share_page'] === true;
+            if ($index === 0 || ! $sharesPage) {
+                $orientation = is_array($block) && $block['orientation'] === 'landscape' ? 'L' : 'P';
+                $mpdf->AddPage($orientation);
+                // Keep-together moves call AddPage() with no orientation, which falls back to the default.
+                $mpdf->DefOrientation = $orientation;
+                $isTitle = is_array($block) && $block['type'] === 'title_page';
+                $mpdf->SetHTMLFooter($isTitle ? '' : $footer);
+            }
             $sectionHtml = view('reports.pdf.section', [
                 'block' => $block,
                 'report' => $report,
@@ -154,7 +163,7 @@ class ReportPdfRenderer
     }
 
     /**
-     * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}|null
+     * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null
      */
     private function resolveBlockEntry(ReportBlock $block, ReportContext $context, bool $isFirst = false): ?array
     {
@@ -167,6 +176,8 @@ class ReportPdfRenderer
         }
 
         $module = $this->modules->get($block->type);
+        $layout = ReportPageLayout::sanitize($module, $block->config);
+        $context = $context->withOrientation($layout['orientation'] ?? ReportPageLayout::PORTRAIT);
         $config = $module->sanitizeConfig($block->config, $context);
         $data = $module->resolveData($config, $context);
         $subtitle = isset($data['heading']) && is_string($data['heading']) && $data['heading'] !== ''
@@ -179,8 +190,27 @@ class ReportPdfRenderer
             'module' => $module,
             'config' => $config,
             'data' => $data,
-            'orientation' => $module->orientation(),
+            'layout' => $layout,
+            'orientation' => $layout['orientation'] ?? ReportPageLayout::PORTRAIT,
+            'share_page' => false,
             'subtitle' => $subtitle,
         ];
+    }
+
+    /**
+     * @param  array{layout: array{orientation?: string, share_page?: bool}, orientation: string}  $entry
+     * @param  array{type: string, orientation: string}|null  $previous
+     */
+    private function effectiveSharePage(array $entry, ?array $previous): bool
+    {
+        if ($previous === null || ($entry['layout']['share_page'] ?? false) !== true) {
+            return false;
+        }
+
+        if ($previous['type'] === 'title_page') {
+            return false;
+        }
+
+        return $entry['orientation'] === $previous['orientation'];
     }
 }

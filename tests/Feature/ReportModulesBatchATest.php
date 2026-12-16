@@ -750,6 +750,44 @@ it('wraps a twelve month deliverable calendar into two tables', function () {
     expect(substr_count($html, '>Total</td>'))->toBe(2);
 });
 
+it('fits a twelve month deliverable calendar on one landscape table', function () {
+    $agreement = Agreement::factory()->create([
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+    ]);
+    $deliverable = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create();
+    $portrait = batchAReport($agreement, [
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-12-31',
+    ]);
+    $landscape = batchAReport($agreement, [
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-12-31',
+    ]);
+    $portrait->blocks()->create([
+        'type' => 'deliverable',
+        'config' => [
+            'deliverable_id' => $deliverable->id,
+            'orientation' => 'portrait',
+        ],
+    ]);
+    $landscape->blocks()->create([
+        'type' => 'deliverable',
+        'config' => [
+            'deliverable_id' => $deliverable->id,
+            'orientation' => 'landscape',
+        ],
+    ]);
+
+    $portraitHtml = app(ReportPdfRenderer::class)->renderHtml($portrait);
+    $landscapeHtml = app(ReportPdfRenderer::class)->renderHtml($landscape);
+
+    expect(substr_count($portraitHtml, 'class="matrix matrix-chunk"'))->toBe(2);
+    expect($portraitHtml)->toContain('width: 186mm');
+    expect(substr_count($landscapeHtml, 'class="matrix matrix-chunk"'))->toBe(1);
+    expect($landscapeHtml)->toContain('width: 250mm')->toContain('>Jan<')->toContain('>Dec<');
+});
+
 it('cleans grouped bullet lines and drops a program that is not on the agreement', function () {
     $agreement = Agreement::factory()->create();
     $program = Program::factory()->create(['name' => 'Foster Program']);

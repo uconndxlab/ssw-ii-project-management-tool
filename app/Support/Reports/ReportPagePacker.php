@@ -18,6 +18,12 @@ class ReportPagePacker
     /** Letter width minus the 14mm side margins. */
     public const CONTENT_WIDTH_MM = 187.9;
 
+    /** Landscape letter height minus the 14mm top and 18mm bottom margins. */
+    public const LANDSCAPE_PRINTABLE_HEIGHT_MM = 183.9;
+
+    /** Landscape letter width minus the 14mm side margins. */
+    public const LANDSCAPE_CONTENT_WIDTH_MM = 251.4;
+
     /** Row and heading estimates already run a few millimetres high, so a small slack still leaves about 12mm spare on a real page. */
     public const FIRST_SLACK_MM = 4.0;
 
@@ -114,16 +120,27 @@ class ReportPagePacker
         return $pages;
     }
 
+    public static function contentWidth(bool $landscape = false): float
+    {
+        return $landscape ? self::LANDSCAPE_CONTENT_WIDTH_MM : self::CONTENT_WIDTH_MM;
+    }
+
+    public static function printableHeight(bool $landscape = false): float
+    {
+        return $landscape ? self::LANDSCAPE_PRINTABLE_HEIGHT_MM : self::PRINTABLE_HEIGHT_MM;
+    }
+
     /**
      * @return array{0: float, 1: float}
      */
-    public static function contentBudgets(float $chromeMm, bool $leadsWithBanner = false): array
+    public static function contentBudgets(float $chromeMm, bool $leadsWithBanner = false, bool $landscape = false): array
     {
         $banner = $leadsWithBanner ? self::BANNER_MM : 0.0;
+        $height = self::printableHeight($landscape);
 
         return [
-            max(20.0, self::PRINTABLE_HEIGHT_MM - $chromeMm - self::FIRST_SLACK_MM - $banner),
-            max(20.0, self::PRINTABLE_HEIGHT_MM - $chromeMm - self::LATER_SLACK_MM),
+            max(20.0, $height - $chromeMm - self::FIRST_SLACK_MM - $banner),
+            max(20.0, $height - $chromeMm - self::LATER_SLACK_MM),
         ];
     }
 
@@ -164,10 +181,10 @@ class ReportPagePacker
     /**
      * Height of the shared section heading, using the longer continued form.
      */
-    public static function headingHeight(string $heading): float
+    public static function headingHeight(string $heading, bool $landscape = false): float
     {
         $text = trim($heading) === '' ? 'Section' : trim($heading);
-        $lines = self::textLines($text.' (continued) 0 of 00', self::CONTENT_WIDTH_MM - self::px(4), 15);
+        $lines = self::textLines($text.' (continued) 0 of 00', self::contentWidth($landscape) - self::px(4), 15);
 
         return self::linesHeight($lines, 15, self::px(29)) + 2.0;
     }

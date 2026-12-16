@@ -36,8 +36,18 @@
         page: landscape;
     }
 
-    .report-page--break {
-        page-break-after: always;
+    .report-page--new {
+        page-break-before: always;
+        break-before: page;
+    }
+
+    .report-keep-together {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .report-shared-section {
+        margin-top: 10mm;
     }
 
     .section-header {

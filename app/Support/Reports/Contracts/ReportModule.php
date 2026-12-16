@@ -19,6 +19,8 @@ interface ReportModule
 
     public function orientation(): string;
 
+    public function sharesPageByDefault(): bool;
+
     public function supports(Model $reportable): bool;
 
     /**

@@ -1,7 +1,7 @@
 <style>
     @page {
         size: Letter portrait;
-        margin: 14mm 14mm 16mm 14mm;
+        margin: 14mm 14mm 18mm 14mm;
 
         @bottom-left {
             content: "Agreement report";
@@ -20,7 +20,7 @@
 
     @page landscape {
         size: Letter landscape;
-        margin: 14mm 14mm 16mm 14mm;
+        margin: 14mm 14mm 18mm 14mm;
 
         @bottom-left {
             content: "Agreement report";

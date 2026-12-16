@@ -67,6 +67,11 @@ class TitlePageModule implements ReportModule
         return 'portrait';
     }
 
+    public function sharesPageByDefault(): bool
+    {
+        return false;
+    }
+
     public function supports(Model $reportable): bool
     {
         return $reportable instanceof Agreement;

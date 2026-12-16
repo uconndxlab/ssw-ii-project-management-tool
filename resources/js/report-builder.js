@@ -11,9 +11,8 @@ if (shell instanceof HTMLElement) {
     const canvasRoot = shell.querySelector('[data-report-canvas]');
     const titleEl = shell.querySelector('[data-builder-title]');
     // Letter paper and the PDF margins (14mm top, 18mm bottom), as in ReportPagePacker.
-    const SHEET_WIDTH_MM = 215.9;
     const SHEET_MARGINS_MM = 32;
-    const PRINTABLE_HEIGHT_MM = 247.4;
+    const SHEET_TOP_MM = 14;
     const blockDrawer = document.getElementById('report-block-drawer');
     const settingsModal = document.getElementById('report-settings-modal');
     const settingsDialog = window.bootstrap.Modal.getOrCreateInstance(settingsModal);
@@ -312,9 +311,10 @@ if (shell instanceof HTMLElement) {
         }
 
         const item = outlineRoot?.querySelector(`[data-outline-item="${CSS.escape(id)}"]`);
-        const sheet = canvasRoot?.querySelector(`[data-canvas-block="${CSS.escape(id)}"]`);
         item?.classList.add('is-active');
-        sheet?.classList.add('is-active');
+        canvasRoot?.querySelectorAll(`[data-canvas-block="${CSS.escape(id)}"]`).forEach((element) => {
+            element.classList.add('is-active');
+        });
         item?.querySelector('[data-outline-jump]')?.setAttribute('aria-current', 'true');
     }
 
@@ -362,7 +362,8 @@ if (shell instanceof HTMLElement) {
             return;
         }
 
-        const zoom = String(Math.min(1, Math.max(0, (canvasRoot.clientWidth - paperGutter * 2) / 816)));
+        const basis = canvasRoot.querySelector('.report-sheet--landscape') ? 1056 : 816;
+        const zoom = String(Math.min(1, Math.max(0, (canvasRoot.clientWidth - paperGutter * 2) / basis)));
         if (canvasRoot.style.getPropertyValue('--report-paper-zoom') !== zoom) {
             canvasRoot.style.setProperty('--report-paper-zoom', zoom);
         }
@@ -525,6 +526,7 @@ if (shell instanceof HTMLElement) {
         canvasRoot.querySelectorAll('.report-sheet').forEach((section) => {
             [...section.querySelectorAll(':scope > .report-paper-sheet')].forEach(splitSheet);
         });
+        packSharedSections();
 
         const sheets = [...canvasRoot.querySelectorAll('.report-paper-sheet')];
         sheets.forEach((sheet) => sheet.querySelectorAll('[data-page-footer]').forEach((node) => node.remove()));
@@ -541,12 +543,116 @@ if (shell instanceof HTMLElement) {
         });
     }
 
+    function sheetSize(sheet) {
+        if (sheet.closest('.report-sheet--landscape')) {
+            return { widthMm: 279.4, printableMm: 183.9 };
+        }
+
+        return { widthMm: 215.9, printableMm: 247.4 };
+    }
+
     // A section the server does not paginate can run past one page; the PDF flows it onto more pages.
     function sheetPageSpan(sheet) {
-        const heightMm = (sheet.offsetHeight / sheet.offsetWidth) * SHEET_WIDTH_MM;
+        const { widthMm, printableMm } = sheetSize(sheet);
+        const heightMm = (sheet.offsetWidth > 0 ? sheet.offsetHeight / sheet.offsetWidth : 0) * widthMm;
         const contentMm = heightMm - SHEET_MARGINS_MM;
 
-        return Math.max(1, Math.ceil(contentMm / PRINTABLE_HEIGHT_MM - 0.01));
+        return Math.max(1, Math.ceil(contentMm / printableMm - 0.01));
+    }
+
+    function pxToMm(sheet, px) {
+        const width = sheet.getBoundingClientRect().width;
+        if (width <= 0) {
+            return null;
+        }
+
+        return (px / width) * sheetSize(sheet).widthMm;
+    }
+
+    // Content height, in mm, sitting on the sheet's last page (top margin excluded).
+    function usedOnLastPage(sheet) {
+        const scope = sheet.querySelector(':scope > .report-paper-scope');
+        const last = scope?.lastElementChild;
+        if (!(scope instanceof HTMLElement) || !(last instanceof Element)) {
+            return null;
+        }
+
+        const used = pxToMm(sheet, last.getBoundingClientRect().bottom - scope.getBoundingClientRect().top);
+        if (used === null) {
+            return null;
+        }
+
+        return used - SHEET_TOP_MM - (sheetPageSpan(sheet) - 1) * sheetSize(sheet).printableMm;
+    }
+
+    function incomingHeight(sheet) {
+        const scope = sheet.querySelector(':scope > .report-paper-scope');
+        const first = scope?.firstElementChild;
+        const last = scope?.lastElementChild;
+        if (!(first instanceof Element) || !(last instanceof Element)) {
+            return null;
+        }
+
+        return pxToMm(sheet, last.getBoundingClientRect().bottom - first.getBoundingClientRect().top);
+    }
+
+    // Share-page sections join the previous sheet when they fit. Each refresh starts from fresh HTML.
+    function packSharedSections() {
+        if (!(canvasRoot instanceof HTMLElement)) {
+            return;
+        }
+
+        canvasRoot.querySelectorAll('.report-sheet[data-share-page]').forEach((section) => {
+            if (!(section instanceof HTMLElement)) {
+                return;
+            }
+
+            const incoming = section.querySelector(':scope > .report-paper-sheet');
+            if (!(incoming instanceof HTMLElement)) {
+                return;
+            }
+
+            const sheets = [...canvasRoot.querySelectorAll('.report-paper-sheet')];
+            const target = sheets[sheets.indexOf(incoming) - 1];
+            if (!(target instanceof HTMLElement)) {
+                return;
+            }
+
+            const id = section.dataset.canvasBlock || '';
+            if (id !== '' && target.querySelector(`.report-shared-region[data-canvas-block="${CSS.escape(id)}"]`)) {
+                return;
+            }
+
+            const used = usedOnLastPage(target);
+            const needed = incomingHeight(incoming);
+            const { printableMm } = sheetSize(target);
+            if (used === null || needed === null || (used + 10 + needed > printableMm && needed <= printableMm)) {
+                return;
+            }
+
+            const scope = incoming.querySelector(':scope > .report-paper-scope');
+            const targetScope = target.querySelector(':scope > .report-paper-scope');
+            if (!(scope instanceof HTMLElement) || !(targetScope instanceof HTMLElement)) {
+                return;
+            }
+
+            const region = document.createElement('div');
+            region.className = 'report-shared-region';
+            region.dataset.openBlock = id;
+            region.dataset.canvasBlock = id;
+            const label = section.querySelector(':scope > [data-paper-label]');
+            if (label) {
+                region.append(label.cloneNode(true));
+            }
+            while (scope.firstChild) {
+                region.append(scope.firstChild);
+            }
+            targetScope.append(region);
+            incoming.remove();
+            if (!section.querySelector(':scope > .report-paper-sheet')) {
+                section.remove();
+            }
+        });
     }
 
     function pageFooter(first, last, total, title) {
@@ -590,21 +696,47 @@ if (shell instanceof HTMLElement) {
         }
 
         const root = canvasRoot.getBoundingClientRect();
+        const regions = [...canvasRoot.querySelectorAll('.report-shared-region[data-open-block]')];
         let bestId = null;
         let bestArea = 0;
         canvasRoot.querySelectorAll('.report-paper-sheet[data-open-block]').forEach((sheet) => {
-            const box = sheet.getBoundingClientRect();
-            const top = Math.max(root.top, box.top);
-            const bottom = Math.min(root.bottom, box.bottom);
-            const left = Math.max(root.left, box.left);
-            const right = Math.min(root.right, box.right);
-            const area = bottom > top && right > left ? (bottom - top) * (right - left) : 0;
-            if (area > bestArea && sheet instanceof HTMLElement) {
+            if (!(sheet instanceof HTMLElement)) {
+                return;
+            }
+
+            let area = visibleArea(sheet, root);
+            regions.forEach((region) => {
+                if (sheet.contains(region)) {
+                    area -= visibleArea(region, root);
+                }
+            });
+            if (area > bestArea) {
                 bestArea = area;
                 bestId = sheet.dataset.openBlock || null;
             }
         });
+        regions.forEach((region) => {
+            if (!(region instanceof HTMLElement)) {
+                return;
+            }
+
+            const area = visibleArea(region, root);
+            if (area > bestArea) {
+                bestArea = area;
+                bestId = region.dataset.openBlock || null;
+            }
+        });
         markInView(bestId);
+    }
+
+    function visibleArea(element, root) {
+        const box = element.getBoundingClientRect();
+        const top = Math.max(root.top, box.top);
+        const bottom = Math.min(root.bottom, box.bottom);
+        const left = Math.max(root.left, box.left);
+        const right = Math.min(root.right, box.right);
+
+        return bottom > top && right > left ? (bottom - top) * (right - left) : 0;
     }
 
     let scrollFrame = 0;
@@ -633,14 +765,14 @@ if (shell instanceof HTMLElement) {
             return;
         }
 
-        const sheets = [...canvasRoot.querySelectorAll('.report-paper-sheet[data-open-block]')];
+        const watched = [...canvasRoot.querySelectorAll('.report-paper-sheet[data-open-block], .report-shared-region[data-open-block]')];
         scrollSpy = new IntersectionObserver(() => {
             pickInView();
         }, {
             root: canvasRoot,
             threshold: [0, 0.25, 0.5, 0.75, 1],
         });
-        sheets.forEach((sheet) => scrollSpy.observe(sheet));
+        watched.forEach((element) => scrollSpy.observe(element));
         canvasRoot.addEventListener('scroll', onCanvasScroll, { passive: true });
         pickInView();
     }

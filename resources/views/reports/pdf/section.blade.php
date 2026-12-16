@@ -1,22 +1,24 @@
 @if ($isFirst && (! is_array($block) || ($block['type'] ?? null) !== 'title_page'))
-    <header class="report-banner">
-        <p class="report-kicker">Agreement report</p>
-        <h1 class="report-title">{{ $report->title }}</h1>
-        @if ($report->period_start || $report->period_end)
-            <p class="report-period">
-                @if ($report->period_start)
-                    {{ $report->period_start->format('F j, Y') }}
-                @endif
-                @if ($report->period_start && $report->period_end)
-                    to
-                @endif
-                @if ($report->period_end)
-                    {{ $report->period_end->format('F j, Y') }}
-                @endif
-            </p>
-        @endif
-    </header>
+    @include('reports.pdf.banner', ['report' => $report])
 @endif
 @if (is_array($block))
-    @include($block['module']->printView(), ['block' => $block, 'report' => $report])
+    @php
+        $pages = $block['data']['pages'] ?? null;
+        $paginatesItself = is_array($pages) && $pages !== [];
+        $sharePage = ($block['share_page'] ?? false) === true;
+    @endphp
+    @if ($sharePage)
+        {{-- The gap sits outside the kept-together block, so mPDF measures only the section itself. --}}
+        <div class="report-shared-section">
+            @if ($paginatesItself)
+                @include($block['module']->printView(), ['block' => $block, 'report' => $report])
+            @else
+                <div class="report-keep-together">
+                    @include($block['module']->printView(), ['block' => $block, 'report' => $report])
+                </div>
+            @endif
+        </div>
+    @else
+        @include($block['module']->printView(), ['block' => $block, 'report' => $report])
+    @endif
 @endif

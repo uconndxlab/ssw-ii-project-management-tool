@@ -764,6 +764,36 @@ it('keeps a contact list of short one-line rows on a single page', function () {
     expect($data['pages'])->toHaveCount(1);
 });
 
+it('splits a contact list of short rows onto two landscape pages', function () {
+    $agreement = Agreement::factory()->create();
+    $family = ContactFamily::factory()->create(['name' => 'Families']);
+    $type = ActivityType::factory()->create(['name' => 'Coaching', 'contact_family_id' => $family->id]);
+    foreach (range(1, 25) as $day) {
+        batchBActivity($agreement, $type, sprintf('2026-05-%02d', $day), []);
+    }
+
+    $portraitReport = batchBReport($agreement);
+    $landscapeReport = batchBReport($agreement);
+    $portraitReport->blocks()->createMany([
+        ['type' => 'title_page', 'config' => []],
+        ['type' => 'contact_list', 'config' => ['orientation' => 'portrait']],
+    ]);
+    $landscapeReport->blocks()->createMany([
+        ['type' => 'title_page', 'config' => []],
+        ['type' => 'contact_list', 'config' => ['orientation' => 'landscape']],
+    ]);
+    $renderer = app(ReportPdfRenderer::class);
+
+    $portrait = collect($renderer->resolveBlocks($portraitReport))->firstWhere('type', 'contact_list');
+    $landscape = collect($renderer->resolveBlocks($landscapeReport))->firstWhere('type', 'contact_list');
+
+    expect($portrait['data']['pages'])->toHaveCount(1);
+    expect(collect($portrait['data']['pages'])->flatten(1))->toHaveCount(25);
+    expect($landscape['data']['pages'])->toHaveCount(2);
+    expect(collect($landscape['data']['pages'])->flatten(1))->toHaveCount(25);
+    expect(count($landscape['data']['pages'][0]))->toBeLessThan(25);
+});
+
 it('keeps each contact detail entry on one page and repeats the heading', function () {
     $agreement = Agreement::factory()->create();
     $type = ActivityType::factory()->create(['name' => 'Coaching']);

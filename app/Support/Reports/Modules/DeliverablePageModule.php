@@ -50,6 +50,11 @@ class DeliverablePageModule implements ReportModule
         return 'portrait';
     }
 
+    public function sharesPageByDefault(): bool
+    {
+        return true;
+    }
+
     public function supports(Model $reportable): bool
     {
         return $reportable instanceof Agreement;

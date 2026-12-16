@@ -368,6 +368,61 @@ it('returns the section editor and stores only sanitized settings', function () 
     expect($this->report->fresh()->updated_by_user_id)->toBe($this->admin->id);
 });
 
+it('stores posted page orientation and sharing on a section', function (string $sharePage, bool $stored) {
+    $block = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
+
+    $this->actingAs($this->admin)->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block->id]), [
+        'version' => $block->refresh()->version,
+        'config' => [
+            'orientation' => 'landscape',
+            'share_page' => $sharePage,
+            'injected' => true,
+        ],
+    ])->assertOk();
+
+    $config = $block->fresh()->config;
+
+    expect($config['orientation'])->toBe('landscape')
+        ->and($config['share_page'])->toBe($stored);
+    expect($config)->not->toHaveKey('injected');
+})->with([
+    'shared' => ['1', true],
+    'separate' => ['0', false],
+]);
+
+it('previews the report banner only when the report does not open with a title page', function () {
+    $edit = route('agreements.report-builder.edit', [$this->agreement, $this->report]);
+    $this->actingAs($this->admin)->get($edit)->assertOk()->assertDontSee('<header class="report-banner">', false);
+
+    $this->titleBlock->delete();
+    ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
+
+    $this->actingAs($this->admin)->get($edit)->assertOk()->assertSee('<header class="report-banner">', false);
+});
+
+it('shows page layout on a deliverable and hides it on the title page', function () {
+    $deliverable = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
+
+    $deliverableHtml = $this->actingAs($this->admin)
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $deliverable->id]))
+        ->assertOk()
+        ->json('editor_html');
+
+    expect($deliverableHtml)
+        ->toContain('Page layout')
+        ->toContain('Share page with previous section')
+        ->toContain('value="portrait" checked')
+        ->toMatch('/id="'.preg_quote($deliverable->id, '/').'-share-page"[^>]*checked/')
+        ->not->toContain('value="landscape" checked');
+
+    $titleHtml = $this->actingAs($this->admin)
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $this->titleBlock->id]))
+        ->assertOk()
+        ->json('editor_html');
+
+    expect($titleHtml)->not->toContain('Page layout');
+});
+
 it('returns 409 for a stale section without overwriting its settings', function () {
     $this->titleBlock->config = ['agreement_title' => 'Latest title'];
     $this->titleBlock->version = 2;

@@ -55,6 +55,11 @@ class CertificationProgressModule implements ReportModule
         return 'portrait';
     }
 
+    public function sharesPageByDefault(): bool
+    {
+        return false;
+    }
+
     public function supports(Model $reportable): bool
     {
         return $reportable instanceof Agreement;
@@ -216,7 +221,7 @@ class CertificationProgressModule implements ReportModule
                 default => 'No certification requirements in this report.',
             },
             'candidate_bands' => $bands,
-            'pages' => $this->packBands($bands, $footnotes, $heading, $context->leadsWithBanner),
+            'pages' => $this->packBands($bands, $footnotes, $heading, $context->leadsWithBanner, $context->isLandscape()),
             'footnotes' => $footnotes,
         ];
     }
@@ -554,19 +559,19 @@ class CertificationProgressModule implements ReportModule
      * @param  list<string>  $footnotes
      * @return list<list<array{candidates: list<array{id: int, name: string}>, sections: list<array{heading: string, rows: list<array{label: string, cert: string, recert: string, cells: list<array{not_enrolled: bool, prev: int, q1: int, q2: int, q3: int, q4: int, total: int, percent: int|null}>}>}>}>>
      */
-    private function packBands(array $bands, array $footnotes, string $heading, bool $leadsWithBanner): array
+    private function packBands(array $bands, array $footnotes, string $heading, bool $leadsWithBanner, bool $landscape): array
     {
         $heights = [];
         $last = array_key_last($bands);
         foreach ($bands as $index => $band) {
-            $height = $this->bandHeight($band);
+            $height = $this->bandHeight($band, $landscape);
             if ($index === $last) {
-                $height += $this->footnoteHeight($footnotes);
+                $height += $this->footnoteHeight($footnotes, $landscape);
             }
             $heights[] = $height;
         }
 
-        [$first, $later] = ReportPagePacker::contentBudgets(ReportPagePacker::headingHeight($heading), $leadsWithBanner);
+        [$first, $later] = ReportPagePacker::contentBudgets(ReportPagePacker::headingHeight($heading, $landscape), $leadsWithBanner, $landscape);
 
         return ReportPagePacker::chunk($bands, $heights, $first, $later);
     }
@@ -574,9 +579,9 @@ class CertificationProgressModule implements ReportModule
     /**
      * @param  array{candidates: list<array{id: int, name: string}>, sections: list<array{heading: string, rows: list<array{label: string, cert: string, recert: string, cells: list<mixed>}>}>}  $band
      */
-    private function bandHeight(array $band): float
+    private function bandHeight(array $band, bool $landscape): float
     {
-        $nameWidth = $this->candidateNameWidth(count($band['candidates']));
+        $nameWidth = $this->candidateNameWidth(count($band['candidates']), $landscape);
         $labelWidth = 36.0;
         $headerLines = 1;
         foreach ($band['candidates'] as $candidate) {
@@ -588,7 +593,7 @@ class CertificationProgressModule implements ReportModule
 
         foreach ($band['sections'] as $section) {
             $height += ReportPagePacker::linesHeight(
-                ReportPagePacker::textLines($section['heading'], ReportPagePacker::CONTENT_WIDTH_MM - 8, 7),
+                ReportPagePacker::textLines($section['heading'], ReportPagePacker::contentWidth($landscape) - 8, 7),
                 7,
                 ReportPagePacker::px(6),
             );
@@ -602,9 +607,9 @@ class CertificationProgressModule implements ReportModule
         return $height + 3.0;
     }
 
-    private function candidateNameWidth(int $candidates): float
+    private function candidateNameWidth(int $candidates, bool $landscape): float
     {
-        $remaining = max(24.0, ReportPagePacker::CONTENT_WIDTH_MM - 78.0);
+        $remaining = max(24.0, ReportPagePacker::contentWidth($landscape) - 78.0);
 
         return max(16.0, ($remaining / max(1, $candidates)) - 4.0);
     }
@@ -612,12 +617,12 @@ class CertificationProgressModule implements ReportModule
     /**
      * @param  list<string>  $footnotes
      */
-    private function footnoteHeight(array $footnotes): float
+    private function footnoteHeight(array $footnotes, bool $landscape): float
     {
         $height = 2.0;
         foreach ($footnotes as $note) {
             $height += ReportPagePacker::linesHeight(
-                ReportPagePacker::textLines($note, ReportPagePacker::CONTENT_WIDTH_MM - 4, 8),
+                ReportPagePacker::textLines($note, ReportPagePacker::contentWidth($landscape) - 4, 8),
                 8,
                 ReportPagePacker::px(8),
             );
