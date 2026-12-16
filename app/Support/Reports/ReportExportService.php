@@ -7,9 +7,11 @@ use App\Enums\ReportStatus;
 use App\Enums\ReportType;
 use App\Models\Agreement;
 use App\Models\Report;
+use App\Models\ReportBlock;
 use App\Models\ReportRequest;
 use App\Models\User;
 use App\Services\PrivateFileService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -42,7 +44,11 @@ class ReportExportService
                 'period_start' => $report->period_start?->toDateString(),
                 'period_end' => $report->period_end?->toDateString(),
                 'settings' => $report->effectiveSettings(),
-                'blocks' => $report->blocks(),
+                'blocks' => $report->blocks->map(fn (ReportBlock $block): array => [
+                    'id' => $block->id,
+                    'type' => $block->type,
+                    'config' => $block->config,
+                ])->values()->all(),
             ],
             'file_path' => $path,
             'original_filename' => $filename,
@@ -51,18 +57,25 @@ class ReportExportService
 
     public function duplicateFromReport(Report $source, User $actor): Report
     {
-        return Report::query()->create([
-            'reportable_type' => $source->reportable_type,
-            'reportable_id' => $source->reportable_id,
-            'title' => $this->copyTitle($source->reportable_type, $source->reportable_id, $source->title),
-            'status' => ReportStatus::Draft,
-            'period_start' => $source->period_start,
-            'period_end' => $source->period_end,
-            'settings_json' => $source->settings_json,
-            'blocks_json' => $this->withFreshBlockIds($source->blocks()),
-            'created_by_user_id' => $actor->id,
-            'updated_by_user_id' => $actor->id,
-        ]);
+        return DB::transaction(function () use ($source, $actor): Report {
+            $copy = Report::query()->create([
+                'reportable_type' => $source->reportable_type,
+                'reportable_id' => $source->reportable_id,
+                'title' => $this->copyTitle($source->reportable_type, $source->reportable_id, $source->title),
+                'status' => ReportStatus::Draft,
+                'period_start' => $source->period_start,
+                'period_end' => $source->period_end,
+                'settings_json' => $source->settings_json,
+                'created_by_user_id' => $actor->id,
+                'updated_by_user_id' => $actor->id,
+            ]);
+            $copy->blocks()->createMany($source->blocks->map(fn (ReportBlock $block): array => [
+                'type' => $block->type,
+                'config' => $block->config,
+            ]));
+
+            return $copy;
+        });
     }
 
     public function duplicateFromExport(ReportRequest $source, User $actor): Report
@@ -77,18 +90,22 @@ class ReportExportService
         $title = $snapshot['title'] ?? null;
         $settings = $snapshot['settings'] ?? null;
 
-        return Report::query()->create([
-            'reportable_type' => $agreement->getMorphClass(),
-            'reportable_id' => $agreement->getKey(),
-            'title' => $this->copyTitle($agreement->getMorphClass(), $agreement->getKey(), is_string($title) && $title !== '' ? $title : $agreement->name),
-            'status' => ReportStatus::Draft,
-            'period_start' => $this->snapshotDate($snapshot['period_start'] ?? null),
-            'period_end' => $this->snapshotDate($snapshot['period_end'] ?? null),
-            'settings_json' => is_array($settings) ? $settings : Report::defaultSettings(),
-            'blocks_json' => $this->withFreshBlockIds($this->snapshotBlocks($snapshot)),
-            'created_by_user_id' => $actor->id,
-            'updated_by_user_id' => $actor->id,
-        ]);
+        return DB::transaction(function () use ($agreement, $snapshot, $title, $settings, $actor): Report {
+            $copy = Report::query()->create([
+                'reportable_type' => $agreement->getMorphClass(),
+                'reportable_id' => $agreement->getKey(),
+                'title' => $this->copyTitle($agreement->getMorphClass(), $agreement->getKey(), is_string($title) && $title !== '' ? $title : $agreement->name),
+                'status' => ReportStatus::Draft,
+                'period_start' => $this->snapshotDate($snapshot['period_start'] ?? null),
+                'period_end' => $this->snapshotDate($snapshot['period_end'] ?? null),
+                'settings_json' => is_array($settings) ? $settings : Report::defaultSettings(),
+                'created_by_user_id' => $actor->id,
+                'updated_by_user_id' => $actor->id,
+            ]);
+            $copy->blocks()->createMany($this->snapshotBlocks($snapshot));
+
+            return $copy;
+        });
     }
 
     /**
@@ -113,35 +130,30 @@ class ReportExportService
 
     /**
      * @param  array<string, mixed>  $snapshot
-     * @return list<array{id: string, type: string, config: array<string, mixed>}>
+     * @return list<array{type: string, config: array<string, mixed>}>
      */
     private function snapshotBlocks(array $snapshot): array
     {
-        $blocks = $snapshot['blocks'] ?? [];
-        $report = new Report;
-        $report->blocks_json = is_array($blocks) ? $blocks : [];
+        $entries = $snapshot['blocks'] ?? [];
+        $blocks = [];
 
-        return $report->blocks();
+        foreach (is_array($entries) ? $entries : [] as $entry) {
+            if (! is_array($entry) || ! is_string($entry['type'] ?? null) || $entry['type'] === '') {
+                continue;
+            }
+
+            /** @var array<string, mixed> $config */
+            $config = is_array($entry['config'] ?? null)
+                ? array_filter($entry['config'], 'is_string', ARRAY_FILTER_USE_KEY)
+                : [];
+            $blocks[] = ['type' => $entry['type'], 'config' => $config];
+        }
+
+        return $blocks;
     }
 
     private function snapshotDate(mixed $value): ?string
     {
         return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    /**
-     * @param  list<array{id: string, type: string, config: array<string, mixed>}>  $blocks
-     * @return list<array{id: string, type: string, config: array<string, mixed>}>
-     */
-    private function withFreshBlockIds(array $blocks): array
-    {
-        $copies = [];
-
-        foreach ($blocks as $block) {
-            $block['id'] = (string) Str::uuid();
-            $copies[] = $block;
-        }
-
-        return $copies;
     }
 }

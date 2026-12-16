@@ -607,7 +607,7 @@ if (shell instanceof HTMLElement) {
     }
 
     async function persistOrder(ids) {
-        // Section edits and the new order both rewrite blocks_json, so the edit must land first.
+        // Edits and reorders write separate rows, but both responses redraw the preview, so the edit lands first.
         if (!(await flushPending())) {
             return;
         }

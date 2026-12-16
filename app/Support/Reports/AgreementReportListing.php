@@ -30,6 +30,7 @@ final class AgreementReportListing
 
         $reports = $agreement->reports()
             ->with(['createdBy', 'updatedBy'])
+            ->withCount('blocks')
             ->get();
 
         $reportIds = $reports->modelKeys();

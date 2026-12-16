@@ -99,7 +99,7 @@
                             $actionKey = 'report-draft-'.$report->id;
                             $exports = $reportExports->get($report->id, collect());
                             $latestExport = $exports->first();
-                            $sectionCount = count($report->blocks());
+                            $sectionCount = $report->blocks_count;
                             $periodDates = array_values(array_filter([
                                 $report->period_start?->format('M j, Y'),
                                 $report->period_end?->format('M j, Y'),

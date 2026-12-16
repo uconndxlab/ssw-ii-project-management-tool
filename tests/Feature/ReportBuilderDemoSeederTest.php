@@ -6,6 +6,7 @@ use App\Models\Certificate;
 use App\Models\DeliverableContribution;
 use App\Models\Program;
 use App\Models\Report;
+use App\Models\ReportBlock;
 use App\Models\User;
 use App\Support\Reports\ReportPdfRenderer;
 use Database\Seeders\ReportBuilderDemoSeeder;
@@ -33,9 +34,11 @@ it('preserves existing work and reuses the two demo drafts and their immutable e
     expect($agreement->activities()->count())->toBe(36);
     expect($agreement->activities()->whereYear('engagement_date', 2025)->count())->toBe(4);
     expect($agreement->reports()->count())->toBe(2);
-    expect($blank->blocks())->toBe([]);
+    expect($blank->blocks)->toBeEmpty();
     expect($export->report_id)->toBe($full->id);
-    expect($export->snapshot_json['blocks'])->toEqual($full->blocks());
+    expect($export->snapshot_json['blocks'])->toEqual(
+        $full->blocks->map(fn (ReportBlock $block): array => $block->only('id', 'type', 'config'))->all()
+    );
     $disk->assertExists($export->file_path);
     $originalPdf = $disk->get($export->file_path);
     expect($originalPdf)->toStartWith('%PDF');
@@ -47,16 +50,16 @@ it('preserves existing work and reuses the two demo drafts and their immutable e
         'agreement_activity_histories', 'deliverable_contributions', 'user_certification_duties',
         'certification_candidates', 'agreement_certification_candidates', 'certificates', 'certification_instruments',
         'certificate_requirements', 'certification_roles', 'certificate_enrollments', 'activity_certification_candidates',
-        'certification_instrument_submissions', 'certificate_attestations', 'reports', 'report_requests',
+        'certification_instrument_submissions', 'certificate_attestations', 'reports', 'report_blocks', 'report_requests',
     ])->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])->all();
 
     // A scratchpad can already contain a client's work when the seeder runs again.
-    $blank->update(['blocks_json' => [$full->blocks()[0]]]);
+    $saved = $blank->blocks()->create($full->blocks[0]->only('type', 'config'));
     $before = $counts();
     $this->seed(ReportBuilderDemoSeeder::class);
 
     expect($counts())->toBe($before);
-    expect($blank->fresh()->blocks())->toBe([$full->blocks()[0]]);
+    expect($blank->fresh()->blocks->sole()->only('id', 'type', 'config'))->toBe($saved->only('id', 'type', 'config'));
     expect($export->fresh()->snapshot_json)->toBe($export->snapshot_json);
     expect($disk->allFiles())->toBe([$export->file_path]);
     expect($disk->get($export->file_path))->toBe($originalPdf);
@@ -152,6 +155,6 @@ it('renders every module from real demo evidence into a portrait PDF', function 
     expect(preg_match_all('~/Type\s*/Page\b~', $binary))->toBeGreaterThanOrEqual(9);
 
     $report->settings_json = ['exclude_cancelled' => false, 'exclude_internal_only' => false, 'exclude_not_yet_complete' => false];
-    $contactBlock = $blocks->firstWhere('type', 'contact_list');
-    expect($renderer->resolveBlock($report, $contactBlock['id'])['data']['rows'])->toHaveCount(32);
+    $contactBlock = $report->blocks->firstWhere('type', 'contact_list');
+    expect($renderer->resolveBlock($report, $contactBlock)['data']['rows'])->toHaveCount(32);
 });

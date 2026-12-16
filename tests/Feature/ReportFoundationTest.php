@@ -51,27 +51,31 @@ it('stores a draft report on an agreement', function () {
     expect($agreement->reports()->whereKey($report->id)->exists())->toBeTrue();
 });
 
-it('normalizes saved blocks down to id, type, and config', function () {
-    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
-        'blocks_json' => [
-            'nope',
-            ['config' => ['body' => 'Missing type']],
-            ['id' => 'keep-me', 'type' => 'summary', 'config' => ['body' => 'Hi'], 'injected' => true],
-            ['type' => 'notes', 'config' => ['body' => 'New']],
+it('normalizes untyped snapshot blocks when creating a draft', function () {
+    $export = ReportRequest::factory()->create([
+        'snapshot_json' => [
+            'blocks' => [
+                'nope',
+                ['config' => ['body' => 'Missing type']],
+                ['type' => ''],
+                ['type' => 42],
+                ['id' => 'old-id', 'type' => 'summary', 'config' => ['body' => 'Hi', 0 => 'ignore'], 'injected' => true],
+                ['type' => 'notes', 'config' => ['body' => 'New']],
+                ['type' => 'title_page', 'config' => 'invalid'],
+            ],
         ],
     ]);
 
-    $blocks = $report->blocks();
+    $report = app(ReportExportService::class)->duplicateFromExport($export, createSystemAdmin());
+    $blocks = $report->blocks;
 
-    expect($blocks)->toHaveCount(2);
-    expect($blocks[0])->toBe([
-        'id' => 'keep-me',
-        'type' => 'summary',
-        'config' => ['body' => 'Hi'],
-    ]);
-    expect($blocks[1]['type'])->toBe('notes');
-    expect($blocks[1]['id'])->toBeUuid();
-    expect(array_keys($blocks[1]))->toBe(['id', 'type', 'config']);
+    expect($blocks->pluck('type')->all())->toBe(['summary', 'notes', 'title_page']);
+    expect($blocks[0]->id)->toBeUuid()->not->toBe('old-id');
+    expect($blocks[0]->config)->toBe(['body' => 'Hi']);
+    expect($blocks[0]->getAttributes())->not->toHaveKey('injected');
+    expect($blocks[1]->id)->toBeUuid();
+    expect($blocks[1]->config)->toBe(['body' => 'New']);
+    expect($blocks[2]->config)->toBe([]);
 });
 
 it('keeps only the known report settings and casts them to bool', function () {
@@ -258,7 +262,8 @@ it('builds starter blocks in registration order for modules that fit the record'
         'notes',
     ]);
     $zeta = collect($blocks)->firstWhere('type', 'zeta');
-    expect($zeta['id'])->toBeUuid();
+    expect($zeta)->not->toHaveKey('id');
+    expect($report->blocks()->create($zeta)->id)->toBeUuid();
     expect($zeta['config'])->toBe(['body' => 'Summary']);
     expect(app(ReportModuleRegistry::class)->has('zeta'))->toBeTrue();
 });
@@ -272,17 +277,17 @@ it('sanitizes a new block and rejects an unknown module', function () {
 
     expect($block['type'])->toBe('summary');
     expect($block['config'])->toBe(['body' => 'Hello']);
-    expect($block['id'])->toBeUuid();
+    expect($block)->not->toHaveKey('id');
+    expect($context->report->blocks()->create($block)->id)->toBeUuid();
     expect(fn () => $registry->get('missing'))->toThrow(InvalidArgumentException::class);
 });
 
 it('resolves registered blocks and marks pdf rendering', function () {
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary'));
-    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
-        'blocks_json' => [
-            ['id' => 'block-1', 'type' => 'summary', 'config' => ['body' => 'Hello']],
-            ['id' => 'ghost', 'type' => 'ghost', 'config' => ['body' => 'GHOST-MARKER']],
-        ],
+    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create();
+    $created = $report->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => 'Hello']],
+        ['type' => 'ghost', 'config' => ['body' => 'GHOST-MARKER']],
     ]);
     $renderer = app(ReportPdfRenderer::class);
 
@@ -290,7 +295,7 @@ it('resolves registered blocks and marks pdf rendering', function () {
     $forScreen = $renderer->resolveBlocks($report, false);
 
     expect($forPdf)->toHaveCount(1);
-    expect($forPdf[0]['id'])->toBe('block-1');
+    expect($forPdf[0]['id'])->toBe($created[0]->id);
     expect($forPdf[0]['data'])->toBe(['body' => 'Hello', 'pdf' => true]);
     expect($forScreen[0]['data']['pdf'])->toBeFalse();
 });
@@ -299,10 +304,10 @@ it('escapes report text and lays out landscape pages', function () {
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', moduleOrientation: 'landscape'));
     $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
         'title' => "<script>alert('xss')</script>",
-        'blocks_json' => [
-            ['id' => 'block-1', 'type' => 'summary', 'config' => ['body' => "<script>alert('xss')</script>"]],
-            ['id' => 'ghost', 'type' => 'ghost', 'config' => ['body' => 'GHOST-MARKER']],
-        ],
+    ]);
+    $report->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => "<script>alert('xss')</script>"]],
+        ['type' => 'ghost', 'config' => ['body' => 'GHOST-MARKER']],
     ]);
 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
@@ -315,10 +320,8 @@ it('renders an mpdf document', function () {
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary'));
     $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
         'title' => 'Printable',
-        'blocks_json' => [
-            ['id' => 'block-1', 'type' => 'summary', 'config' => ['body' => 'Hello']],
-        ],
     ]);
+    $report->blocks()->create(['type' => 'summary', 'config' => ['body' => 'Hello']]);
 
     $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
 
@@ -330,10 +333,10 @@ it('renders mixed portrait and landscape pages with footers in mpdf without blan
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('landscape_block', moduleOrientation: 'landscape'));
     $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
         'title' => 'Orientation check',
-        'blocks_json' => [
-            ['id' => 'block-p', 'type' => 'portrait_block', 'config' => ['body' => 'Portrait body']],
-            ['id' => 'block-l', 'type' => 'landscape_block', 'config' => ['body' => 'Landscape body']],
-        ],
+    ]);
+    $report->blocks()->createMany([
+        ['type' => 'portrait_block', 'config' => ['body' => 'Portrait body']],
+        ['type' => 'landscape_block', 'config' => ['body' => 'Landscape body']],
     ]);
 
     $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
@@ -349,10 +352,10 @@ it('counts the title page and leaves the footer off that page', function () {
     $agreement = Agreement::factory()->create(['name' => 'Footer Agreement']);
     $report = Report::factory()->forAgreement($agreement)->create([
         'title' => 'Footer check',
-        'blocks_json' => [
-            ['id' => 'block-title', 'type' => 'title_page', 'config' => []],
-            ['id' => 'block-body', 'type' => 'portrait_block', 'config' => ['body' => 'Body after the cover']],
-        ],
+    ]);
+    $report->blocks()->createMany([
+        ['type' => 'title_page', 'config' => []],
+        ['type' => 'portrait_block', 'config' => ['body' => 'Body after the cover']],
     ]);
 
     $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
@@ -415,17 +418,15 @@ it('stores an immutable pdf snapshot that survives the draft', function () {
             'exclude_cancelled' => true,
             'exclude_not_yet_complete' => true,
         ],
-        'blocks_json' => [
-            ['id' => 'block-1', 'type' => 'summary', 'config' => ['body' => 'Frozen']],
-        ],
         'created_by_user_id' => $actor->id,
         'updated_by_user_id' => $actor->id,
     ]);
+    $original = $report->blocks()->create(['type' => 'summary', 'config' => ['body' => 'Frozen']]);
 
     $request = app(ReportExportService::class)->export($report, $actor);
+    $report->blocks()->delete();
     $report->update([
         'title' => 'Changed',
-        'blocks_json' => [],
         'settings_json' => Report::defaultSettings(),
     ]);
     $request->refresh();
@@ -446,7 +447,7 @@ it('stores an immutable pdf snapshot that survives the draft', function () {
             'exclude_not_yet_complete' => true,
         ],
         'blocks' => [
-            ['id' => 'block-1', 'type' => 'summary', 'config' => ['body' => 'Frozen']],
+            ['id' => $original->id, 'type' => 'summary', 'config' => ['body' => 'Frozen']],
         ],
     ]);
     expect($request->file_path)->toStartWith('agreement-reports/')->toEndWith('.pdf');
@@ -469,10 +470,10 @@ it('copies a draft onto a new report with fresh block ids', function () {
         'period_start' => '2026-01-01',
         'period_end' => '2026-03-31',
         'settings_json' => ['exclude_cancelled' => false],
-        'blocks_json' => [
-            ['id' => 'block-1', 'type' => 'summary', 'config' => ['body' => 'Keep']],
-            ['id' => 'block-2', 'type' => 'notes', 'config' => ['body' => 'Also']],
-        ],
+    ]);
+    $sourceBlocks = $source->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => 'Keep']],
+        ['type' => 'notes', 'config' => ['body' => 'Also']],
     ]);
 
     $copy = app(ReportExportService::class)->duplicateFromReport($source, $actor);
@@ -488,12 +489,12 @@ it('copies a draft onto a new report with fresh block ids', function () {
     expect($copy->settings_json)->toBe(['exclude_cancelled' => false]);
     expect($copy->created_by_user_id)->toBe($actor->id);
     expect($copy->updated_by_user_id)->toBe($actor->id);
-    expect(array_column($copy->blocks(), 'type'))->toBe(['summary', 'notes']);
-    expect($copy->blocks()[0]['config'])->toBe(['body' => 'Keep']);
-    expect($copy->blocks()[0]['id'])->toBeUuid()->not->toBe('block-1');
-    expect($copy->blocks()[1]['id'])->toBeUuid()->not->toBe('block-2');
+    expect($copy->blocks->pluck('type')->all())->toBe(['summary', 'notes']);
+    expect($copy->blocks[0]->config)->toBe(['body' => 'Keep']);
+    expect($copy->blocks[0]->id)->toBeUuid()->not->toBe($sourceBlocks[0]->id);
+    expect($copy->blocks[1]->id)->toBeUuid()->not->toBe($sourceBlocks[1]->id);
     expect($source->title)->toBe('Texas Summary');
-    expect($source->blocks()[0]['id'])->toBe('block-1');
+    expect($source->blocks[0]->id)->toBe($sourceBlocks[0]->id);
 });
 
 it('builds a draft from an export snapshot instead of the live report', function () {
@@ -501,10 +502,8 @@ it('builds a draft from an export snapshot instead of the live report', function
     $actor = createSystemAdmin();
     $live = Report::factory()->forAgreement($agreement)->create([
         'title' => 'Changed live report',
-        'blocks_json' => [
-            ['id' => 'live-block', 'type' => 'other', 'config' => ['body' => 'Live']],
-        ],
     ]);
+    $live->blocks()->create(['type' => 'other', 'config' => ['body' => 'Live']]);
     $request = ReportRequest::factory()->create([
         'agreement_id' => $agreement->id,
         'report_id' => $live->id,
@@ -536,10 +535,10 @@ it('builds a draft from an export snapshot instead of the live report', function
         'exclude_cancelled' => true,
         'exclude_not_yet_complete' => true,
     ]);
-    expect($copy->blocks()[0]['type'])->toBe('summary');
-    expect($copy->blocks()[0]['config'])->toBe(['body' => 'Frozen']);
-    expect($copy->blocks()[0]['id'])->toBeUuid()->not->toBe('block-1');
-    expect(array_keys($copy->blocks()[0]))->toBe(['id', 'type', 'config']);
+    expect($copy->blocks[0]->type)->toBe('summary');
+    expect($copy->blocks[0]->config)->toBe(['body' => 'Frozen']);
+    expect($copy->blocks[0]->id)->toBeUuid()->not->toBe('block-1');
+    expect($copy->blocks[0]->getAttributes())->not->toHaveKey('injected');
     expect($copy->created_by_user_id)->toBe($actor->id);
     expect($copy->updated_by_user_id)->toBe($actor->id);
     expect($live->fresh()?->title)->toBe('Changed live report');

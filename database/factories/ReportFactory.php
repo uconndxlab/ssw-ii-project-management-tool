@@ -28,7 +28,6 @@ class ReportFactory extends Factory
             'period_start' => null,
             'period_end' => null,
             'settings_json' => null,
-            'blocks_json' => null,
             'created_by_user_id' => User::factory(),
             'updated_by_user_id' => fn (array $attributes) => $attributes['created_by_user_id'],
         ];

@@ -65,9 +65,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/agreements/{agreement}/report-builder/{report}/starter', [AgreementReportBuilderController::class, 'applyStarter'])->name('agreements.report-builder.starter');
     Route::post('/agreements/{agreement}/report-builder/{report}/blocks', [AgreementReportBuilderController::class, 'addBlock'])->name('agreements.report-builder.blocks.store');
     Route::post('/agreements/{agreement}/report-builder/{report}/blocks/reorder', [AgreementReportBuilderController::class, 'reorderBlocks'])->name('agreements.report-builder.blocks.reorder');
-    Route::get('/agreements/{agreement}/report-builder/{report}/blocks/{blockId}/editor', [AgreementReportBuilderController::class, 'editBlock'])->name('agreements.report-builder.blocks.edit');
-    Route::put('/agreements/{agreement}/report-builder/{report}/blocks/{blockId}', [AgreementReportBuilderController::class, 'updateBlock'])->name('agreements.report-builder.blocks.update');
-    Route::delete('/agreements/{agreement}/report-builder/{report}/blocks/{blockId}', [AgreementReportBuilderController::class, 'destroyBlock'])->name('agreements.report-builder.blocks.destroy');
+    Route::get('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}/editor', [AgreementReportBuilderController::class, 'editBlock'])->name('agreements.report-builder.blocks.edit');
+    Route::put('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}', [AgreementReportBuilderController::class, 'updateBlock'])->name('agreements.report-builder.blocks.update');
+    Route::delete('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}', [AgreementReportBuilderController::class, 'destroyBlock'])->name('agreements.report-builder.blocks.destroy');
     Route::post('/agreements/{agreement}/report-builder/{report}/duplicate', [AgreementReportBuilderController::class, 'duplicate'])->name('agreements.report-builder.duplicate');
     Route::delete('/agreements/{agreement}/report-builder/{report}', [AgreementReportBuilderController::class, 'destroy'])->name('agreements.report-builder.destroy');
     Route::post('/agreements/{agreement}/report-builder/{report}/export', [AgreementReportBuilderController::class, 'export'])->name('agreements.report-builder.export');

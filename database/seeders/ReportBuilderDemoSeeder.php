@@ -415,7 +415,7 @@ class ReportBuilderDemoSeeder extends Seeder
     {
         $attributes = [
             'status' => ReportStatus::Draft, 'period_start' => '2026-01-01', 'period_end' => '2026-11-30',
-            'settings_json' => Report::defaultSettings(), 'blocks_json' => [],
+            'settings_json' => Report::defaultSettings(),
             'created_by_user_id' => $actor->id, 'updated_by_user_id' => $actor->id,
         ];
         $full = $agreement->reports()->create(['title' => self::FULL_DRAFT] + $attributes);
@@ -447,7 +447,7 @@ class ReportBuilderDemoSeeder extends Seeder
         foreach ($blocks as $index => $block) {
             $blocks[$index]['config'] = array_replace($block['config'], $overrides[$block['type']] ?? []);
         }
-        $full->update(['blocks_json' => $blocks]);
+        $full->blocks()->createMany($blocks);
 
         return $full;
     }

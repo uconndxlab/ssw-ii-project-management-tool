@@ -3,6 +3,7 @@
 namespace App\Support\Reports;
 
 use App\Models\Report;
+use App\Models\ReportBlock;
 use App\Support\Reports\Contracts\ReportModule;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\File;
@@ -25,7 +26,7 @@ class ReportPdfRenderer
         $context = ReportContext::fromReport($report, $isPdf);
         $resolved = [];
 
-        foreach ($report->blocks() as $index => $block) {
+        foreach ($report->blocks as $index => $block) {
             $entry = $this->resolveBlockEntry($block, $context, $index === 0);
             if ($entry !== null) {
                 $resolved[] = $entry;
@@ -38,17 +39,11 @@ class ReportPdfRenderer
     /**
      * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}|null
      */
-    public function resolveBlock(Report $report, string $blockId, bool $isPdf = false): ?array
+    public function resolveBlock(Report $report, ReportBlock $block, bool $isPdf = false): ?array
     {
         $context = ReportContext::fromReport($report, $isPdf);
 
-        foreach ($report->blocks() as $index => $block) {
-            if ($block['id'] === $blockId) {
-                return $this->resolveBlockEntry($block, $context, $index === 0);
-            }
-        }
-
-        return null;
+        return $this->resolveBlockEntry($block, $context, $block->is($report->blocks->first()));
     }
 
     public function renderHtml(Report $report, bool $isPdf = true): string
@@ -159,29 +154,28 @@ class ReportPdfRenderer
     }
 
     /**
-     * @param  array{id: string, type: string, config: array<string, mixed>}  $block
      * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, subtitle: ?string}|null
      */
-    private function resolveBlockEntry(array $block, ReportContext $context, bool $isFirst = false): ?array
+    private function resolveBlockEntry(ReportBlock $block, ReportContext $context, bool $isFirst = false): ?array
     {
-        if (! $this->modules->has($block['type'])) {
+        if (! $this->modules->has($block->type)) {
             return null;
         }
 
-        if ($isFirst && $block['type'] !== 'title_page') {
+        if ($isFirst && $block->type !== 'title_page') {
             $context = $context->withLeadingBanner();
         }
 
-        $module = $this->modules->get($block['type']);
-        $config = $module->sanitizeConfig($block['config'], $context);
+        $module = $this->modules->get($block->type);
+        $config = $module->sanitizeConfig($block->config, $context);
         $data = $module->resolveData($config, $context);
         $subtitle = isset($data['heading']) && is_string($data['heading']) && $data['heading'] !== ''
             ? $data['heading']
             : $module->outlineSubtitle($config, $context);
 
         return [
-            'id' => $block['id'],
-            'type' => $block['type'],
+            'id' => $block->id,
+            'type' => $block->type,
             'module' => $module,
             'config' => $config,
             'data' => $data,

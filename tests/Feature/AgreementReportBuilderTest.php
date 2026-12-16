@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\Report;
+use App\Models\ReportBlock;
 use App\Models\ReportRequest;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,10 +23,8 @@ beforeEach(function () {
         'period_end' => '2026-03-31',
         'created_by_user_id' => $this->admin->id,
         'updated_by_user_id' => $this->admin->id,
-        'blocks_json' => [
-            ['id' => 'block-title', 'type' => 'title_page', 'config' => []],
-        ],
     ]);
+    $this->titleBlock = ReportBlock::factory()->for($this->report)->create();
 });
 
 it('sends guests to sign in', function () {
@@ -36,11 +35,8 @@ it('sends guests to sign in', function () {
 it('refuses report builder routes to a program admin', function (string $method, string $name) {
     [, $program] = createProjectWithProgram();
     $agreement = Agreement::factory()->hasAttached($program)->create();
-    $report = Report::factory()->forAgreement($agreement)->create([
-        'blocks_json' => [
-            ['id' => 'block-title', 'type' => 'title_page', 'config' => []],
-        ],
-    ]);
+    $report = Report::factory()->forAgreement($agreement)->create();
+    $block = ReportBlock::factory()->for($report)->create();
     $export = ReportRequest::factory()->create([
         'agreement_id' => $agreement->id,
         'type' => ReportType::AgreementReport,
@@ -52,7 +48,7 @@ it('refuses report builder routes to a program admin', function (string $method,
         'agreements.reports.download', 'agreements.reports.copy' => route($name, [$agreement, $export]),
         'agreements.report-builder.blocks.edit',
         'agreements.report-builder.blocks.update',
-        'agreements.report-builder.blocks.destroy' => route($name, [$agreement, $report, 'block-title']),
+        'agreements.report-builder.blocks.destroy' => route($name, [$agreement, $report, $block]),
         default => route($name, [$agreement, $report]),
     };
 
@@ -84,7 +80,7 @@ it('starts a blank draft on the agreement reporting period', function () {
     $response->assertRedirect($setupUrl);
     expect($draft)->not->toBeNull();
     expect($draft->title)->toBe('Texas Agreement');
-    expect($draft->blocks())->toBe([]);
+    expect($draft->blocks)->toBeEmpty();
     expect($draft->period_start?->toDateString())->toBe('2026-01-01');
     expect($draft->period_end?->toDateString())->toBe('2026-06-30');
     expect($draft->created_by_user_id)->toBe($this->admin->id);
@@ -109,14 +105,14 @@ it('starts a blank draft on the agreement reporting period', function () {
 });
 
 it('saves setup with only the selected standard sections in registry order', function (array $sections, array $expected) {
-    $this->report->update(['blocks_json' => []]);
+    $this->report->blocks()->delete();
 
     $this->actingAs($this->admin)
         ->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
             'title' => 'Selected sections',
         ] + $sections)->assertOk()->assertJsonPath('title', 'Selected sections');
 
-    expect(array_column($this->report->refresh()->blocks(), 'type'))->toBe($expected);
+    expect($this->report->refresh()->blocks->pluck('type')->all())->toBe($expected);
 })->with([
     'all' => [
         ['sections' => ['title_page', 'strengths', 'action_items', 'contact_list', 'contact_details']],
@@ -134,21 +130,14 @@ it('starts a standard draft with the registry sections', function () {
 
     $response->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]));
     expect($draft)->not->toBeNull();
-    expect(array_column($draft->blocks(), 'type'))->toContain('title_page', 'strengths', 'action_items', 'contact_list');
+    expect($draft->blocks->pluck('type')->all())->toContain('title_page', 'strengths', 'action_items', 'contact_list');
 
     $this->get(route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]))
         ->assertOk()->assertDontSee('name="sections[]"', false);
 });
 
 it('renders the builder toolbar, outline actions, and paper', function () {
-    $this->report->update([
-        'blocks_json' => [
-            ['id' => 'block-title', 'type' => 'title_page', 'config' => []],
-            ['id' => 'block-del-a', 'type' => 'deliverable', 'config' => []],
-            ['id' => 'block-del-b', 'type' => 'deliverable', 'config' => []],
-            ['id' => 'block-del-c', 'type' => 'deliverable', 'config' => []],
-        ],
-    ]);
+    ReportBlock::factory()->for($this->report)->count(3)->create(['type' => 'deliverable']);
 
     $response = $this->actingAs($this->admin)
         ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]));
@@ -181,9 +170,9 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertSee('aria-label="Remove Title Page"', false)
         ->assertSee('3 in report', false)
         ->assertSee('data-editor-done', false)
-        ->assertSee('data-canvas-block="block-title"', false)
+        ->assertSee('data-canvas-block="'.$this->titleBlock->id.'"', false)
         ->assertSee('data-paper-label', false)
-        ->assertSee('data-outline-item="block-title"', false)
+        ->assertSee('data-outline-item="'.$this->titleBlock->id.'"', false)
         ->assertSee('report-outline-grip', false)
         ->assertSee('bi-grip-vertical', false)
         ->assertSee('id="report-block-drawer"', false)
@@ -227,7 +216,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
         'title' => 'Winter report',
         'period_start' => '2026-02-01',
         'period_end' => '2026-02-28',
-        'active_block_id' => 'block-title',
+        'active_block_id' => $this->titleBlock->id,
         'sections' => ['contact_list'],
         'settings' => [
             'include_internal_only' => true,
@@ -244,7 +233,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
 
     $this->report->refresh();
     expect($this->report->title)->toBe('Winter report');
-    expect(array_column($this->report->blocks(), 'id'))->toBe(['block-title']);
+    expect($this->report->blocks->modelKeys())->toBe([$this->titleBlock->id]);
     expect($this->report->period_start?->toDateString())->toBe('2026-02-01');
     expect($this->report->updated_by_user_id)->toBe($this->admin->id);
     expect($this->report->effectiveSettings())->toBe([
@@ -286,14 +275,14 @@ it('adds, rejects, and inserts sections', function () {
 
     $inserted = $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
         'type' => 'contact_list',
-        'after_block_id' => 'block-title',
+        'after_block_id' => $this->titleBlock->id,
     ])->assertOk();
 
-    $blocks = $this->report->fresh()->blocks();
+    $blocks = $this->report->fresh()->blocks;
 
     expect($inserted->json('block_count'))->toBe(3);
-    expect(array_column($blocks, 'type'))->toBe(['title_page', 'contact_list', 'deliverable']);
-    expect($added->json('block_id'))->toBe($blocks[2]['id']);
+    expect($blocks->pluck('type')->all())->toBe(['title_page', 'contact_list', 'deliverable']);
+    expect($added->json('block_id'))->toBe($blocks[2]->id);
 });
 
 it('returns the section editor and stores only sanitized settings', function () {
@@ -302,7 +291,7 @@ it('returns the section editor and stores only sanitized settings', function () 
         ->assertNotFound();
 
     $this->actingAs($this->admin)
-        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, 'block-title']))
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $this->titleBlock->id]))
         ->assertOk()
         ->assertJsonPath('label', 'Title Page')
         ->assertJsonPath('index', 1)
@@ -310,33 +299,97 @@ it('returns the section editor and stores only sanitized settings', function () 
         ->assertJsonPath('prev_block_id', null)
         ->assertJsonPath('next_block_id', null);
 
-    $this->actingAs($this->admin)->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, 'block-title']), [
+    $this->actingAs($this->admin)->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock->id]), [
         'config' => [
             'agreement_title' => 'Winter report',
             'injected' => true,
         ],
     ])->assertOk()
-        ->assertJsonPath('block_id', 'block-title')
+        ->assertJsonPath('block_id', $this->titleBlock->id)
         ->assertJsonPath('subtitle', 'Winter report')
         ->assertJsonStructure(['outline_html', 'canvas_html', 'editor_html', 'saved_at']);
 
-    $config = $this->report->fresh()->blocks()[0]['config'];
+    $config = $this->report->fresh()->blocks[0]->config;
     expect($config['agreement_title'])->toBe('Winter report');
     expect($config)->not->toHaveKey('injected');
     expect($this->report->fresh()->updated_by_user_id)->toBe($this->admin->id);
 });
+
+it('preserves a newer edit to another section when saving an open section', function () {
+    $other = ReportBlock::factory()->for($this->report)->create(['type' => 'contact_list']);
+    $editor = createSystemAdmin();
+    $this->actingAs($editor)
+        ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]))
+        ->assertOk();
+
+    $newerConfig = ['heading' => 'Updated elsewhere'];
+    ReportBlock::query()->whereKey($other->id)->update(['config' => json_encode($newerConfig, JSON_THROW_ON_ERROR)]);
+    $other->refresh();
+    $this->travel(1)->minute();
+
+    $this->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock]), [
+        'config' => ['agreement_title' => 'New title'],
+    ])->assertOk();
+
+    expect($this->titleBlock->fresh()->config['agreement_title'])->toBe('New title');
+    $saved = $other->fresh();
+    expect($saved->config)->toBe($newerConfig);
+    expect($saved->updated_at)->toEqual($other->updated_at);
+    $report = $this->report->fresh();
+    expect($report->updated_at)->toBeGreaterThan($this->report->updated_at);
+    expect($report->updated_by_user_id)->toBe($editor->id);
+});
+
+it('shifts both following sections when inserting after the first of three', function () {
+    $following = ReportBlock::factory()->for($this->report)->count(2)->create(['type' => 'deliverable']);
+
+    $response = $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
+            'type' => 'contact_list',
+            'after_block_id' => $this->titleBlock->id,
+        ])->assertOk();
+
+    $blocks = $this->report->fresh()->blocks;
+    expect($blocks->pluck('position')->all())->toBe([0, 1, 2, 3]);
+    expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $response->json('block_id'), ...$following->modelKeys()]);
+});
+
+it('closes the position gap after removing the middle section of three', function () {
+    [$middle, $last] = ReportBlock::factory()->for($this->report)->count(2)->create(['type' => 'deliverable']);
+
+    $this->actingAs($this->admin)
+        ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, $middle]))
+        ->assertOk();
+
+    $blocks = $this->report->fresh()->blocks;
+    expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $last->id]);
+    expect($blocks->pluck('position')->all())->toBe([0, 1]);
+});
+
+it('returns 404 for a section from another report on the same agreement', function (string $method, string $action) {
+    $other = Report::factory()->forAgreement($this->agreement)->create();
+    $block = ReportBlock::factory()->for($other)->create();
+    $url = route("agreements.report-builder.blocks.{$action}", [$this->agreement, $this->report, $block]);
+
+    $this->actingAs($this->admin)->json($method, $url, ['config' => ['agreement_title' => 'Wrong draft']])
+        ->assertNotFound();
+
+    expect($block->fresh()->config)->toBe([]);
+})->with([
+    ['GET', 'edit'],
+    ['PUT', 'update'],
+    ['DELETE', 'destroy'],
+]);
 
 it('stores the activity type checklist selection', function (string $selection) {
     $first = ActivityType::factory()->create();
     $second = ActivityType::factory()->create();
     Activity::factory()->for($first)->hasAttached($this->agreement)->create();
     Activity::factory()->for($second)->hasAttached($this->agreement)->create();
-    $this->report->update(['blocks_json' => [
-        ['id' => 'providers', 'type' => 'contacts_by_provider', 'config' => []],
-    ]]);
+    $providers = ReportBlock::factory()->for($this->report)->create(['type' => 'contacts_by_provider']);
 
     $this->actingAs($this->admin)
-        ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, 'providers']), [
+        ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $providers]), [
             'config' => [
                 'activity_type_ids' => match ($selection) {
                     'all' => [(string) $first->id, (string) $second->id],
@@ -347,7 +400,7 @@ it('stores the activity type checklist selection', function (string $selection) 
             ],
         ])->assertOk();
 
-    expect($this->report->fresh()->blocks()[0]['config'])->toMatchArray([
+    expect($providers->fresh()->config)->toMatchArray([
         'activity_type_ids' => match ($selection) {
             'all' => [$first->id, $second->id],
             'none' => [],
@@ -380,18 +433,18 @@ it('reorders sections only when the ids match the draft', function () {
     $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
         'type' => 'deliverable',
     ])->assertOk();
-    $deliverableId = $this->report->fresh()->blocks()[1]['id'];
+    $deliverableId = $this->report->fresh()->blocks[1]->id;
 
     $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.reorder', [$this->agreement, $this->report]), [
-        'block_ids' => ['block-title', 'someone-else'],
+        'block_ids' => [$this->titleBlock->id, 'someone-else'],
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['block_ids' => 'The section order does not match this report.']);
 
     $response = $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.reorder', [$this->agreement, $this->report]), [
-        'block_ids' => [$deliverableId, 'block-title'],
+        'block_ids' => [$deliverableId, $this->titleBlock->id],
     ])->assertOk()->assertJsonStructure(['outline_html', 'canvas_html']);
 
-    expect(array_column($this->report->fresh()->blocks(), 'id'))->toBe([$deliverableId, 'block-title']);
+    expect($this->report->fresh()->blocks->modelKeys())->toBe([$deliverableId, $this->titleBlock->id]);
     expect(strpos($response->json('outline_html'), 'Deliverable Progress'))
         ->toBeLessThan(strpos($response->json('outline_html'), 'Title Page'));
 });
@@ -402,19 +455,19 @@ it('removes a section and can refill the draft from the standard set', function 
         ->assertNotFound();
 
     $this->actingAs($this->admin)
-        ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, 'block-title']))
+        ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, $this->titleBlock->id]))
         ->assertOk()
         ->assertJsonPath('block_count', 0)
         ->assertJsonPath('canvas_html', fn (string $html): bool => str_contains($html, 'data-add-block-type="title_page"'));
 
-    expect($this->report->fresh()->blocks())->toBe([]);
+    expect($this->report->fresh()->blocks)->toBeEmpty();
 
     $this->actingAs($this->admin)
         ->postJson(route('agreements.report-builder.starter', [$this->agreement, $this->report]))
         ->assertOk()
         ->assertJsonPath('block_count', fn (int $count): bool => $count > 0);
 
-    expect(array_column($this->report->fresh()->blocks(), 'type'))->toContain('title_page');
+    expect($this->report->fresh()->blocks->pluck('type')->all())->toContain('title_page');
 });
 
 it('duplicates a draft onto a new editable copy', function () {
@@ -425,9 +478,9 @@ it('duplicates a draft onto a new editable copy', function () {
     $response->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $copy]))
         ->assertSessionHas('success', 'Draft duplicated');
     expect($copy)->not->toBeNull();
-    expect($copy->blocks()[0]['id'])->not->toBe('block-title');
-    expect($copy->blocks()[0]['type'])->toBe('title_page');
-    expect($this->report->fresh()->blocks()[0]['id'])->toBe('block-title');
+    expect($copy->blocks[0]->id)->not->toBe($this->titleBlock->id);
+    expect($copy->blocks[0]->type)->toBe('title_page');
+    expect($this->report->fresh()->blocks[0]->id)->toBe($this->titleBlock->id);
 });
 
 it('deletes a draft and returns to the reporting tab', function () {
@@ -437,10 +490,11 @@ it('deletes a draft and returns to the reporting tab', function () {
         ->assertSessionHas('success', 'Draft deleted');
 
     expect(Report::query()->whereKey($this->report->id)->exists())->toBeFalse();
+    $this->assertModelMissing($this->titleBlock);
 });
 
 it('refuses to export an empty draft', function () {
-    $this->report->update(['blocks_json' => []]);
+    $this->report->blocks()->delete();
 
     $this->actingAs($this->admin)
         ->postJson(route('agreements.report-builder.export', [$this->agreement, $this->report]))
@@ -463,10 +517,11 @@ it('exports an immutable pdf that can be downloaded again and copied back to a d
     expect($export->type)->toBe(ReportType::AgreementReport);
     expect($export->format)->toBe(ReportFormat::Pdf);
     expect($export->title)->toBe('Texas Summary');
-    expect($export->snapshot_json['blocks'][0]['id'] ?? null)->toBe('block-title');
+    expect($export->snapshot_json['blocks'][0]['id'] ?? null)->toBe($this->titleBlock->id);
     Storage::assertExists($export->file_path);
 
-    $this->report->update(['title' => 'Changed live report', 'blocks_json' => []]);
+    $this->report->update(['title' => 'Changed live report']);
+    $this->report->blocks()->delete();
 
     $download = $this->actingAs($this->admin)->get(route('agreements.reports.download', [$this->agreement, $export]));
     $download->assertOk();
@@ -484,8 +539,8 @@ it('exports an immutable pdf that can be downloaded again and copied back to a d
     $copyResponse->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $copy]))
         ->assertSessionHas('success', 'Copied to a new draft');
     expect($copy)->not->toBeNull();
-    expect($copy->blocks()[0]['type'])->toBe('title_page');
-    expect($copy->blocks()[0]['id'])->not->toBe('block-title');
+    expect($copy->blocks[0]->type)->toBe('title_page');
+    expect($copy->blocks[0]->id)->not->toBe($this->titleBlock->id);
     expect($this->report->fresh()->title)->toBe('Changed live report');
 });
 
@@ -504,7 +559,7 @@ it('does not download or copy an export from another agreement or a csv request'
         'snapshot_json' => [
             'title' => 'Frozen export',
             'blocks' => [
-                ['id' => 'block-title', 'type' => 'title_page', 'config' => []],
+                ['id' => $this->titleBlock->id, 'type' => 'title_page', 'config' => []],
             ],
         ],
     ]);
@@ -553,6 +608,7 @@ it('lists drafts and exported pdfs on the reporting tab', function () {
         ->assertSee('New report')
         ->assertSee('Standard sections')
         ->assertSee('Texas Summary')
+        ->assertSee('1 section')
         ->assertSee('Open builder')
         ->assertSee('Frozen export')
         ->assertSee('Download PDF')

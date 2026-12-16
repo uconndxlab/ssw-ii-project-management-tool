@@ -12,14 +12,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * @property ReportStatus $status
  * @property Carbon|null $period_start
  * @property Carbon|null $period_end
  * @property array<string, mixed>|null $settings_json
- * @property array<mixed>|null $blocks_json
  */
 class Report extends Model
 {
@@ -34,7 +32,6 @@ class Report extends Model
         'period_start',
         'period_end',
         'settings_json',
-        'blocks_json',
         'created_by_user_id',
         'updated_by_user_id',
     ];
@@ -46,7 +43,6 @@ class Report extends Model
             'period_start' => 'date',
             'period_end' => 'date',
             'settings_json' => 'array',
-            'blocks_json' => 'array',
         ];
     }
 
@@ -66,6 +62,12 @@ class Report extends Model
     public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by_user_id');
+    }
+
+    /** @return HasMany<ReportBlock, $this> */
+    public function blocks(): HasMany
+    {
+        return $this->hasMany(ReportBlock::class)->orderBy('position');
     }
 
     /** @return HasMany<ReportRequest, $this> */
@@ -101,46 +103,6 @@ class Report extends Model
         }
 
         return $settings;
-    }
-
-    /**
-     * @return list<array{id: string, type: string, config: array<string, mixed>}>
-     */
-    public function blocks(): array
-    {
-        $blocks = [];
-
-        foreach ($this->blocks_json ?? [] as $block) {
-            if (! is_array($block)) {
-                continue;
-            }
-
-            $type = $block['type'] ?? null;
-
-            if (! is_string($type) || $type === '') {
-                continue;
-            }
-
-            $id = $block['id'] ?? null;
-            $rawConfig = $block['config'] ?? [];
-            $config = [];
-
-            if (is_array($rawConfig)) {
-                foreach ($rawConfig as $configKey => $configValue) {
-                    if (is_string($configKey)) {
-                        $config[$configKey] = $configValue;
-                    }
-                }
-            }
-
-            $blocks[] = [
-                'id' => is_string($id) && $id !== '' ? $id : (string) Str::uuid(),
-                'type' => $type,
-                'config' => $config,
-            ];
-        }
-
-        return $blocks;
     }
 
     /**

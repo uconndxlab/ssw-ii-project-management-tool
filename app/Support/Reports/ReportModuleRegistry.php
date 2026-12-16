@@ -8,7 +8,6 @@ use App\Support\Reports\Modules\ContactsByProviderModule;
 use App\Support\Reports\Modules\DeliverablePageModule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class ReportModuleRegistry
@@ -49,14 +48,13 @@ class ReportModuleRegistry
 
     /**
      * @param  array<string, mixed>  $overrides
-     * @return array{id: string, type: string, config: array<string, mixed>}
+     * @return array{type: string, config: array<string, mixed>}
      */
     public function makeBlock(string $key, ReportContext $context, array $overrides = []): array
     {
         $module = $this->get($key);
 
         return [
-            'id' => (string) Str::uuid(),
             'type' => $module->key(),
             'config' => $module->sanitizeConfig(array_replace($module->defaultConfig($context), $overrides), $context),
         ];
@@ -77,7 +75,7 @@ class ReportModuleRegistry
 
     /**
      * @param  list<string>|null  $types
-     * @return list<array{id: string, type: string, config: array<string, mixed>}>
+     * @return list<array{type: string, config: array<string, mixed>}>
      */
     public function starterBlocks(ReportContext $context, ?array $types = null): array
     {

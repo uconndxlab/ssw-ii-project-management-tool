@@ -1140,7 +1140,7 @@ function batchBPublicationReport(): Report
             $blocks[$index]['config']['groups'][0]['items'] = ['Schedule the next visit'];
         }
     }
-    $report->update(['blocks_json' => $blocks]);
+    $report->blocks()->createMany($blocks);
 
     return $report->fresh();
 }

@@ -939,12 +939,8 @@ it('keeps the report banner when the first page is not a title page', function (
     $agreement = Agreement::factory()->create();
     $report = Report::factory()->forAgreement($agreement)->create([
         'title' => 'Body only',
-        'blocks_json' => [[
-            'id' => 'deliverable-block',
-            'type' => 'deliverable',
-            'config' => [],
-        ]],
     ]);
+    $report->blocks()->create(['type' => 'deliverable', 'config' => []]);
 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
 
@@ -1095,7 +1091,7 @@ function batchAPublicationReport(): Report
             $blocks[$index]['config']['groups'][0]['items'] = ['Schedule the next visit'];
         }
     }
-    $report->update(['blocks_json' => $blocks]);
+    $report->blocks()->createMany($blocks);
 
     return $report->fresh();
 }
