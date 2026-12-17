@@ -13,6 +13,7 @@ final class FoundationReportModule implements ReportModule
         private readonly string $moduleKey,
         private readonly bool $supportsAgreements = true,
         private readonly string $moduleOrientation = 'portrait',
+        private readonly bool $sharesPage = false,
     ) {}
 
     public function key(): string
@@ -43,6 +44,11 @@ final class FoundationReportModule implements ReportModule
     public function orientation(): string
     {
         return $this->moduleOrientation;
+    }
+
+    public function sharesPageByDefault(): bool
+    {
+        return $this->sharesPage;
     }
 
     public function supports(Model $reportable): bool

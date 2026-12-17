@@ -38,6 +38,13 @@
             Default: {{ $range ?: 'Dates not set' }}
             <span data-reset-note hidden>· <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-reset-default>Reset</button></span>
         </div>
+        <x-form-switch
+            name="config[show_previous]"
+            :id="$uid.'-previous'"
+            label="Include progress from before the start date"
+            :checked="$config['show_previous']"
+            class="mt-3"
+        />
     </x-form-subsection>
 
     <x-form-options>

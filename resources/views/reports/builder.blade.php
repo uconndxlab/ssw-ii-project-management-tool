@@ -81,6 +81,12 @@
                 @include('reports.partials.canvas', ['report' => $report, 'blocks' => $blocks])
             </div>
 
+            {{-- Flyout for the Add section menus' Deliverable Progress entry; outside both menus so their scroll areas can't clip it. --}}
+            <div class="dropdown-menu show report-add-flyout" data-add-flyout-menu hidden>
+                <button type="button" class="dropdown-item" data-add-block-type="deliverable">One deliverable</button>
+                <button type="button" class="dropdown-item" data-add-block-type="custom_deliverable">Custom deliverable table</button>
+            </div>
+
             <x-form-drawer id="report-block-drawer" class="form-drawer--dock" title="Section" title-id="report-block-drawer-title" data-drawer-managed>
                 <x-slot:description>
                     <span data-drawer-subtitle></span>

@@ -14,6 +14,7 @@ use App\Policies\ReportRequestPolicy;
 use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportExportService;
 use App\Support\Reports\ReportModuleRegistry;
+use App\Support\Reports\ReportPageLayout;
 use App\Support\Reports\ReportPdfRenderer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -22,6 +23,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use InvalidArgumentException;
 use LogicException;
+use setasign\Fpdi\PdfParser\PdfParser;
+use setasign\Fpdi\PdfParser\StreamReader;
+use setasign\Fpdi\PdfReader\PdfReader;
 use Spatie\LaravelPdf\Facades\Pdf;
 use Tests\Support\FoundationReportModule;
 
@@ -188,6 +192,21 @@ it('refuses to read an agreement from a report about something else', function (
     ]);
 
     expect(fn () => ReportContext::fromReport($report)->agreement())->toThrow(LogicException::class);
+});
+
+it('keeps landscape orientation and the leading banner when either is added second', function () {
+    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create();
+    $context = ReportContext::fromReport($report);
+
+    $landscapeThenBanner = $context->withOrientation('landscape')->withLeadingBanner();
+    $bannerThenLandscape = $context->withLeadingBanner()->withOrientation('landscape');
+
+    expect($context->isLandscape())->toBeFalse()
+        ->and($context->leadsWithBanner)->toBeFalse();
+    expect($landscapeThenBanner->isLandscape())->toBeTrue()
+        ->and($landscapeThenBanner->leadsWithBanner)->toBeTrue();
+    expect($bannerThenLandscape->isLandscape())->toBeTrue()
+        ->and($bannerThenLandscape->leadsWithBanner)->toBeTrue();
 });
 
 it('lets only system admins manage a report', function (string $ability, bool $forReportable) {
@@ -361,6 +380,162 @@ it('counts the title page and leaves the footer off that page', function () {
     $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
 
     expect($binary)->toStartWith('%PDF')->toContain('/Count 2');
+});
+
+it('defaults page layout per module and rejects an unknown orientation or share value', function () {
+    $registry = app(ReportModuleRegistry::class);
+    $deliverable = $registry->get('deliverable');
+    $contacts = $registry->get('contact_list');
+    $title = $registry->get('title_page');
+
+    expect(ReportPageLayout::sanitize($deliverable, []))->toBe([
+        'orientation' => 'portrait',
+        'share_page' => true,
+    ]);
+    expect(ReportPageLayout::sanitize($contacts, []))->toBe([
+        'orientation' => 'portrait',
+        'share_page' => false,
+    ]);
+    expect(ReportPageLayout::sanitize($title, [
+        'orientation' => 'landscape',
+        'share_page' => '1',
+    ]))->toBe([]);
+    expect(ReportPageLayout::sanitize($deliverable, [
+        'orientation' => 'sideways',
+        'share_page' => 'nope',
+    ]))->toBe([
+        'orientation' => 'portrait',
+        'share_page' => false,
+    ]);
+    expect(ReportPageLayout::sanitize($deliverable, [
+        'orientation' => 'landscape',
+        'share_page' => '1',
+    ]))->toBe([
+        'orientation' => 'landscape',
+        'share_page' => true,
+    ]);
+    expect(ReportPageLayout::sanitize($contacts, ['share_page' => '0']))->toBe([
+        'orientation' => 'portrait',
+        'share_page' => false,
+    ]);
+});
+
+it('shares a following section only when it opts in and matches the previous orientation', function () {
+    app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
+    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create();
+    $report->blocks()->createMany([
+        ['type' => 'title_page', 'config' => []],
+        ['type' => 'summary', 'config' => ['body' => 'After the title']],
+        ['type' => 'summary', 'config' => ['body' => 'Same page']],
+        ['type' => 'summary', 'config' => ['body' => 'On its own', 'share_page' => false]],
+        ['type' => 'summary', 'config' => ['body' => 'Turned', 'orientation' => 'landscape']],
+    ]);
+
+    $blocks = app(ReportPdfRenderer::class)->resolveBlocks($report);
+
+    expect($blocks[0]['share_page'])->toBeFalse();
+    expect($blocks[1]['share_page'])->toBeFalse();
+    expect($blocks[2]['share_page'])->toBeTrue();
+    expect($blocks[2]['layout'])->toBe(['orientation' => 'portrait', 'share_page' => true]);
+    expect($blocks[3]['share_page'])->toBeFalse();
+    expect($blocks[4]['share_page'])->toBeFalse();
+    expect($blocks[4]['orientation'])->toBe('landscape');
+});
+
+it('keeps two short sharing sections on one mpdf page', function () {
+    app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
+    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
+        'title' => 'Shared page',
+    ]);
+    $report->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => 'First']],
+        ['type' => 'summary', 'config' => ['body' => 'Second']],
+    ]);
+
+    $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
+
+    expect($binary)->toStartWith('%PDF')->toContain('/Count 1');
+});
+
+it('starts a new mpdf page when a sharing section changes orientation', function () {
+    app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
+    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
+        'title' => 'Orientation split',
+    ]);
+    $report->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => 'Portrait body']],
+        ['type' => 'summary', 'config' => ['body' => 'Landscape body', 'orientation' => 'landscape']],
+    ]);
+
+    $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
+
+    expect($binary)->toStartWith('%PDF')->toContain('/Count 2');
+});
+
+it('moves a sharing section that does not fit onto the next mpdf page', function () {
+    app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
+    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
+        'title' => 'Keep together',
+    ]);
+    $body = implode("\n", array_fill(0, 34, 'Measured line of section body for the page break.'));
+    $report->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => $body]],
+        ['type' => 'summary', 'config' => ['body' => "SECONDSECTION\n".$body]],
+    ]);
+
+    $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
+    $pdf = new PdfReader(new PdfParser(StreamReader::createByString($binary)));
+    $marker = mb_convert_encoding('SECONDSECTION', 'UTF-16BE', 'UTF-8');
+
+    // Split, the second section would start on page 1; kept together, it starts on page 2.
+    expect($pdf->getPageCount())->toBe(2);
+    expect($pdf->getPage(1)->getContentStream())->not->toContain($marker);
+    expect($pdf->getPage(2)->getContentStream())->toContain($marker);
+});
+
+it('keeps a moved landscape section on landscape paper', function () {
+    app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
+    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
+        'title' => 'Landscape keep together',
+    ]);
+    $body = implode("\n", array_fill(0, 22, 'Measured line of section body for the page break.'));
+    $report->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => $body, 'orientation' => 'landscape']],
+        ['type' => 'summary', 'config' => ['body' => "SECONDSECTION\n".$body, 'orientation' => 'landscape']],
+    ]);
+
+    $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
+    $pdf = new PdfReader(new PdfParser(StreamReader::createByString($binary)));
+    $marker = mb_convert_encoding('SECONDSECTION', 'UTF-16BE', 'UTF-8');
+
+    expect($binary)->toContain('/MediaBox [0 0 792.000 612.000]')
+        ->not->toContain('/MediaBox [0 0 612.000 792.000]');
+    expect($pdf->getPageCount())->toBe(2);
+    expect($pdf->getPage(1)->getContentStream())->not->toContain($marker);
+    expect($pdf->getPage(2)->getContentStream())->toContain($marker);
+});
+
+it('starts a new html page before a section that does not share', function () {
+    app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
+    $shared = Report::factory()->forAgreement(Agreement::factory()->create())->create();
+    $shared->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => 'First']],
+        ['type' => 'summary', 'config' => ['body' => 'Shared']],
+    ]);
+    $separate = Report::factory()->forAgreement(Agreement::factory()->create())->create();
+    $separate->blocks()->createMany([
+        ['type' => 'summary', 'config' => ['body' => 'First']],
+        ['type' => 'summary', 'config' => ['body' => 'Fresh', 'share_page' => false]],
+    ]);
+    $renderer = app(ReportPdfRenderer::class);
+
+    $sharedHtml = $renderer->renderHtml($shared);
+    $separateHtml = $renderer->renderHtml($separate);
+
+    expect($sharedHtml)->not->toContain('class="report-page report-page--new"')
+        ->toContain('<div class="report-keep-together">');
+    expect($separateHtml)->toContain('class="report-page report-page--new"');
+    expect($separateHtml)->not->toContain('report-page--break');
 });
 
 it('renders a pdf through the cloudflare driver with letter paper size for css page size support', function () {

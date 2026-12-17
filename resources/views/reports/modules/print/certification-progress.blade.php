@@ -8,7 +8,7 @@
     <p class="placeholder-note">{{ $data['empty_message'] }}</p>
 @else
     @foreach ($pages as $pageBands)
-        <div @class(['report-page-chunk' => ! $loop->first]) @unless ($loop->first) data-page-break @endunless>
+        <div @class(['report-page-chunk' => ! $loop->first, 'report-keep-together' => $loop->first && ($block['share_page'] ?? false)]) @unless ($loop->first) data-page-break @endunless>
             @include('reports.modules.print.partials.section-heading', [
                 'heading' => $data['heading'],
                 'page' => $loop->iteration,

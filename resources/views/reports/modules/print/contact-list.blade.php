@@ -8,7 +8,7 @@
     <p class="placeholder-note">No activities in this period.</p>
 @else
     @foreach ($pages as $pageRows)
-        <div @class(['report-page-chunk' => ! $loop->first]) @unless ($loop->first) data-page-break @endunless>
+        <div @class(['report-page-chunk' => ! $loop->first, 'report-keep-together' => $loop->first && ($block['share_page'] ?? false)]) @unless ($loop->first) data-page-break @endunless>
             @include('reports.modules.print.partials.section-heading', [
                 'heading' => $data['heading'],
                 'page' => $loop->iteration,

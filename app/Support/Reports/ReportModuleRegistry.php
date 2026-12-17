@@ -5,6 +5,7 @@ namespace App\Support\Reports;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\Modules\CertificationProgressModule;
 use App\Support\Reports\Modules\ContactsByProviderModule;
+use App\Support\Reports\Modules\CustomDeliverableModule;
 use App\Support\Reports\Modules\DeliverablePageModule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -67,6 +68,7 @@ class ReportModuleRegistry
     {
         return $this->forReportable($context->reportable)->filter(fn (ReportModule $module): bool => match (true) {
             $module instanceof DeliverablePageModule => $context->agreement()->deliverables()->whereNull('retired_at')->exists(),
+            $module instanceof CustomDeliverableModule => $context->agreement()->activities()->exists(),
             $module instanceof CertificationProgressModule => $context->agreement()->certificationCandidates()->exists(),
             $module instanceof ContactsByProviderModule => $context->agreement()->organizations()->exists(),
             default => true,

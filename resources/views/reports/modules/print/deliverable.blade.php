@@ -1,15 +1,9 @@
 @php
     $data = $block['data'];
     $axis = $data['axis'];
-    $figure = function (float $value): string {
-        $rounded = round($value, 1);
-
-        return abs($rounded - (int) $rounded) < 0.001
-            ? number_format($rounded, 0)
-            : number_format($rounded, 1);
-    };
+    $figure = \App\Support\Reports\Modules\CustomDeliverableModule::figure(...);
     $cell = function (float $value) use ($figure): string {
-        return abs($value) < 0.00001 ? '—' : $figure($value);
+        return abs($value) < 0.00001 ? '' : $figure($value);
     };
     $percent = $data['percent'];
     $percentLabel = $percent === null
@@ -21,9 +15,18 @@
     $completedLabel = $figure((float) $data['completed']);
     $target = (float) $data['target'];
     $caption = $target > 0
-        ? $completedLabel.' of '.$figure($target).$unitSuffix.' completed'
-        : $completedLabel.$unitSuffix.' completed';
-    $chunks = \App\Support\Reports\MonthAxis::chunks($axis);
+        ? $completedLabel.' of '.$figure($target).$unitSuffix
+        : $completedLabel.$unitSuffix;
+    $landscape = ($block['orientation'] ?? null) === 'landscape';
+    if ($landscape) {
+        $tableWidth = 250;
+        $labelWidth = 70;
+        $chunks = \App\Support\Reports\MonthAxis::chunks($axis, 12);
+    } else {
+        $tableWidth = 186;
+        $labelWidth = 64;
+        $chunks = \App\Support\Reports\MonthAxis::chunks($axis);
+    }
 @endphp
 
 <div class="module-intro">
@@ -69,9 +72,8 @@
         @foreach ($chunks as $chunk)
             @php
                 $showTotal = $loop->last;
-                $tableWidth = 186;
-                $labelWidth = 64;
-                $slots = max(1, count($chunk['months']) + ($showTotal ? 1 : 0));
+                $showPrevious = $loop->first && $data['show_previous_column'];
+                $slots = max(1, count($chunk['months']) + (int) $showPrevious + ($showTotal ? 1 : 0));
                 $slotWidth = ($tableWidth - $labelWidth) / $slots;
                 $slot = number_format($slotWidth, 2, '.', '');
             @endphp
@@ -81,6 +83,9 @@
             <table class="matrix matrix-chunk" style="width: {{ $tableWidth }}mm;">
                 <colgroup>
                     <col style="width: {{ $labelWidth }}mm">
+                    @if ($showPrevious)
+                        <col style="width: {{ $slot }}mm">
+                    @endif
                     @foreach ($chunk['months'] as $month)
                         <col style="width: {{ $slot }}mm">
                     @endforeach
@@ -92,6 +97,9 @@
                     @if ($chunk['months'] !== [])
                         <tr>
                             <th class="matrix-label" rowspan="2" style="width: {{ $labelWidth }}mm;">{{ $loop->first ? 'Activity' : 'Activity (continued)' }}</th>
+                            @if ($showPrevious)
+                                <th rowspan="2" style="width: {{ $slot }}mm;">Prev.</th>
+                            @endif
                             @foreach ($chunk['years'] as $year)
                                 <th class="matrix-band" colspan="{{ $year['colspan'] }}">{{ $year['year'] }}</th>
                             @endforeach
@@ -107,6 +115,9 @@
                     @else
                         <tr class="matrix-band">
                             <th class="matrix-label" style="width: {{ $labelWidth }}mm;">{{ $loop->first ? 'Activity' : 'Activity (continued)' }}</th>
+                            @if ($showPrevious)
+                                <th style="width: {{ $slot }}mm;">Prev.</th>
+                            @endif
                             @if ($showTotal)
                                 <th style="width: {{ $slot }}mm;">Total</th>
                             @endif
@@ -118,6 +129,9 @@
                         @foreach ($data['rows'] as $row)
                             <tr>
                                 <td class="matrix-label">{{ $row['label'] }}</td>
+                                @if ($showPrevious)
+                                    <td>{{ $cell((float) $row['previous']) }}</td>
+                                @endif
                                 @foreach ($chunk['months'] as $month)
                                     <td>{{ $cell((float) $row['months'][$month['key']]) }}</td>
                                 @endforeach
@@ -129,6 +143,9 @@
                     @endif
                     <tr class="matrix-total">
                         <td class="matrix-label">Total</td>
+                        @if ($showPrevious)
+                            <td>{{ $cell((float) $data['previous_total']) }}</td>
+                        @endif
                         @foreach ($chunk['months'] as $month)
                             <td>{{ $cell((float) $data['monthly_totals'][$month['key']]) }}</td>
                         @endforeach
@@ -139,5 +156,8 @@
                 </tbody>
             </table>
         @endforeach
+        @if ($data['show_previous_column'])
+            <p class="matrix-note">"Prev." is progress before {{ $data['window_start_label'] }}.</p>
+        @endif
     @endif
 @endif

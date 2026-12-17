@@ -22,6 +22,7 @@ class ReportContext
         public readonly bool $excludeNotYetComplete,
         public readonly bool $isPdf = false,
         public readonly bool $leadsWithBanner = false,
+        public readonly string $orientation = 'portrait',
     ) {}
 
     /**
@@ -30,16 +31,38 @@ class ReportContext
     public function withLeadingBanner(): self
     {
         return new self(
-            $this->reportable,
-            $this->report,
-            $this->periodStart,
-            $this->periodEnd,
-            $this->excludeInternalOnly,
-            $this->excludeCancelled,
-            $this->excludeNotYetComplete,
-            $this->isPdf,
-            true,
+            reportable: $this->reportable,
+            report: $this->report,
+            periodStart: $this->periodStart,
+            periodEnd: $this->periodEnd,
+            excludeInternalOnly: $this->excludeInternalOnly,
+            excludeCancelled: $this->excludeCancelled,
+            excludeNotYetComplete: $this->excludeNotYetComplete,
+            isPdf: $this->isPdf,
+            leadsWithBanner: true,
+            orientation: $this->orientation,
         );
+    }
+
+    public function withOrientation(string $orientation): self
+    {
+        return new self(
+            reportable: $this->reportable,
+            report: $this->report,
+            periodStart: $this->periodStart,
+            periodEnd: $this->periodEnd,
+            excludeInternalOnly: $this->excludeInternalOnly,
+            excludeCancelled: $this->excludeCancelled,
+            excludeNotYetComplete: $this->excludeNotYetComplete,
+            isPdf: $this->isPdf,
+            leadsWithBanner: $this->leadsWithBanner,
+            orientation: $orientation,
+        );
+    }
+
+    public function isLandscape(): bool
+    {
+        return $this->orientation === ReportPageLayout::LANDSCAPE;
     }
 
     public static function fromReport(Report $report, bool $isPdf = false): self

@@ -80,6 +80,7 @@ it('describes the batch A modules for an agreement', function () {
     expect($registry->all()->keys()->all())->toBe([
         'title_page',
         'deliverable',
+        'custom_deliverable',
         'certification_progress',
         'contacts_by_provider',
         'strengths',
@@ -529,7 +530,7 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
     ]), ['credited_units' => 5]);
 
     $module = app(ReportModuleRegistry::class)->get('deliverable');
-    $data = $module->resolveData([], $context);
+    $data = $module->resolveData(['show_previous' => '0'], $context);
 
     expect($module->sanitizeConfig(['deliverable_id' => $deliverable->id, 'heading_override' => 'Coaching'], $context)['heading_override'])->toBe('');
     expect($data['page_title'])->toBe('Coaching');
@@ -557,7 +558,7 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
             'exclude_not_yet_complete' => false,
         ],
     ]);
-    $included = $module->resolveData([], ReportContext::fromReport($report->fresh()));
+    $included = $module->resolveData(['show_previous' => '0'], ReportContext::fromReport($report->fresh()));
 
     expect($included['completed'])->toBe(28.5);
 
@@ -566,7 +567,7 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
         'report' => $report,
     ])->render();
 
-    expect($hidden)->toContain('7.5 of 10 completions completed')->toContain('75%')->toContain('Total');
+    expect($hidden)->toContain('7.5 of 10 completions<')->toContain('75%')->toContain('Total');
     expect($hidden)->not->toContain('Workshop');
 });
 
@@ -675,6 +676,30 @@ it('uses the module window and ignores a retired deliverable id', function () {
     expect($open['completed'])->toBe(5.0);
 });
 
+it('counts credit from before the window in a Prev. column unless it is switched off', function () {
+    $agreement = Agreement::factory()->create(['start_date' => '2026-01-01', 'end_date' => '2026-12-31']);
+    $deliverable = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create(['target_quantity' => 10]);
+    $report = batchAReport($agreement);
+    foreach (['2026-03-10' => 2, '2026-04-30' => 1, '2026-05-01' => 3] as $date => $units) {
+        batchAContribution($agreement, $deliverable, Activity::factory()->hasAttached($agreement)->create(['engagement_date' => $date]), ['credited_units' => $units]);
+    }
+    $module = app(ReportModuleRegistry::class)->get('deliverable');
+    $context = ReportContext::fromReport($report);
+
+    $on = $module->resolveData(['deliverable_id' => $deliverable->id], $context);
+    $off = $module->resolveData(['deliverable_id' => $deliverable->id, 'show_previous' => '0'], $context);
+    $report->blocks()->create(['type' => 'deliverable', 'config' => ['deliverable_id' => $deliverable->id]]);
+    $html = app(ReportPdfRenderer::class)->renderHtml($report);
+
+    expect($on['completed'])->toBe(6.0);
+    expect($on['previous_total'])->toBe(3.0);
+    expect($on['show_previous_column'])->toBeTrue();
+    expect($on['grand_total'])->toBe(6.0);
+    expect($off['completed'])->toBe(3.0);
+    expect($off['show_previous_column'])->toBeFalse();
+    expect($html)->toContain('>Prev.</th>', '"Prev." is progress before May 1, 2026.');
+});
+
 it('leaves the deliverable page empty when none are active', function () {
     $report = batchAReport(Agreement::factory()->create());
 
@@ -748,6 +773,44 @@ it('wraps a twelve month deliverable calendar into two tables', function () {
     expect($parts[2])->toContain('>July<')->toContain('>Dec<')->toContain('>Total</th>')->toContain('continued');
     expect(substr_count($html, '>Total</th>'))->toBe(1);
     expect(substr_count($html, '>Total</td>'))->toBe(2);
+});
+
+it('fits a twelve month deliverable calendar on one landscape table', function () {
+    $agreement = Agreement::factory()->create([
+        'start_date' => '2026-01-01',
+        'end_date' => '2026-12-31',
+    ]);
+    $deliverable = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create();
+    $portrait = batchAReport($agreement, [
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-12-31',
+    ]);
+    $landscape = batchAReport($agreement, [
+        'period_start' => '2026-01-01',
+        'period_end' => '2026-12-31',
+    ]);
+    $portrait->blocks()->create([
+        'type' => 'deliverable',
+        'config' => [
+            'deliverable_id' => $deliverable->id,
+            'orientation' => 'portrait',
+        ],
+    ]);
+    $landscape->blocks()->create([
+        'type' => 'deliverable',
+        'config' => [
+            'deliverable_id' => $deliverable->id,
+            'orientation' => 'landscape',
+        ],
+    ]);
+
+    $portraitHtml = app(ReportPdfRenderer::class)->renderHtml($portrait);
+    $landscapeHtml = app(ReportPdfRenderer::class)->renderHtml($landscape);
+
+    expect(substr_count($portraitHtml, 'class="matrix matrix-chunk"'))->toBe(2);
+    expect($portraitHtml)->toContain('width: 186mm');
+    expect(substr_count($landscapeHtml, 'class="matrix matrix-chunk"'))->toBe(1);
+    expect($landscapeHtml)->toContain('width: 250mm')->toContain('>Jan<')->toContain('>Dec<');
 });
 
 it('cleans grouped bullet lines and drops a program that is not on the agreement', function () {
@@ -909,7 +972,7 @@ it('renders the three batch A modules to html and an mpdf document', function ()
         ->toContain('Riley Staff')
         ->not->toContain(TitlePageModule::FALLBACK_DELIVERERS)
         ->toContain('Harbor Program · Families')
-        ->toContain('2 of 4 completions completed')
+        ->toContain('2 of 4 completions<')
         ->toContain('50%')
         ->toContain('Families are engaged')
         ->toContain('Schedule the next visit')

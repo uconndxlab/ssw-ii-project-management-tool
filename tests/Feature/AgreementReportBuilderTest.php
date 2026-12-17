@@ -5,9 +5,12 @@ use App\Enums\ReportType;
 use App\Models\Activity;
 use App\Models\ActivityType;
 use App\Models\Agreement;
+use App\Models\AgreementDeliverable;
+use App\Models\ContactFamily;
 use App\Models\Report;
 use App\Models\ReportBlock;
 use App\Models\ReportRequest;
+use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -196,6 +199,25 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertDontSee('data-export-button disabled', false);
 });
 
+it('offers the custom deliverable table only from the Deliverable Progress flyout', function () {
+    ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
+    ReportBlock::factory()->for($this->report)->create(['type' => 'custom_deliverable']);
+
+    $html = $this->actingAs($this->admin)
+        ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]))
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    $flyout = $document->querySelector('.report-add-menu [data-add-flyout]');
+    expect($flyout?->getAttribute('data-add-block-type'))->toBe('deliverable');
+    expect($flyout?->textContent)->toContain('· 2 in report');
+    expect($document->querySelector('.report-add-menu [data-add-block-type="custom_deliverable"]'))->toBeNull();
+    $choices = $document->querySelectorAll('[data-add-flyout-menu] [data-add-block-type]');
+    expect(array_map(fn ($button): string => trim($button->textContent), iterator_to_array($choices)))->toBe(['One deliverable', 'Custom deliverable table']);
+    expect(array_map(fn ($button): ?string => $button->getAttribute('data-add-block-type'), iterator_to_array($choices)))->toBe(['deliverable', 'custom_deliverable']);
+});
+
 it('hides a draft that belongs to another agreement', function () {
     $other = Agreement::factory()->create();
 
@@ -368,6 +390,62 @@ it('returns the section editor and stores only sanitized settings', function () 
     expect($this->report->fresh()->updated_by_user_id)->toBe($this->admin->id);
 });
 
+it('stores posted page orientation and sharing on a section', function (string $sharePage, bool $stored) {
+    $block = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
+
+    $this->actingAs($this->admin)->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block->id]), [
+        'version' => $block->refresh()->version,
+        'config' => [
+            'orientation' => 'landscape',
+            'share_page' => $sharePage,
+            'injected' => true,
+        ],
+    ])->assertOk();
+
+    $config = $block->fresh()->config;
+
+    expect($config['orientation'])->toBe('landscape')
+        ->and($config['share_page'])->toBe($stored);
+    expect($config)->not->toHaveKey('injected');
+})->with([
+    'shared' => ['1', true],
+    'separate' => ['0', false],
+]);
+
+it('previews the report banner only when the report does not open with a title page', function () {
+    $edit = route('agreements.report-builder.edit', [$this->agreement, $this->report]);
+    $this->actingAs($this->admin)->get($edit)->assertOk()->assertDontSee('<header class="report-banner">', false);
+
+    $this->titleBlock->delete();
+    ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
+
+    $this->actingAs($this->admin)->get($edit)->assertOk()->assertSee('<header class="report-banner">', false);
+});
+
+it('shows page layout on a deliverable and hides it on the title page', function () {
+    $deliverable = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
+
+    $deliverableHtml = $this->actingAs($this->admin)
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $deliverable->id]))
+        ->assertOk()
+        ->json('editor_html');
+
+    expect($deliverableHtml)
+        ->toContain('Include progress from before the start date')
+        ->toContain('Page layout')
+        ->toContain('Share page with previous section')
+        ->toContain('value="portrait" checked')
+        ->toMatch('/id="'.preg_quote($deliverable->id, '/').'-share-page"[^>]*checked/')
+        ->not->toContain('value="landscape" checked');
+
+    $titleHtml = $this->actingAs($this->admin)
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $this->titleBlock->id]))
+        ->assertOk()
+        ->json('editor_html');
+
+    expect($titleHtml)->not->toContain('Page layout');
+});
+
 it('returns 409 for a stale section without overwriting its settings', function () {
     $this->titleBlock->config = ['agreement_title' => 'Latest title'];
     $this->titleBlock->version = 2;
@@ -464,6 +542,97 @@ it('returns 404 for a section from another report on the same agreement', functi
     ['GET', 'edit'],
     ['PUT', 'update'],
     ['DELETE', 'destroy'],
+]);
+
+it('shows the saved custom deliverable filters, rows, measure and page layout', function () {
+    $family = ContactFamily::factory()->create(['name' => 'Coaching']);
+    $ticked = ActivityType::factory()->for($family)->create();
+    $unticked = ActivityType::factory()->for($family)->create();
+    $single = ActivityType::factory()->for(ContactFamily::factory()->state(['name' => 'Training']))->create();
+    Activity::factory()->for($single)->hasAttached($this->agreement)->create();
+    Activity::factory()->for($ticked)->hasAttached($this->agreement)->create();
+    Activity::factory()->for($unticked)->hasAttached($this->agreement)->create();
+    AgreementDeliverable::factory()->for($this->agreement)->for($family)->observedTimeByContact()->create();
+    $block = ReportBlock::factory()->for($this->report)->create([
+        'type' => 'custom_deliverable',
+        'config' => [
+            'activity_type_ids' => [$ticked->id],
+            'activity_family_ids' => [$family->id],
+            'measure' => 'observed_hours',
+        ],
+    ]);
+
+    $editor = $this->actingAs($this->admin)
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $block]))
+        ->assertOk()
+        ->json('editor_html');
+
+    expect($editor)->toContain(
+        'name="config[activity_family_ids][]" value="'.$family->id.'" checked',
+        'Coaching activity types',
+        'Training activity types',
+        'All rows',
+        'aria-live="polite">2 of 5',
+        'Include progress from before the start date',
+        'name="config[activity_type_ids][]" value="'.$ticked->id.'" checked',
+        'name="config[measure]" value="observed_hours" checked',
+        '>Table<',
+        'Page layout',
+    )->not->toContain(
+        'name="config[activity_type_ids][]" value="'.$unticked->id.'" checked',
+        'data-editor-notice',
+        'data-checklist-group',
+        'family total',
+        'data-checklist-action',
+        '<select',
+    );
+    expect(substr_count($editor, 'type="radio"'))->toBe(substr_count($editor, 'name="config[measure]"') + substr_count($editor, 'name="config[orientation]"'));
+});
+
+it('saves cleared custom deliverable checklists and the previous progress switch', function () {
+    $type = ActivityType::factory()->create();
+    Activity::factory()->for($type)->hasAttached($this->agreement)->create();
+    $block = ReportBlock::factory()->for($this->report)->create([
+        'type' => 'custom_deliverable',
+        'config' => ['activity_family_ids' => [$type->contact_family_id], 'activity_type_ids' => [$type->id]],
+    ]);
+
+    $this->actingAs($this->admin)
+        ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block]), [
+            'version' => $block->refresh()->version,
+            'config' => ['measure' => 'observed_hours', 'show_previous' => '0'],
+        ])->assertOk()->assertJsonMissingPath('editor_notice_html')->assertJsonPath('subtitle', 'Observed hours · No rows');
+
+    expect($block->fresh()->config)->toMatchArray([
+        'activity_family_ids' => [],
+        'activity_type_ids' => [],
+        'show_previous' => false,
+    ]);
+});
+
+it('stores sanitized custom deliverable settings', function (string $measure, string $expected) {
+    $type = ActivityType::factory()->create();
+    Activity::factory()->for($type)->hasAttached($this->agreement)->create();
+    $block = ReportBlock::factory()->for($this->report)->create(['type' => 'custom_deliverable']);
+
+    $this->actingAs($this->admin)
+        ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block]), [
+            'version' => $block->refresh()->version,
+            'config' => [
+                'activity_type_ids' => [(string) $type->id, 999999],
+                'activity_family_ids' => [(string) $type->contact_family_id, 999999],
+                'measure' => $measure,
+            ],
+        ])->assertOk();
+
+    expect($block->fresh()->config)->toMatchArray([
+        'activity_type_ids' => [$type->id],
+        'activity_family_ids' => [$type->contact_family_id],
+        'measure' => $expected,
+    ]);
+})->with([
+    'observed hours' => ['observed_hours', 'observed_hours'],
+    'invalid measure falls back to count' => ['invalid', 'count'],
 ]);
 
 it('stores the activity type checklist selection', function (string $selection) {

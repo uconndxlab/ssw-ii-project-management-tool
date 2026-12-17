@@ -46,6 +46,11 @@ class ContactListModule implements ReportModule
         return 'portrait';
     }
 
+    public function sharesPageByDefault(): bool
+    {
+        return false;
+    }
+
     public function supports(Model $reportable): bool
     {
         return $reportable instanceof Agreement;
@@ -114,7 +119,7 @@ class ContactListModule implements ReportModule
             'show_model_column' => $config['show_model_column'],
             'show_organizations' => $config['show_organizations'],
             'rows' => $rows,
-            'pages' => $this->packRows($rows, $heading, $config['show_organizations'], $showModel, $context->leadsWithBanner),
+            'pages' => $this->packRows($rows, $heading, $config['show_organizations'], $showModel, $context->leadsWithBanner, $context->isLandscape()),
         ];
     }
 
@@ -160,17 +165,17 @@ class ContactListModule implements ReportModule
      * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
      * @return list<list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>>
      */
-    private function packRows(array $rows, string $heading, bool $showOrganizations, bool $showModel, bool $leadsWithBanner): array
+    private function packRows(array $rows, string $heading, bool $showOrganizations, bool $showModel, bool $leadsWithBanner, bool $landscape): array
     {
-        $widths = $this->naturalInnerWidths($rows, $showOrganizations, $showModel)
-            ?? $this->columnInnerWidths($showOrganizations, $showModel);
+        $widths = $this->naturalInnerWidths($rows, $showOrganizations, $showModel, $landscape)
+            ?? $this->columnInnerWidths($showOrganizations, $showModel, $landscape);
         $heights = [];
         foreach ($rows as $row) {
             $heights[] = $this->rowHeight($row, $widths, $showOrganizations, $showModel);
         }
 
-        $chrome = ReportPagePacker::headingHeight($heading) + $this->tableHeaderHeight();
-        [$first, $later] = ReportPagePacker::contentBudgets($chrome, $leadsWithBanner);
+        $chrome = ReportPagePacker::headingHeight($heading, $landscape) + $this->tableHeaderHeight();
+        [$first, $later] = ReportPagePacker::contentBudgets($chrome, $leadsWithBanner, $landscape);
 
         return ReportPagePacker::chunk($rows, $heights, $first, $later);
     }
@@ -182,7 +187,7 @@ class ContactListModule implements ReportModule
      * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
      * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}|null
      */
-    private function naturalInnerWidths(array $rows, bool $showOrganizations, bool $showModel): ?array
+    private function naturalInnerWidths(array $rows, bool $showOrganizations, bool $showModel, bool $landscape): ?array
     {
         $columns = ['date', 'deliverable', 'contact'];
         if ($showOrganizations) {
@@ -206,17 +211,17 @@ class ContactListModule implements ReportModule
         }
 
         // 5% slack on top of the already-wide character estimate: an unexpected wrap would overflow the page.
-        return $total <= ReportPagePacker::CONTENT_WIDTH_MM * 0.95 ? $widths : null;
+        return $total <= ReportPagePacker::contentWidth($landscape) * 0.95 ? $widths : null;
     }
 
     /**
      * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}
      */
-    private function columnInnerWidths(bool $showOrganizations, bool $showModel): array
+    private function columnInnerWidths(bool $showOrganizations, bool $showModel, bool $landscape): array
     {
         $date = 30.0;
         $others = 2 + ($showOrganizations ? 1 : 0) + ($showModel ? 1 : 0);
-        $shared = ((ReportPagePacker::CONTENT_WIDTH_MM - $date) / $others) - ReportPagePacker::px(16);
+        $shared = ((ReportPagePacker::contentWidth($landscape) - $date) / $others) - ReportPagePacker::px(16);
 
         return [
             'date' => $date - ReportPagePacker::px(16),

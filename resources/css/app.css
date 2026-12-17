@@ -2301,7 +2301,8 @@ textarea.form-control {
     pointer-events: auto;
 }
 
-.app-toast .app-callout-body ul {
+.app-toast .app-callout-body ul,
+.app-form-note .app-callout-body ul {
     margin: 0.25rem 0 0;
     padding-left: 1.125rem;
 }
@@ -4734,7 +4735,9 @@ a.app-row-link:focus-visible::after {
 }
 
 .report-add-menu {
-    width: min(17rem, calc(100vw - 2rem));
+    /* As wide as the longest section name; descriptions wrap to fit. */
+    width: max-content;
+    max-width: calc(100vw - 2rem);
     padding-block: 0;
     overflow: hidden;
 }
@@ -4776,6 +4779,13 @@ a.app-row-link:focus-visible::after {
     min-width: 0;
 }
 
+/* Descriptions tell similar sections apart, so they wrap instead of truncating; zero width keeps them from widening the menu. */
+.report-add-option .report-add-option-description {
+    width: 0;
+    min-width: 100%;
+    white-space: normal;
+}
+
 .report-add-option-count {
     flex: none;
     color: var(--app-muted);
@@ -4786,6 +4796,17 @@ a.app-row-link:focus-visible::after {
 .report-outline-subtitle {
     color: var(--app-muted);
     font-size: 0.75rem;
+}
+
+/* Placed beside the Add section menu by report-builder.js. */
+.report-add-flyout {
+    position: fixed;
+    z-index: calc(var(--bs-dropdown-zindex) + 1);
+    min-width: 0;
+}
+
+.report-add-option .report-add-flyout-icon {
+    color: var(--app-muted);
 }
 
 [data-add-already] .dropdown-header {
@@ -5023,9 +5044,14 @@ a.app-row-link:focus-visible::after {
 }
 
 .report-sheet {
+    position: relative;
     width: calc(8.5in * var(--report-paper-zoom, 1));
     max-width: 100%;
     margin-inline: auto;
+}
+
+.report-sheet--landscape {
+    width: calc(11in * var(--report-paper-zoom, 1));
 }
 
 .report-paper-label {
@@ -5062,6 +5088,11 @@ a.app-row-link:focus-visible::after {
     zoom: var(--report-paper-zoom, 1);
 }
 
+.report-sheet--landscape .report-paper-sheet {
+    width: 11in;
+    min-height: 8.5in;
+}
+
 .report-sheet > .report-paper-sheet + .report-paper-sheet {
     /* The sheets zoom, but the gap between sections does not. */
     margin-top: calc(var(--report-page-gap) / max(0.01, var(--report-paper-zoom)));
@@ -5078,6 +5109,44 @@ a.app-row-link:focus-visible::after {
     outline-offset: 4px;
 }
 
+.report-shared-region {
+    position: relative;
+    margin-top: 10mm;
+    scroll-margin-top: var(--report-page-gap);
+}
+
+/* Labels sit in a left gutter so nothing reads as printed content; shared labels get their top from JS. */
+.report-builder-canvas.has-side-labels {
+    /* labelGutter (120px) minus paperGutter (24px) in report-builder.js */
+    padding-left: 96px;
+}
+
+.has-side-labels .report-sheet > .report-paper-label {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 0.75rem);
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.125rem;
+    width: 6.5rem;
+    margin: 0;
+    text-align: right;
+}
+
+/* Phone-narrow canvas: no gutter, and the gap between shared sections is too small for a label. */
+.report-builder-canvas:not(.has-side-labels) .report-paper-label--shared {
+    display: none;
+}
+
+.has-side-labels .report-sheet.is-active > .report-paper-label:not(.report-paper-label--shared) {
+    color: var(--app-ink);
+}
+
+.report-shared-region.is-active {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2mm;
+}
+
 .report-paper-scope {
     padding: var(--report-margin-top, 14mm) var(--report-margin-inline, 14mm) var(--report-margin-bottom, 18mm);
     overflow-x: auto;
@@ -5092,7 +5161,8 @@ a.app-row-link:focus-visible::after {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    height: 11mm;
+    /* As tall as the PDF footer (one 8pt line), so its rule leaves the same gap above it as the PDF. */
+    height: 5mm;
     padding-top: 4pt;
     font-family: sans-serif;
     font-size: 8pt;
@@ -5220,6 +5290,22 @@ a.app-row-link:focus-visible::after {
     padding-block: 0.25rem;
     overflow: auto;
     overscroll-behavior: contain;
+}
+
+.report-checklist-options:has(.report-checklist-group) {
+    max-height: 22rem;
+}
+
+.report-checklist-box .report-checklist-group {
+    font-weight: 500;
+}
+
+.report-checklist-box .report-checklist-group:not(:first-child) {
+    margin-top: 0.25rem;
+}
+
+.report-checklist-box .report-checklist-member {
+    padding-left: 2rem;
 }
 
 .report-check-list {

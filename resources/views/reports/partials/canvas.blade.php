@@ -14,13 +14,16 @@
     </article>
 @else
     @foreach ($blocks as $block)
-        <section class="report-sheet" data-canvas-block="{{ $block['id'] }}" data-block-type="{{ $block['type'] }}" data-block-label="{{ $block['module']->label() }}">
+        <section @class(['report-sheet', 'report-sheet--landscape' => $block['orientation'] === 'landscape']) data-canvas-block="{{ $block['id'] }}" data-block-type="{{ $block['type'] }}" data-block-label="{{ $block['module']->label() }}" data-orientation="{{ $block['orientation'] }}" @if ($block['share_page']) data-share-page @endif>
             <div class="report-paper-label" data-paper-label>
                 <span>{{ $loop->iteration }} · {{ $block['module']->label() }}</span>
                 <button type="button" class="btn btn-link btn-sm" data-edit-block="{{ $block['id'] }}">Edit</button>
             </div>
             <article class="report-paper-sheet" data-open-block="{{ $block['id'] }}">
                 <div class="report-paper-scope">
+                    @if ($loop->first && $block['type'] !== 'title_page')
+                        @include('reports.pdf.banner', ['report' => $report])
+                    @endif
                     @include($block['module']->printView(), ['block' => $block, 'report' => $report])
                 </div>
             </article>

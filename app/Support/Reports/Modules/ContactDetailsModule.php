@@ -49,6 +49,11 @@ class ContactDetailsModule implements ReportModule
         return 'portrait';
     }
 
+    public function sharesPageByDefault(): bool
+    {
+        return false;
+    }
+
     public function supports(Model $reportable): bool
     {
         return $reportable instanceof Agreement;
@@ -127,7 +132,7 @@ class ContactDetailsModule implements ReportModule
             'include_internal_staff_in_attendees' => $config['include_internal_staff_in_attendees'],
             'entries' => $entries,
             'no_extras' => $noExtras,
-            'pages' => $this->packEntries($entries, $heading, $context->leadsWithBanner, $noExtras),
+            'pages' => $this->packEntries($entries, $heading, $context->leadsWithBanner, $noExtras, $context->isLandscape()),
             'available_logging_fields' => $fields->map(fn (LoggingField $field): array => [
                 'id' => $field->id,
                 'name' => $field->name,
@@ -276,14 +281,14 @@ class ContactDetailsModule implements ReportModule
      * @param  list<array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}>  $entries
      * @return list<list<array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}>>
      */
-    private function packEntries(array $entries, string $heading, bool $leadsWithBanner, bool $noExtras): array
+    private function packEntries(array $entries, string $heading, bool $leadsWithBanner, bool $noExtras, bool $landscape): array
     {
         $heights = [];
         foreach ($entries as $entry) {
-            $heights[] = $this->entryHeight($entry);
+            $heights[] = $this->entryHeight($entry, $landscape);
         }
 
-        [$first, $later] = ReportPagePacker::contentBudgets(ReportPagePacker::headingHeight($heading), $leadsWithBanner);
+        [$first, $later] = ReportPagePacker::contentBudgets(ReportPagePacker::headingHeight($heading, $landscape), $leadsWithBanner, $landscape);
         if ($noExtras) {
             $first -= ReportPagePacker::linesHeight(1, 10, ReportPagePacker::px(6));
         }
@@ -294,11 +299,12 @@ class ContactDetailsModule implements ReportModule
     /**
      * @param  array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}  $entry
      */
-    private function entryHeight(array $entry): float
+    private function entryHeight(array $entry, bool $landscape): float
     {
-        $labelWidth = (ReportPagePacker::CONTENT_WIDTH_MM * 0.22) - ReportPagePacker::px(16);
-        $valueWidth = (ReportPagePacker::CONTENT_WIDTH_MM * 0.78) - ReportPagePacker::px(16);
-        $titleWidth = (ReportPagePacker::CONTENT_WIDTH_MM * 0.70) - ReportPagePacker::px(16);
+        $width = ReportPagePacker::contentWidth($landscape);
+        $labelWidth = ($width * 0.22) - ReportPagePacker::px(16);
+        $valueWidth = ($width * 0.78) - ReportPagePacker::px(16);
+        $titleWidth = ($width * 0.70) - ReportPagePacker::px(16);
 
         $height = ReportPagePacker::linesHeight(
             ReportPagePacker::textLines($entry['title'], $titleWidth, 11),
