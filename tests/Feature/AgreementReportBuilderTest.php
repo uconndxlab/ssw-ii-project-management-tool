@@ -5,9 +5,12 @@ use App\Enums\ReportType;
 use App\Models\Activity;
 use App\Models\ActivityType;
 use App\Models\Agreement;
+use App\Models\AgreementDeliverable;
+use App\Models\ContactFamily;
 use App\Models\Report;
 use App\Models\ReportBlock;
 use App\Models\ReportRequest;
+use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
@@ -194,6 +197,20 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertDontSee('Save section', false)
         ->assertDontSee('data-drag-handle', false)
         ->assertDontSee('data-export-button disabled', false);
+});
+
+it('offers the custom table only from the Deliverable Progress flyout', function () {
+    $html = $this->actingAs($this->admin)
+        ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]))
+        ->assertOk()
+        ->getContent();
+
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    expect($document->querySelector('.report-add-menu [data-add-flyout]')?->getAttribute('data-add-block-type'))->toBe('deliverable');
+    expect($document->querySelector('.report-add-menu [data-add-block-type="activity_summary"]'))->toBeNull();
+    $choices = $document->querySelectorAll('[data-add-flyout-menu] [data-add-block-type]');
+    expect(array_map(fn ($button): string => trim($button->textContent), iterator_to_array($choices)))->toBe(['One deliverable', 'Custom table']);
+    expect(array_map(fn ($button): ?string => $button->getAttribute('data-add-block-type'), iterator_to_array($choices)))->toBe(['deliverable', 'activity_summary']);
 });
 
 it('hides a draft that belongs to another agreement', function () {
@@ -519,6 +536,94 @@ it('returns 404 for a section from another report on the same agreement', functi
     ['GET', 'edit'],
     ['PUT', 'update'],
     ['DELETE', 'destroy'],
+]);
+
+it('shows the saved activity summary filters, rows, measure and page layout', function () {
+    $family = ContactFamily::factory()->create(['name' => 'Coaching']);
+    $ticked = ActivityType::factory()->for($family)->create();
+    $unticked = ActivityType::factory()->for($family)->create();
+    Activity::factory()->for($ticked)->hasAttached($this->agreement)->create();
+    Activity::factory()->for($unticked)->hasAttached($this->agreement)->create();
+    $block = ReportBlock::factory()->for($this->report)->create([
+        'type' => 'activity_summary',
+        'config' => [
+            'activity_type_ids' => [$ticked->id],
+            'group_by' => 'activity_type',
+            'measure' => 'observed_hours',
+        ],
+    ]);
+
+    $editor = $this->actingAs($this->admin)
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $block]))
+        ->assertOk()
+        ->json('editor_html');
+
+    expect($editor)->toContain(
+        'data-checklist-group="'.$family->id.'"',
+        'Coaching',
+        'name="config[activity_type_ids][]" value="'.$ticked->id.'" checked',
+        'name="config[group_by]" value="activity_type" checked',
+        'name="config[measure]" value="observed_hours" checked',
+        '>Table<',
+        'Page layout',
+    )->not->toContain(
+        'name="config[activity_type_ids][]" value="'.$unticked->id.'" checked',
+        '<select',
+    );
+});
+
+it('refreshes the custom table warning for the saved measure and saves the previous progress switch', function () {
+    $family = ContactFamily::factory()->create();
+    $call = ActivityType::factory()->for($family)->create(['name' => 'Call']);
+    $visit = ActivityType::factory()->for($family)->create(['name' => 'Visit']);
+    Activity::factory()->for($call)->hasAttached($this->agreement)->create();
+    AgreementDeliverable::factory()->for($this->agreement)->for($family)->for($visit)->completionByContact()->create();
+    $block = ReportBlock::factory()->for($this->report)->create([
+        'type' => 'activity_summary',
+        'config' => ['activity_type_ids' => [$call->id, $visit->id], 'measure' => 'count'],
+    ]);
+    $params = [$this->agreement, $this->report, $block];
+
+    $editor = $this->actingAs($this->admin)->getJson(route('agreements.report-builder.blocks.edit', $params))->assertOk();
+    expect($editor->json('editor_html'))->toContain(
+        'data-editor-notice',
+        "These activities don't track completions in any deliverable, so they won't appear in the tables:",
+        '<li>Call</li>',
+        'Show progress from before this window',
+    );
+
+    $saved = $this->putJson(route('agreements.report-builder.blocks.update', $params), [
+        'version' => $editor->json('version'),
+        'config' => ['activity_type_ids' => [$call->id, $visit->id], 'measure' => 'observed_hours', 'show_previous' => '0'],
+    ])->assertOk();
+
+    expect($saved->json('editor_notice_html'))->toContain('track observed hours', '<li>Call</li>', '<li>Visit</li>');
+    expect($block->fresh()->config['show_previous'])->toBeFalse();
+});
+
+it('stores sanitized activity summary settings', function (string $measure, string $expected) {
+    $type = ActivityType::factory()->create();
+    Activity::factory()->for($type)->hasAttached($this->agreement)->create();
+    $block = ReportBlock::factory()->for($this->report)->create(['type' => 'activity_summary']);
+
+    $this->actingAs($this->admin)
+        ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block]), [
+            'version' => $block->refresh()->version,
+            'config' => [
+                'activity_type_ids' => [(string) $type->id, 999999],
+                'group_by' => 'activity_type',
+                'measure' => $measure,
+            ],
+        ])->assertOk();
+
+    expect($block->fresh()->config)->toMatchArray([
+        'activity_type_ids' => [$type->id],
+        'group_by' => 'activity_type',
+        'measure' => $expected,
+    ]);
+})->with([
+    'observed hours' => ['observed_hours', 'observed_hours'],
+    'invalid measure falls back to count' => ['invalid', 'count'],
 ]);
 
 it('stores the activity type checklist selection', function (string $selection) {

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Authorization\HydratedRecordIds;
 use App\Support\NightwatchSqlMessage;
 use App\Support\Reports\Modules\ActionItemsModule;
+use App\Support\Reports\Modules\ActivitySummaryModule;
 use App\Support\Reports\Modules\CertificationProgressModule;
 use App\Support\Reports\Modules\ContactDetailsModule;
 use App\Support\Reports\Modules\ContactListModule;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
             $registry = new ReportModuleRegistry;
             $registry->register(new TitlePageModule);
             $registry->register(new DeliverablePageModule);
+            $registry->register(new ActivitySummaryModule);
             $registry->register(new CertificationProgressModule);
             $registry->register(new ContactsByProviderModule);
             $registry->register(new StrengthsModule);

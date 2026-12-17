@@ -8,6 +8,8 @@ if (shell instanceof HTMLElement) {
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
     const outlineRoot = shell.querySelector('[data-report-outline]');
     const menu = shell.querySelector('.report-builder-rail [data-add-menu]');
+    const flyout = shell.querySelector('[data-add-flyout-menu]');
+    let flyoutAnchor = null;
     const canvasRoot = shell.querySelector('[data-report-canvas]');
     const titleEl = shell.querySelector('[data-builder-title]');
     // Letter paper and the PDF margins (14mm top, 18mm bottom), as in ReportPagePacker.
@@ -262,9 +264,9 @@ if (shell instanceof HTMLElement) {
             }
 
             const type = button.dataset.addBlockType || '';
+            syncAddCount(button, counts[type] || 0);
             const added = button.dataset.allowsMultiple !== '1' && present.has(type);
             button.disabled = added;
-            syncAddCount(button, counts[type] || 0);
             (added ? alreadyList : available).append(button);
         });
 
@@ -277,6 +279,39 @@ if (shell instanceof HTMLElement) {
         sortGroup(alreadyList);
         alreadyWrap.hidden = alreadyList.querySelector('[data-add-block-type]') === null;
         syncVerticalEdges(menu.parentElement, menu);
+    }
+
+    // Deliverable Progress opens a flyout beside whichever Add section menu holds it.
+    function openFlyout(anchor, focusFirst) {
+        if (!flyout) {
+            return;
+        }
+
+        flyoutAnchor?.setAttribute('aria-expanded', 'false');
+        flyoutAnchor = anchor;
+        anchor.setAttribute('aria-expanded', 'true');
+        flyout.hidden = false;
+        const menuRect = anchor.closest('.report-add-menu').getBoundingClientRect();
+        const width = flyout.offsetWidth;
+        const left = menuRect.right + width > window.innerWidth ? menuRect.left - width : menuRect.right;
+        flyout.style.left = `${Math.max(0, left)}px`;
+        flyout.style.top = `${anchor.getBoundingClientRect().top}px`;
+        if (focusFirst) {
+            flyout.querySelector('button')?.focus();
+        }
+    }
+
+    function closeFlyout(returnFocus) {
+        if (!flyout || flyout.hidden) {
+            return;
+        }
+
+        flyout.hidden = true;
+        flyoutAnchor?.setAttribute('aria-expanded', 'false');
+        if (returnFocus) {
+            flyoutAnchor?.focus();
+        }
+        flyoutAnchor = null;
     }
 
     function syncAddCount(button, count) {
@@ -844,10 +879,19 @@ if (shell instanceof HTMLElement) {
 
     function syncChecklist(list, changed) {
         const all = list.querySelector('[data-checklist-all]');
-        const options = [...list.querySelectorAll('.report-checklist-options input')];
+        const options = [...list.querySelectorAll('.report-checklist-options input:not([data-checklist-group])')];
+        const members = (group) => options.filter((option) => option.closest('label')?.dataset.optionGroup === group.dataset.checklistGroup);
         if (changed === all) {
             options.forEach((option) => option.checked = all.checked);
         }
+        if (changed instanceof HTMLInputElement && changed.matches('[data-checklist-group]')) {
+            members(changed).forEach((option) => option.checked = changed.checked);
+        }
+        list.querySelectorAll('[data-checklist-group]').forEach((group) => {
+            const ticked = members(group).filter((option) => option.checked).length;
+            group.checked = ticked === members(group).length;
+            group.indeterminate = ticked > 0 && !group.checked;
+        });
         const count = options.filter((option) => option.checked).length;
         all.checked = count === options.length;
         all.indeterminate = count > 0 && count < options.length;
@@ -1203,6 +1247,11 @@ if (shell instanceof HTMLElement) {
             return true;
         }
 
+        const notice = editorForm.querySelector('[data-editor-notice]');
+        if (notice && typeof payload.editor_notice_html === 'string') {
+            notice.innerHTML = payload.editor_notice_html;
+        }
+
         if (Array.isArray(payload.nav_items)) {
             setNav(payload);
         }
@@ -1486,8 +1535,17 @@ if (shell instanceof HTMLElement) {
             return;
         }
 
+        // Keeps Bootstrap from closing the menu: this entry opens its flyout instead of adding a section.
+        const flyoutAnchorTarget = target.closest('[data-add-flyout]');
+        if (flyoutAnchorTarget) {
+            event.stopPropagation();
+            openFlyout(flyoutAnchorTarget, fromKeyboard);
+            return;
+        }
+
         const add = target.closest('[data-add-block-type]');
         if (add instanceof HTMLButtonElement && !add.disabled) {
+            closeFlyout(false);
             addBlock(add.dataset.addBlockType || '', fromKeyboard);
             return;
         }
@@ -1663,6 +1721,58 @@ if (shell instanceof HTMLElement) {
         }
     });
 
+    shell.addEventListener('pointerover', (event) => {
+        const option = event.target instanceof Element ? event.target.closest('.report-add-menu .report-add-option') : null;
+        if (!option) {
+            return;
+        }
+        if (option.hasAttribute('data-add-flyout')) {
+            openFlyout(option, false);
+        } else {
+            closeFlyout(false);
+        }
+    });
+
+    // Leaving both the menu and the flyout closes it; the menu's own padding doesn't count as leaving.
+    shell.addEventListener('pointerout', (event) => {
+        const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
+        if (flyoutAnchor && !next?.closest('[data-add-flyout-menu]') && next?.closest('.report-add-menu') !== flyoutAnchor.closest('.report-add-menu')) {
+            closeFlyout(false);
+        }
+    });
+
+    // Window capture: Bootstrap reads dropdown keys before shell listeners would, and would pull focus back into the menu.
+    window.addEventListener('keydown', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target?.closest('[data-add-flyout]') && event.key === 'ArrowRight') {
+            event.preventDefault();
+            openFlyout(target.closest('[data-add-flyout]'), true);
+            return;
+        }
+        if (!flyout || flyout.hidden || !target || !flyout.contains(target)) {
+            return;
+        }
+
+        const items = [...flyout.querySelectorAll('button')];
+        const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+        if (step) {
+            event.preventDefault();
+            event.stopPropagation();
+            items[(items.indexOf(target) + step + items.length) % items.length].focus();
+        } else if (event.key === 'Escape' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeFlyout(true);
+        }
+    }, true);
+
+    shell.addEventListener('hidden.bs.dropdown', () => closeFlyout(false));
+    document.addEventListener('scroll', (event) => {
+        if (flyoutAnchor && event.target instanceof Node && event.target.contains(flyoutAnchor)) {
+            closeFlyout(false);
+        }
+    }, true);
+
     // Show the whole Add section list; only the room left below the menu caps it.
     shell.addEventListener('shown.bs.dropdown', (event) => {
         const scroll = event.target.parentElement?.querySelector('.report-add-menu .report-add-scroll');
@@ -1763,4 +1873,22 @@ if (shell instanceof HTMLElement) {
     bindScrollSpy();
     syncAddMenu();
     syncExport();
+
+    // A reload (browser refresh, or Reload after "Changed elsewhere") returns to the section that was open or in view.
+    const restoreKey = `report-builder:${window.location.pathname}`;
+    window.addEventListener('pagehide', () => {
+        const open = blockDrawer?.classList.contains('is-open') ? currentBlockId : null;
+        sessionStorage.setItem(restoreKey, JSON.stringify({ open, view: inViewId }));
+    });
+    const restore = JSON.parse(sessionStorage.getItem(restoreKey) ?? 'null');
+    sessionStorage.removeItem(restoreKey);
+    if (restore && !settingsModal.hasAttribute('data-open-on-load')) {
+        if (outlineIds().includes(restore.open)) {
+            openBlock(restore.open);
+        } else if (outlineIds().includes(restore.view)) {
+            scrollTarget = restore.view;
+            markInView(restore.view);
+            scrollToBlock(restore.view);
+        }
+    }
 }

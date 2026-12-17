@@ -2301,7 +2301,8 @@ textarea.form-control {
     pointer-events: auto;
 }
 
-.app-toast .app-callout-body ul {
+.app-toast .app-callout-body ul,
+.app-form-note .app-callout-body ul {
     margin: 0.25rem 0 0;
     padding-left: 1.125rem;
 }
@@ -4734,7 +4735,9 @@ a.app-row-link:focus-visible::after {
 }
 
 .report-add-menu {
-    width: min(17rem, calc(100vw - 2rem));
+    /* As wide as the longest section name; descriptions wrap to fit. */
+    width: max-content;
+    max-width: calc(100vw - 2rem);
     padding-block: 0;
     overflow: hidden;
 }
@@ -4776,6 +4779,13 @@ a.app-row-link:focus-visible::after {
     min-width: 0;
 }
 
+/* Descriptions tell similar sections apart, so they wrap instead of truncating; zero width keeps them from widening the menu. */
+.report-add-option .report-add-option-description {
+    width: 0;
+    min-width: 100%;
+    white-space: normal;
+}
+
 .report-add-option-count {
     flex: none;
     color: var(--app-muted);
@@ -4786,6 +4796,17 @@ a.app-row-link:focus-visible::after {
 .report-outline-subtitle {
     color: var(--app-muted);
     font-size: 0.75rem;
+}
+
+/* Placed beside the Add section menu by report-builder.js. */
+.report-add-flyout {
+    position: fixed;
+    z-index: calc(var(--bs-dropdown-zindex) + 1);
+    min-width: 0;
+}
+
+.report-add-option .report-add-flyout-icon {
+    color: var(--app-muted);
 }
 
 [data-add-already] .dropdown-header {
@@ -5140,7 +5161,8 @@ a.app-row-link:focus-visible::after {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    height: 11mm;
+    /* As tall as the PDF footer (one 8pt line), so its rule leaves the same gap above it as the PDF. */
+    height: 5mm;
     padding-top: 4pt;
     font-family: sans-serif;
     font-size: 8pt;
@@ -5268,6 +5290,22 @@ a.app-row-link:focus-visible::after {
     padding-block: 0.25rem;
     overflow: auto;
     overscroll-behavior: contain;
+}
+
+.report-checklist-options:has(.report-checklist-group) {
+    max-height: 22rem;
+}
+
+.report-checklist-box .report-checklist-group {
+    font-weight: 500;
+}
+
+.report-checklist-box .report-checklist-group:not(:first-child) {
+    margin-top: 0.25rem;
+}
+
+.report-checklist-box .report-checklist-member {
+    padding-left: 2rem;
 }
 
 .report-check-list {

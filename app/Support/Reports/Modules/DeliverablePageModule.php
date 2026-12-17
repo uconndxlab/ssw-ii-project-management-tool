@@ -74,6 +74,7 @@ class DeliverablePageModule implements ReportModule
             'window_start' => '',
             'window_end' => '',
             'show_breakdown_rows' => true,
+            'show_previous' => true,
         ];
     }
 
@@ -95,6 +96,19 @@ class DeliverablePageModule implements ReportModule
             'window_start' => $start === $defaultStart?->toDateString() ? '' : $start,
             'window_end' => $end === $defaultEnd?->toDateString() ? '' : $end,
             'show_breakdown_rows' => $this->boolValue($config['show_breakdown_rows'] ?? true, true),
+            'show_previous' => $this->boolValue($config['show_previous'] ?? true, true),
+        ];
+    }
+
+    /**
+     * @return array{id: int, label: string, heading: string}
+     */
+    private function deliverableOption(AgreementDeliverable $deliverable): array
+    {
+        return [
+            'id' => $deliverable->id,
+            'label' => $deliverable->reportLabel(),
+            'heading' => $deliverable->reportTitle(),
         ];
     }
 
@@ -107,11 +121,7 @@ class DeliverablePageModule implements ReportModule
         [$from, $to] = $this->reportingWindow($config, $context);
         $axis = MonthAxis::build($from, $to);
 
-        $options = $deliverables->map(fn (AgreementDeliverable $deliverable): array => [
-            'id' => $deliverable->id,
-            'label' => $deliverable->reportLabel(),
-            'heading' => $deliverable->reportTitle(),
-        ])->values()->all();
+        $options = $deliverables->map($this->deliverableOption(...))->values()->all();
 
         $fallbackTitle = $config['heading_override'] !== '' ? $config['heading_override'] : 'Deliverable Progress';
         $empty = [
@@ -130,6 +140,9 @@ class DeliverablePageModule implements ReportModule
             'rows' => [],
             'monthly_totals' => $this->zeroMonths($axis),
             'grand_total' => 0.0,
+            'previous_total' => 0.0,
+            'show_previous_column' => false,
+            'window_start_label' => $from?->format('M j, Y'),
             'show_breakdown_rows' => $config['show_breakdown_rows'],
             'agreement_window_hint' => $this->agreementWindowHint($agreement),
         ];
@@ -144,9 +157,10 @@ class DeliverablePageModule implements ReportModule
         $zeros = $this->zeroMonths($axis);
         /** @var array<string, float> $monthly */
         $monthly = $zeros;
-        /** @var array<string, array{label: string, months: array<string, float>, total: float}> $grouped */
+        /** @var array<string, array{label: string, previous: float, months: array<string, float>, total: float}> $grouped */
         $grouped = [];
         $completed = 0.0;
+        $previousTotal = 0.0;
 
         $contributions = $selected->contributions()
             ->with([
@@ -158,7 +172,7 @@ class DeliverablePageModule implements ReportModule
             ->get();
 
         foreach ($contributions as $contribution) {
-            if (! $this->contributionCounts($contribution, $context, $from, $to)) {
+            if (! $this->contributionCounts($contribution, $context, $config['show_previous'] ? null : $from, $to)) {
                 continue;
             }
 
@@ -169,8 +183,9 @@ class DeliverablePageModule implements ReportModule
                 continue;
             }
 
+            $before = $from !== null && $date->toDateString() < $from->toDateString();
             $monthKey = $date->format('Y-m');
-            if ($axis['months'] !== [] && ! array_key_exists($monthKey, $monthly)) {
+            if (! $before && $axis['months'] !== [] && ! array_key_exists($monthKey, $monthly)) {
                 continue;
             }
 
@@ -178,12 +193,16 @@ class DeliverablePageModule implements ReportModule
             if (! isset($grouped[$label])) {
                 $grouped[$label] = [
                     'label' => $label,
+                    'previous' => 0.0,
                     'months' => $zeros,
                     'total' => 0.0,
                 ];
             }
 
-            if (array_key_exists($monthKey, $monthly)) {
+            if ($before) {
+                $grouped[$label]['previous'] = round($grouped[$label]['previous'] + $amount, 2);
+                $previousTotal = round($previousTotal + $amount, 2);
+            } elseif (array_key_exists($monthKey, $monthly)) {
                 $grouped[$label]['months'][$monthKey] = round($grouped[$label]['months'][$monthKey] + $amount, 2);
                 $monthly[$monthKey] = round($monthly[$monthKey] + $amount, 2);
             }
@@ -199,11 +218,7 @@ class DeliverablePageModule implements ReportModule
 
         return [
             'deliverable_options' => $options,
-            'deliverable' => [
-                'id' => $selected->id,
-                'label' => $selected->reportLabel(),
-                'heading' => $selected->reportTitle(),
-            ],
+            'deliverable' => $this->deliverableOption($selected),
             'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportLabel(),
             'page_title' => $pageTitle,
             'eyebrow' => $selected->reportEyebrow(),
@@ -217,6 +232,9 @@ class DeliverablePageModule implements ReportModule
             'rows' => $rows,
             'monthly_totals' => $monthly,
             'grand_total' => $grand,
+            'previous_total' => $previousTotal,
+            'show_previous_column' => $config['show_previous'] && $previousTotal > 0,
+            'window_start_label' => $from?->format('M j, Y'),
             'show_breakdown_rows' => $config['show_breakdown_rows'],
             'agreement_window_hint' => $this->agreementWindowHint($agreement),
         ];
@@ -282,6 +300,41 @@ class DeliverablePageModule implements ReportModule
         $first = $deliverables->first();
 
         return $first instanceof AgreementDeliverable ? $first : null;
+    }
+
+    /**
+     * @return array{previous: float, months: array<string, float>, total: float}
+     */
+    public function creditedProgress(AgreementDeliverable $deliverable, ReportContext $context, ?Carbon $from, ?Carbon $to, bool $includePrevious): array
+    {
+        $contributions = $deliverable->relationLoaded('contributions')
+            ? $deliverable->contributions
+            : $deliverable->contributions()->with(['activity', 'activityHistory'])->get();
+        $unit = $this->creditUnit($deliverable);
+        $previous = 0.0;
+        $months = [];
+        $total = 0.0;
+        foreach ($contributions as $contribution) {
+            if (! $this->contributionCounts($contribution, $context, $includePrevious ? null : $from, $to)) {
+                continue;
+            }
+
+            $date = $this->contributionDate($contribution);
+            if ($date === null) {
+                continue;
+            }
+
+            $amount = round($this->creditAmount($deliverable, $contribution, $unit), 2);
+            $total = round($total + $amount, 2);
+            if ($from !== null && $date->toDateString() < $from->toDateString()) {
+                $previous = round($previous + $amount, 2);
+            } else {
+                $month = $date->format('Y-m');
+                $months[$month] = round(($months[$month] ?? 0.0) + $amount, 2);
+            }
+        }
+
+        return ['previous' => $previous, 'months' => $months, 'total' => $total];
     }
 
     private function creditUnit(AgreementDeliverable $deliverable): string

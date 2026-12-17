@@ -297,6 +297,34 @@
         text-align: left;
     }
 
+    .matrix tr.matrix-family td {
+        background: #F7F8FA;
+        color: #000E2F;
+        font-weight: bold;
+    }
+
+    .matrix td.matrix-indent {
+        padding-left: 4mm;
+    }
+
+    .contract-table {
+        margin-bottom: 14px;
+    }
+
+    .matrix tr.contract-open td {
+        border-bottom: 0;
+    }
+
+    .matrix tr.contract-item td {
+        padding-top: 1px;
+        color: #5D6675;
+        font-size: 7.5pt;
+    }
+
+    .matrix tr.contract-item td.matrix-label {
+        padding-left: 4mm;
+    }
+
     .report-table th,
     .report-table td {
         padding: 6px 8px;

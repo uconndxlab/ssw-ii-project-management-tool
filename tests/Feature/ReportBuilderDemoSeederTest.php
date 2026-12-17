@@ -78,7 +78,7 @@ it('renders every module from real demo evidence into a portrait PDF', function 
     $renderer = app(ReportPdfRenderer::class);
     $blocks = collect($renderer->resolveBlocks($report));
     expect($blocks->pluck('type')->all())->toBe([
-        'title_page', 'deliverable', 'deliverable', 'deliverable',
+        'title_page', 'deliverable', 'deliverable', 'deliverable', 'activity_summary',
         'certification_progress', 'contacts_by_provider', 'strengths', 'action_items', 'contact_list', 'contact_details',
     ]);
     $data = $blocks->pluck('data', 'type');

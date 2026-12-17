@@ -888,6 +888,7 @@ it('registers the report modules and starts the blocks that fit the agreement', 
     expect($registry->all()->keys()->all())->toBe([
         'title_page',
         'deliverable',
+        'activity_summary',
         'certification_progress',
         'contacts_by_provider',
         'strengths',
@@ -908,6 +909,7 @@ it('registers the report modules and starts the blocks that fit the agreement', 
         'certification_candidate_id' => $candidate->id,
     ]);
     $agreement->organizations()->attach(Organization::factory()->create()->id, ['payor_source' => false, 'recipient' => false]);
+    Activity::factory()->hasAttached($agreement)->create();
 
     $blocks = $registry->starterBlocks(ReportContext::fromReport(batchBReport($agreement)));
 
@@ -915,6 +917,7 @@ it('registers the report modules and starts the blocks that fit the agreement', 
         'title_page',
         'deliverable',
         'deliverable',
+        'activity_summary',
         'certification_progress',
         'contacts_by_provider',
         'strengths',
