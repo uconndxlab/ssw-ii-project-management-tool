@@ -1,23 +1,26 @@
 @php
     $data = $block['data'];
     $axis = $data['axis'];
-    $figure = \App\Support\Reports\Modules\ActivitySummaryModule::figure(...);
+    $figure = \App\Support\Reports\Modules\CustomDeliverableModule::figure(...);
     $cell = fn (?float $value): string => $value === null || $value === 0.0 ? '' : $figure($value);
     $bar = (int) round(min(100, max(0, $data['percent'] ?? 0)));
     $landscape = ($block['orientation'] ?? null) === 'landscape';
     $tableWidth = $landscape ? 250 : 186;
     $labelWidth = $landscape ? 70 : 64;
     $chunks = \App\Support\Reports\MonthAxis::chunks($axis, $landscape ? 12 : 6);
-    $nested = ($block['config']['group_by'] ?? 'family_type') === 'family_type';
+    $contract = fn (?float $value): string => $value === null ? 'N/A' : $figure($value);
     $rows = $data['rows'];
-    $rows[] = [
-        'level' => 'total',
-        'label' => 'Total',
-        'previous' => $data['previous_total'],
-        'months' => $data['monthly_totals'],
-        'total' => $data['grand_total'],
-        'contracted' => $data['contracted'],
-    ];
+    if ($data['contracted'] !== null) {
+        $rows[] = [
+            'level' => 'total',
+            'label' => 'Total',
+            'previous' => $data['previous_total'],
+            'months' => $data['monthly_totals'],
+            'total' => $data['grand_total'],
+            'contracted' => $data['contracted'],
+            'percent' => $data['percent'],
+        ];
+    }
 @endphp
 
 <div class="module-intro">
@@ -27,11 +30,11 @@
     @endif
 </div>
 
-@if ($data['contracted'] > 0)
+@if ($data['contracted'] !== null)
     <table class="summary-line">
         <tr>
             <td>
-                <span class="summary-percent">{{ $figure($data['percent']) }}%</span>
+                <span class="summary-percent">{{ $data['percent'] === null ? '—' : $figure($data['percent']).'%' }}</span>
                 <span class="summary-caption">{{ $figure($data['completed']) }} of {{ $figure($data['contracted']) }} {{ $data['unit_label'] }}</span>
             </td>
         </tr>
@@ -48,8 +51,8 @@
         </tr>
     </table>
 @endif
-@if ($data['contracts'] === [])
-    <p class="placeholder-note">No deliverables to report for these activities.</p>
+@if ($rows === [])
+    <p class="placeholder-note">No rows selected.</p>
 @else
     <table class="matrix contract-table" style="width: {{ $tableWidth }}mm;">
         <thead>
@@ -61,25 +64,19 @@
             </tr>
         </thead>
         <tbody>
-            {{-- A family row, then its activity deliverables as indented sub-notes under it. --}}
-            @foreach ($data['contracts'] as $contract)
-                @foreach ([$contract, ...$contract['items']] as $line)
-                    <tr @class(['contract-item' => ! $loop->first, 'contract-open' => ! $loop->last])>
-                        <td class="matrix-label">{{ $loop->first ? '' : '• ' }}{{ $line['label'] }}</td>
-                        <td>{{ $figure($line['completed']) }}</td>
-                        <td>{{ $figure($line['contracted']) }}</td>
-                        <td>{{ $line['percent'] === null ? '—' : $figure($line['percent']).'%' }}</td>
-                    </tr>
-                @endforeach
-            @endforeach
-            @if (count($data['contracts']) > 1)
-                <tr class="matrix-total">
-                    <td class="matrix-label">Total</td>
-                    <td>{{ $figure($data['completed']) }}</td>
-                    <td>{{ $figure($data['contracted']) }}</td>
-                    <td>{{ $data['percent'] === null ? '—' : $figure($data['percent']).'%' }}</td>
+            @foreach ($rows as $index => $row)
+                <tr @class([
+                    'matrix-family' => $row['level'] === 'family',
+                    'contract-item' => $row['level'] === 'type',
+                    'contract-open' => ($rows[$index + 1]['level'] ?? null) === 'type',
+                    'matrix-total' => $row['level'] === 'total',
+                ])>
+                    <td class="matrix-label">{{ $row['level'] === 'type' ? '• ' : '' }}{{ $row['label'] }}</td>
+                    <td>{{ $figure($row['total']) }}</td>
+                    <td>{{ $contract($row['contracted']) }}</td>
+                    <td>{{ $row['percent'] === null ? '—' : $figure($row['percent']).'%' }}</td>
                 </tr>
-            @endif
+            @endforeach
         </tbody>
     </table>
 
@@ -135,8 +132,8 @@
             </thead>
             <tbody>
                 @foreach ($rows as $row)
-                    <tr @class(['matrix-total' => $row['level'] === 'total', 'matrix-family' => $nested && $row['level'] === 'family'])>
-                        <td @class(['matrix-label', 'matrix-indent' => $nested && $row['level'] === 'type'])>{{ $row['label'] }}</td>
+                    <tr @class(['matrix-total' => $row['level'] === 'total', 'matrix-family' => $row['level'] === 'family'])>
+                        <td @class(['matrix-label', 'matrix-indent' => $row['level'] === 'type'])>{{ $row['label'] }}</td>
                         @if ($showPrevious)
                             <td>{{ $cell($row['previous']) }}</td>
                         @endif
@@ -147,7 +144,7 @@
                             <td>{{ $cell($row['total']) }}</td>
                         @endif
                         @if ($showContracted)
-                            <td>{{ $cell($row['contracted']) }}</td>
+                            <td>{{ $contract($row['contracted']) }}</td>
                         @endif
                     </tr>
                 @endforeach
@@ -156,5 +153,8 @@
     @endforeach
     @if ($data['show_previous_column'])
         <p class="matrix-note">"Prev." is progress before {{ $data['window_start_label'] }}.</p>
+    @endif
+    @if ($data['has_uncontracted_rows'])
+        <p class="matrix-note">Rows marked N/A have no contract and aren't counted in the total.</p>
     @endif
 @endif

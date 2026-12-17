@@ -333,7 +333,6 @@ class AgreementReportBuilderController extends Controller
             'outline_html' => $fragments['outline_html'],
             'canvas_html' => $fragments['canvas_html'],
             'editor_html' => $editor['editor_html'],
-            'editor_notice_html' => $editor['editor_notice_html'],
             'saved_at' => now()->toIso8601String(),
         ], 'Section saved');
     }
@@ -555,7 +554,7 @@ class AgreementReportBuilderController extends Controller
 
     /**
      * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}>  $resolved
-     * @return array{block_id: string, version: int, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string, editor_notice_html: ?string}
+     * @return array{block_id: string, version: int, type: string, label: string, subtitle: ?string, index: int, total: int, prev_block_id: ?string, next_block_id: ?string, nav_items: list<array{id: string, label: string, subtitle: ?string, index: int}>, update_url: string, editor_html: string}
      */
     private function editorPayloadFromResolved(Agreement $agreement, Report $report, ReportBlock $block, array $resolved): array
     {
@@ -576,11 +575,7 @@ class AgreementReportBuilderController extends Controller
             abort(404);
         }
 
-        return $this->assembleEditorPayload($agreement, $report, $target, $navMeta, $block->version) + [
-            'editor_notice_html' => $target['type'] === 'activity_summary'
-                ? view('reports.modules.editor.partials.activity-summary-notice', ['data' => $target['data']])->render()
-                : null,
-        ];
+        return $this->assembleEditorPayload($agreement, $report, $target, $navMeta, $block->version);
     }
 
     /**

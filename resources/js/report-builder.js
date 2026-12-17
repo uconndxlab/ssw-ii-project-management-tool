@@ -264,7 +264,10 @@ if (shell instanceof HTMLElement) {
             }
 
             const type = button.dataset.addBlockType || '';
-            syncAddCount(button, counts[type] || 0);
+            const count = button.hasAttribute('data-add-flyout')
+                ? (counts.deliverable || 0) + (counts.custom_deliverable || 0)
+                : counts[type] || 0;
+            syncAddCount(button, count);
             const added = button.dataset.allowsMultiple !== '1' && present.has(type);
             button.disabled = added;
             (added ? alreadyList : available).append(button);
@@ -879,22 +882,22 @@ if (shell instanceof HTMLElement) {
 
     function syncChecklist(list, changed) {
         const all = list.querySelector('[data-checklist-all]');
-        const options = [...list.querySelectorAll('.report-checklist-options input:not([data-checklist-group])')];
-        const members = (group) => options.filter((option) => option.closest('label')?.dataset.optionGroup === group.dataset.checklistGroup);
-        if (changed === all) {
+        const options = [...list.querySelectorAll('.report-checklist-options input[type="checkbox"]')];
+        if (all && changed === all) {
             options.forEach((option) => option.checked = all.checked);
         }
-        if (changed instanceof HTMLInputElement && changed.matches('[data-checklist-group]')) {
-            members(changed).forEach((option) => option.checked = changed.checked);
+        // An activity type needs its family row: ticking a type ticks its family, unticking a family unticks its types.
+        const family = changed?.closest('.report-checklist-group');
+        if (family && !changed.checked) {
+            family.nextElementSibling.querySelectorAll('input').forEach((option) => option.checked = false);
+        } else if (changed?.checked && changed.closest('.report-checklist-options fieldset')) {
+            changed.closest('.report-checklist-options fieldset').previousElementSibling.querySelector('input').checked = true;
         }
-        list.querySelectorAll('[data-checklist-group]').forEach((group) => {
-            const ticked = members(group).filter((option) => option.checked).length;
-            group.checked = ticked === members(group).length;
-            group.indeterminate = ticked > 0 && !group.checked;
-        });
         const count = options.filter((option) => option.checked).length;
-        all.checked = count === options.length;
-        all.indeterminate = count > 0 && count < options.length;
+        if (all) {
+            all.checked = count === options.length;
+            all.indeterminate = count > 0 && count < options.length;
+        }
         list.querySelector('[data-checklist-count]').textContent = `${count} of ${options.length}`;
     }
 
@@ -1245,11 +1248,6 @@ if (shell instanceof HTMLElement) {
         applyFragments(payload);
         if (currentBlockId !== savedId) {
             return true;
-        }
-
-        const notice = editorForm.querySelector('[data-editor-notice]');
-        if (notice && typeof payload.editor_notice_html === 'string') {
-            notice.innerHTML = payload.editor_notice_html;
         }
 
         if (Array.isArray(payload.nav_items)) {

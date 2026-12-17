@@ -1,7 +1,7 @@
 @php
     $data = $block['data'];
     $axis = $data['axis'];
-    $figure = \App\Support\Reports\Modules\ActivitySummaryModule::figure(...);
+    $figure = \App\Support\Reports\Modules\CustomDeliverableModule::figure(...);
     $cell = function (float $value) use ($figure): string {
         return abs($value) < 0.00001 ? '' : $figure($value);
     };

@@ -41,7 +41,7 @@
         <x-form-switch
             name="config[show_previous]"
             :id="$uid.'-previous'"
-            label="Show progress from before this window"
+            label="Include progress from before the start date"
             :checked="$config['show_previous']"
             class="mt-3"
         />

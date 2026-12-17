@@ -80,7 +80,7 @@ it('describes the batch A modules for an agreement', function () {
     expect($registry->all()->keys()->all())->toBe([
         'title_page',
         'deliverable',
-        'activity_summary',
+        'custom_deliverable',
         'certification_progress',
         'contacts_by_provider',
         'strengths',
