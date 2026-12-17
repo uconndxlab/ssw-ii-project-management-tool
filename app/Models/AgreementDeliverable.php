@@ -26,6 +26,53 @@ class AgreementDeliverable extends Model
             : null;
     }
 
+    public function reportTitle(): string
+    {
+        $this->loadMissing(['activityType', 'subActivity', 'contactFamily']);
+
+        $classification = $this->classificationLabel();
+        if ($classification !== null) {
+            return $classification;
+        }
+
+        $family = $this->contactFamily?->name;
+
+        return is_string($family) && $family !== '' ? $family : 'Deliverable';
+    }
+
+    public function reportEyebrow(): ?string
+    {
+        $this->loadMissing(['program', 'activityType', 'contactFamily']);
+
+        $parts = [];
+        $program = $this->program?->name;
+        if (is_string($program) && $program !== '') {
+            $parts[] = $program;
+        }
+
+        if ($this->activityType !== null) {
+            $family = $this->contactFamily?->name;
+            if (is_string($family) && $family !== '') {
+                $parts[] = $family;
+            }
+        }
+
+        return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    public function reportLabel(): string
+    {
+        $this->loadMissing(['program']);
+        $title = $this->reportTitle();
+        $program = $this->program?->name;
+
+        if (is_string($program) && $program !== '') {
+            return $title.' ('.$program.')';
+        }
+
+        return $title;
+    }
+
     protected $fillable = [
         'agreement_id',
         'activity_type_id',
