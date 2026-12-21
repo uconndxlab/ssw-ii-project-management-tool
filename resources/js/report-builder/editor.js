@@ -160,7 +160,7 @@ export function initEditor({ applyFragments }) {
             id: item.dataset.outlineItem,
             index: position + 1,
             label: item.dataset.blockLabel || 'Section',
-            subtitle: item.querySelector('.report-outline-subtitle')?.textContent?.trim() || '',
+            subtitle: item.dataset.blockSubtitle || '',
         }));
         const current = navItems[index];
         setNav({

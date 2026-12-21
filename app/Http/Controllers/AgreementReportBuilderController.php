@@ -215,6 +215,36 @@ class AgreementReportBuilderController extends Controller
         return $this->respond($request, ['block_id' => $created->id] + $this->fragments($report), 'Section added');
     }
 
+    public function duplicateBlock(Request $request, Agreement $agreement, Report $report, ReportBlock $block): JsonResponse|RedirectResponse
+    {
+        $this->scopedReport($agreement, $report);
+        $this->authorize('update', $report);
+
+        $copy = DB::transaction(function () use ($agreement, $report, $block): ReportBlock|string {
+            $this->lockReport($report);
+            $source = $report->blocks()->findOrFail($block->id);
+            $module = $this->moduleForAgreement($agreement, $source->type);
+            if (! $module->allowsMultiple()) {
+                return $module->label().' is already on this report.';
+            }
+
+            $report->blocks()->where('position', '>', $source->position)->increment('position');
+            $copy = $report->blocks()->create([
+                'type' => $source->type,
+                'config' => $source->config,
+                'position' => $source->position + 1,
+            ]);
+            $this->touchReport($report);
+
+            return $copy;
+        });
+        if (is_string($copy)) {
+            return $this->invalid($request, 'type', $copy);
+        }
+
+        return $this->respond($request, ['block_id' => $copy->id] + $this->fragments($report), 'Section duplicated');
+    }
+
     public function editBlock(Agreement $agreement, Report $report, ReportBlock $block): JsonResponse
     {
         $this->scopedReport($agreement, $report);
@@ -248,6 +278,8 @@ class AgreementReportBuilderController extends Controller
         $sanitized = $module->sanitizeConfig($config, ReportContext::fromReport($report))
             + ReportPageLayout::sanitize($module, $config);
         $saved = DB::transaction(function () use ($report, $block, $sanitized, $validated): bool {
+            // Report first, like every other section change, so a concurrent duplicate or reorder can't deadlock with this save.
+            $this->lockReport($report);
             $locked = ReportBlock::query()->whereKey($block->getKey())->lockForUpdate()->value('version');
             if ($locked === null) {
                 abort(404);

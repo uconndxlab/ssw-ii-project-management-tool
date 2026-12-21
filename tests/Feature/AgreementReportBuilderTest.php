@@ -53,6 +53,7 @@ it('refuses report builder routes to a program admin', function (string $method,
         'agreements.report-builder.index', 'agreements.report-builder.store' => route($name, $agreement),
         'agreements.reports.download', 'agreements.reports.copy' => route($name, [$agreement, $export]),
         'agreements.report-builder.blocks.edit',
+        'agreements.report-builder.blocks.duplicate',
         'agreements.report-builder.blocks.update',
         'agreements.report-builder.blocks.destroy' => route($name, [$agreement, $report, $block]),
         default => route($name, [$agreement, $report]),
@@ -71,6 +72,7 @@ it('refuses report builder routes to a program admin', function (string $method,
     ['GET', 'agreements.report-builder.edit'],
     ['PATCH', 'agreements.report-builder.update'],
     ['POST', 'agreements.report-builder.blocks.store'],
+    ['POST', 'agreements.report-builder.blocks.duplicate'],
     ['GET', 'agreements.report-builder.blocks.edit'],
     ['PUT', 'agreements.report-builder.blocks.update'],
     ['POST', 'agreements.report-builder.blocks.reorder'],
@@ -254,9 +256,13 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertSee('This logs an export and saves a snapshot of the report as it is now.', false)
         ->assertSee('The report stays a draft you can keep editing.', false)
         ->assertSee('All changes saved')
-        ->assertSee('aria-label="Move Title Page up"', false)
-        ->assertSee('aria-label="Move Deliverable Progress down"', false)
-        ->assertSee('aria-label="Remove Title Page"', false)
+        ->assertSee('aria-label="Section actions for Title Page', false)
+        ->assertSee('aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"', false)
+        ->assertDontSee('data-move-up', false)
+        ->assertSee('aria-label="Duplicate Deliverable Progress', false)
+        ->assertDontSee('aria-label="Duplicate Title Page', false)
+        ->assertSee('aria-label="Insert after Title Page', false)
+        ->assertSee('aria-label="Remove Title Page', false)
         ->assertSee('3 in report', false)
         ->assertSee('data-editor-done', false)
         ->assertSee('data-canvas-block="'.$this->titleBlock->id.'"', false)
@@ -591,6 +597,33 @@ it('shifts both following sections when inserting after the first of three', fun
     expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $response->json('block_id'), ...$following->modelKeys()]);
 });
 
+it('duplicates a section with its settings directly below the source and shifts later sections', function () {
+    $source = ReportBlock::factory()->for($this->report)->create([
+        'type' => 'deliverable',
+        'config' => ['heading' => 'First quarter', 'share_page' => true],
+    ]);
+    $following = ReportBlock::factory()->for($this->report)->count(2)->create(['type' => 'deliverable']);
+
+    $response = $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.duplicate', [$this->agreement, $this->report, $source]))
+        ->assertOk()->assertJsonStructure(['block_id', 'outline_html', 'canvas_html']);
+
+    $blocks = $this->report->fresh()->blocks;
+    expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $source->id, $response->json('block_id'), ...$following->modelKeys()]);
+    expect($blocks->pluck('position')->all())->toBe([0, 1, 2, 3, 4]);
+    expect($blocks[2]->type)->toBe($source->type);
+    expect($blocks[2]->config)->toBe($source->config);
+});
+
+it('returns 422 without adding another copy of a single-copy section', function () {
+    $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.duplicate', [$this->agreement, $this->report, $this->titleBlock]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['type' => 'Title Page is already on this report.']);
+
+    expect($this->report->fresh()->blocks->modelKeys())->toBe([$this->titleBlock->id]);
+});
+
 it('closes the position gap after removing the middle section of three', function () {
     [$middle, $last] = ReportBlock::factory()->for($this->report)->count(2)->create(['type' => 'deliverable']);
 
@@ -617,6 +650,7 @@ it('returns 404 for a section from another report on the same agreement', functi
     expect($block->fresh()->config)->toBe([]);
 })->with([
     ['GET', 'edit'],
+    ['POST', 'duplicate'],
     ['PUT', 'update'],
     ['DELETE', 'destroy'],
 ]);

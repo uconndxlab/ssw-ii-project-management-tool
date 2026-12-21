@@ -3,6 +3,13 @@ import { cancelJump, glidePaper, markInView } from './canvas.js';
 import { blockUrl, markSaved, request, setStatus } from './request.js';
 import { discardPending, state } from './state.js';
 
+// --app-ease, for the rows the script animates itself.
+const moveEase = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+function reducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function outlineItems() {
     return state.outlineRoot ? [...state.outlineRoot.querySelectorAll('[data-outline-item]')] : [];
 }
@@ -36,6 +43,7 @@ export function syncAddMenu() {
     const countEl = state.shell.querySelector('[data-outline-count]');
     if (countEl) {
         countEl.textContent = String(outlineItems().length);
+        countEl.hidden = outlineItems().length === 0;
     }
     state.menu.querySelectorAll('[data-add-block-type]').forEach((button) => {
         if (!(button instanceof HTMLButtonElement)) {
@@ -77,7 +85,8 @@ function openFlyout(anchor, focusFirst) {
     const width = state.flyout.offsetWidth;
     const left = menuRect.right + width > window.innerWidth ? menuRect.left - width : menuRect.right;
     state.flyout.style.left = `${Math.max(0, left)}px`;
-    state.flyout.style.top = `${anchor.getBoundingClientRect().top}px`;
+    const top = Math.min(anchor.getBoundingClientRect().top, window.innerHeight - state.flyout.offsetHeight);
+    state.flyout.style.top = `${Math.max(0, top)}px`;
     if (focusFirst) {
         state.flyout.querySelector('button')?.focus();
     }
@@ -153,21 +162,42 @@ function pointerPoint(event) {
 }
 
 export function initOutline({ applyFragments, editor }) {
+    const menu = state.menu.parentElement;
+    const menuHome = menu.parentElement;
+
+    function releaseMenu() {
+        const dropdown = window.bootstrap.Dropdown.getInstance(menu.previousElementSibling);
+        dropdown?.hide();
+        dropdown?.dispose();
+    }
+
+    // Bootstrap finds the menu next to the toggle during document capture.
+    function anchorMenu(event) {
+        if (event.type === 'keydown' && !['ArrowDown', 'ArrowUp', 'Escape'].includes(event.key)) {
+            return;
+        }
+
+        const toggle = event.target instanceof Element ? event.target.closest('[data-add-toggle]') : null;
+        if (toggle && menu.previousElementSibling !== toggle) {
+            releaseMenu();
+            toggle.after(menu);
+        }
+    }
+
+    window.addEventListener('click', anchorMenu, true);
+    window.addEventListener('keydown', anchorMenu, true);
+
     function bindSortable() {
         const list = state.outlineRoot?.querySelector('[data-outline-list]');
         if (!(list instanceof HTMLElement) || !window.Sortable) {
             return;
         }
 
-        if (list.sortableInstance) {
-            list.sortableInstance.destroy();
-        }
-
         list.sortableInstance = window.Sortable.create(list, {
             animation: 150,
             delay: 150,
             delayOnTouchOnly: true,
-            filter: 'button[data-move-up],button[data-move-down],button[data-remove-block]',
+            filter: '.report-outline-more,.report-outline-insert,.report-add-menu',
             preventOnFilter: false,
             onStart(event) {
                 state.dragIds = outlineIds();
@@ -198,7 +228,27 @@ export function initOutline({ applyFragments, editor }) {
         const marked = state.inViewId;
         if (state.outlineRoot && typeof payload.outline_html === 'string') {
             const top = state.outlineRoot.scrollTop;
+            // A save can land while the add menu is open from a row: remember its trigger so focus returns to the redrawn one.
+            const toggle = menu.previousElementSibling;
+            const reopen = toggle?.getAttribute('aria-expanded') === 'true' && state.outlineRoot.contains(toggle)
+                ? toggle.closest('[data-outline-item]')?.dataset.outlineItem
+                : null;
+            // After a keyboard move, focus stays on the moved row.
+            const refocus = state.outlineRoot.contains(document.activeElement) ? document.activeElement.dataset.outlineJump : null;
+            releaseMenu();
+            menuHome.append(menu);
+            state.outlineRoot.querySelectorAll('.report-outline-more [data-bs-toggle="dropdown"]').forEach((rowToggle) => {
+                window.bootstrap.Dropdown.getInstance(rowToggle)?.dispose();
+            });
+            // Sortable keeps a registry of lists; destroy the old one before it leaves the DOM.
+            state.outlineRoot.querySelector('[data-outline-list]')?.sortableInstance?.destroy();
             state.outlineRoot.innerHTML = payload.outline_html;
+            if (reopen) {
+                state.outlineRoot.querySelector(`[data-outline-item="${CSS.escape(reopen)}"] .report-outline-insert`)?.focus({ preventScroll: true });
+            }
+            if (refocus) {
+                state.outlineRoot.querySelector(`[data-outline-jump="${CSS.escape(refocus)}"]`)?.focus({ preventScroll: true });
+            }
             state.outlineRoot.scrollTop = top;
             bindSortable();
             syncAddMenu();
@@ -209,16 +259,18 @@ export function initOutline({ applyFragments, editor }) {
         }
     }
 
-    async function persistOrder(ids) {
+    async function persistOrder(ids, animate = null) {
         // Edits and reorders write separate rows, but both responses redraw the preview, so the edit lands first.
         if (!state.conflicted && !(await editor.flushPending())) {
             return;
         }
 
+        const settled = animate?.();
         const body = new URLSearchParams();
         ids.forEach((id) => body.append('block_ids[]', id));
         setStatus('Saving…');
-        const payload = await request(state.shell.dataset.reorderUrl, 'POST', body);
+        // The redraw replaces the rows, so it waits for the swap animation to finish.
+        const [payload] = await Promise.all([request(state.shell.dataset.reorderUrl, 'POST', body), settled]);
         if (!payload) {
             window.location.reload();
             return;
@@ -239,10 +291,66 @@ export function initOutline({ applyFragments, editor }) {
         const current = next[index];
         next[index] = next[swap];
         next[swap] = current;
-        persistOrder(next);
+        // Looked up after the flush: an autosave response can redraw the rows first.
+        persistOrder(next, () => swapRows(outlineItems()[index], outlineItems()[swap]));
     }
 
-    async function addBlock(type, keyboard) {
+    // Swaps two rows in place and slides them from their old spots, so the move reads before the server redraw lands.
+    function swapRows(item, other) {
+        if (!item || !other) {
+            return null;
+        }
+
+        const tops = new Map([item, other].map((element) => [element, element.getBoundingClientRect().top]));
+        const indexes = [item, other].map((element) => element.querySelector('.report-outline-index'));
+        [indexes[0].textContent, indexes[1].textContent] = [indexes[1].textContent, indexes[0].textContent];
+        // Moving a node blurs whatever it holds; put focus back so the redraw can find the moved row's button.
+        const focused = document.activeElement;
+        if (tops.get(other) < tops.get(item)) {
+            other.before(item);
+        } else {
+            other.after(item);
+        }
+        if (focused instanceof HTMLElement && focused !== document.activeElement) {
+            focused.focus({ preventScroll: true });
+        }
+        if (reducedMotion()) {
+            return null;
+        }
+
+        const animations = [...tops].map(([element, top]) => element.animate(
+            { transform: [`translateY(${top - element.getBoundingClientRect().top}px)`, 'none'] },
+            { duration: 200, easing: moveEase },
+        ));
+        return Promise.all(animations.map((animation) => animation.finished)).catch(() => {});
+    }
+
+    // Grows a row open or folds it shut, taking its gap with it, so rows below glide instead of jumping.
+    function resizeRow(item, entering) {
+        if (!item || reducedMotion()) {
+            return null;
+        }
+
+        const frames = {
+            height: ['0px', `${item.getBoundingClientRect().height}px`],
+            marginBottom: [`-${getComputedStyle(item.parentElement).rowGap}`, '0px'],
+            opacity: [0, 1],
+        };
+        if (!entering) {
+            Object.values(frames).forEach((values) => values.reverse());
+        }
+        item.style.overflow = 'clip';
+        // A leaving row holds its folded frame until the redraw removes it; a failed delete cancels back open.
+        const animation = item.animate(frames, { duration: 200, easing: moveEase, fill: entering ? 'none' : 'forwards' });
+        animation.finished.then(() => entering && item.style.removeProperty('overflow'), () => item.style.removeProperty('overflow'));
+        return animation;
+    }
+
+    function outlineItem(id) {
+        return state.outlineRoot?.querySelector(`[data-outline-item="${CSS.escape(id)}"]`);
+    }
+
+    async function createBlock(url, body, message, keyboard) {
         if (!state.conflicted && state.blockDrawer?.classList.contains('is-open')) {
             const saved = await editor.flushPending();
             if (!saved) {
@@ -250,15 +358,16 @@ export function initOutline({ applyFragments, editor }) {
             }
         }
 
-        const body = new URLSearchParams();
-        body.set('type', type);
         setStatus('Saving…');
-        const payload = await request(state.shell.dataset.blocksUrl, 'POST', body);
+        const payload = await request(url, 'POST', body);
         if (!payload) {
             return;
         }
         applyFragments(payload);
-        markSaved('Section added');
+        markSaved(message);
+        if (typeof payload.block_id === 'string') {
+            resizeRow(outlineItem(payload.block_id), true);
+        }
         if (!state.conflicted && typeof payload.block_id === 'string') {
             await editor.openBlock(payload.block_id, keyboard);
         }
@@ -297,8 +406,10 @@ export function initOutline({ applyFragments, editor }) {
         }
 
         setStatus('Saving…');
-        const payload = await request(blockUrl(id), 'DELETE');
+        const leaving = resizeRow(outlineItem(id), false);
+        const [payload] = await Promise.all([request(blockUrl(id), 'DELETE'), leaving?.finished.catch(() => {})]);
         if (!payload) {
+            leaving?.cancel();
             return;
         }
         applyFragments(payload);
@@ -332,8 +443,13 @@ export function initOutline({ applyFragments, editor }) {
 
         const add = target.closest('[data-add-block-type]');
         if (add instanceof HTMLButtonElement && !add.disabled) {
+            const body = new URLSearchParams({ type: add.dataset.addBlockType });
+            const afterId = (state.flyoutAnchor ?? add).closest('[data-outline-item]')?.dataset.outlineItem;
+            if (afterId) {
+                body.set('after_block_id', afterId);
+            }
             closeFlyout(false);
-            addBlock(add.dataset.addBlockType || '', fromKeyboard);
+            createBlock(state.shell.dataset.blocksUrl, body, 'Section added', fromKeyboard);
             return;
         }
 
@@ -349,20 +465,14 @@ export function initOutline({ applyFragments, editor }) {
         }
 
         const outlineItem = target.closest('[data-outline-item]');
-        if (outlineItem instanceof HTMLElement && outlineItem.dataset.outlineItem && !target.closest('button, a, input, select, textarea')) {
+        if (outlineItem instanceof HTMLElement && outlineItem.dataset.outlineItem && !target.closest('button, a, input, select, textarea, .dropdown-menu, .report-outline-insert')) {
             editor.openBlock(outlineItem.dataset.outlineItem, fromKeyboard);
             return;
         }
 
-        const moveUp = target.closest('[data-move-up]');
-        if (moveUp instanceof HTMLButtonElement && !moveUp.disabled) {
-            move(moveUp.dataset.moveUp, -1);
-            return;
-        }
-
-        const moveDown = target.closest('[data-move-down]');
-        if (moveDown instanceof HTMLButtonElement && !moveDown.disabled) {
-            move(moveDown.dataset.moveDown, 1);
+        const duplicate = target.closest('[data-duplicate-block]');
+        if (duplicate) {
+            createBlock(`${blockUrl(duplicate.dataset.duplicateBlock)}/duplicate`, null, 'Section duplicated', fromKeyboard);
             return;
         }
 
@@ -374,12 +484,23 @@ export function initOutline({ applyFragments, editor }) {
 
         const remove = target.closest('[data-remove-block]');
         if (remove instanceof HTMLElement && remove.dataset.removeBlock) {
-            const label = remove.closest('[data-block-label]')?.dataset.blockLabel || 'this section';
+            const item = remove.closest('[data-block-label]');
+            const label = [item?.dataset.blockLabel, item?.dataset.blockSubtitle].filter(Boolean).join(': ') || 'this section';
             removeBlock(remove.dataset.removeBlock, label);
             return;
         }
 
         editor.handleNavigationClick(target);
+    });
+
+    // Keyboard reorder; pointer users drag.
+    state.shell.addEventListener('keydown', (event) => {
+        const jump = event.target instanceof Element ? event.target.closest('[data-outline-jump]') : null;
+        const direction = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (jump && direction && event.altKey) {
+            event.preventDefault();
+            move(jump.dataset.outlineJump, direction);
+        }
     });
 
     state.shell.addEventListener('pointerover', (event) => {
@@ -434,12 +555,12 @@ export function initOutline({ applyFragments, editor }) {
         }
     }, true);
 
-    // Show the whole Add section list; only the room left below the menu caps it.
     state.shell.addEventListener('shown.bs.dropdown', (event) => {
         const scroll = event.target.parentElement?.querySelector('.report-add-menu .report-add-scroll');
         if (scroll instanceof HTMLElement && event.target instanceof HTMLElement) {
-            // Measure from the toggle: the menu itself may not be positioned yet when this fires.
-            scroll.style.setProperty('--report-add-room', `${Math.max(160, window.innerHeight - event.target.getBoundingClientRect().bottom - 24)}px`);
+            const rect = event.target.getBoundingClientRect();
+            const room = Math.max(rect.top, window.innerHeight - rect.bottom);
+            scroll.style.setProperty('--report-add-room', `${Math.max(160, room - 24)}px`);
         }
     });
 

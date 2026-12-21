@@ -16,10 +16,7 @@ export function disposeTooltips(scope) {
 
     const root = scope || document;
     root.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (element) {
-        const tooltip = window.bootstrap.Tooltip.getInstance(element);
-        if (tooltip) {
-            tooltip.hide();
-            tooltip.dispose();
-        }
+        // dispose() removes a visible tip itself; an animated hide() first would run its callback on the disposed instance.
+        window.bootstrap.Tooltip.getInstance(element)?.dispose();
     });
 }

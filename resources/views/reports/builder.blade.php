@@ -63,18 +63,18 @@
                 <div class="report-outline-head">
                     <div class="report-outline-heading">
                         <span class="report-outline-title">Sections</span>
-                        <span class="report-outline-count" data-outline-count>{{ count($blocks) }}</span>
-                    </div>
-                    <div class="dropdown report-add-dropdown">
-                        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
-                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                            Add section
-                        </button>
-                        @include('reports.partials.add-section-menu')
+                        <span class="app-count" data-outline-count @if ($blocks === []) hidden @endif>{{ count($blocks) }}</span>
                     </div>
                 </div>
                 <div class="report-outline-scroll" data-report-outline>
                     @include('reports.partials.outline', ['blocks' => $blocks])
+                </div>
+                <div class="report-outline-foot">
+                    <button type="button" class="btn btn-outline-primary btn-sm report-outline-add" data-add-toggle data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        Add section
+                    </button>
+                    @include('reports.partials.add-section-menu')
                 </div>
             </aside>
 

@@ -64,6 +64,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::patch('/agreements/{agreement}/report-builder/{report}', [AgreementReportBuilderController::class, 'update'])->name('agreements.report-builder.update');
     Route::post('/agreements/{agreement}/report-builder/{report}/blocks', [AgreementReportBuilderController::class, 'addBlock'])->name('agreements.report-builder.blocks.store');
     Route::post('/agreements/{agreement}/report-builder/{report}/blocks/reorder', [AgreementReportBuilderController::class, 'reorderBlocks'])->name('agreements.report-builder.blocks.reorder');
+    Route::post('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}/duplicate', [AgreementReportBuilderController::class, 'duplicateBlock'])->name('agreements.report-builder.blocks.duplicate');
     Route::get('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}/editor', [AgreementReportBuilderController::class, 'editBlock'])->name('agreements.report-builder.blocks.edit');
     Route::put('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}', [AgreementReportBuilderController::class, 'updateBlock'])->name('agreements.report-builder.blocks.update');
     Route::delete('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}', [AgreementReportBuilderController::class, 'destroyBlock'])->name('agreements.report-builder.blocks.destroy');
