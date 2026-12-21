@@ -1,4 +1,5 @@
 @php
+    $canCreateReport = auth()->user()->can('create', [\App\Models\Report::class, $agreement]);
     $sort = $reportSort ?? 'last_edited';
     $direction = $reportDirection ?? 'desc';
     $perPage = \App\Support\TablePagination::perPage(request());
@@ -47,25 +48,14 @@
                 @csrf
                 <button type="submit" class="btn btn-outline-secondary btn-sm" title="Export {{ $reportActivityCount }} {{ \Illuminate\Support\Str::plural('activity', $reportActivityCount) }} as CSV"><i class="bi bi-download me-1" aria-hidden="true"></i>Download CSV</button>
             </form>
-            <div class="dropdown">
-                <button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">New report</button>
-                <div class="dropdown-menu dropdown-menu-end">
-                    <button type="submit" class="dropdown-item" form="report-new-standard">Standard sections</button>
-                    <button type="submit" class="dropdown-item" form="report-new-blank">Blank</button>
-                </div>
-            </div>
+            @if ($canCreateReport)
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#report-new-modal">New report</button>
+            @endif
         </div>
     </x-slot:actions>
-    <form id="report-new-standard" method="POST" action="{{ route('agreements.report-builder.store', $agreement) }}" class="d-none">
-        @csrf
-        <input type="hidden" name="starter" value="1">
-    </form>
-    <form id="report-new-blank" method="POST" action="{{ route('agreements.report-builder.store', $agreement) }}" class="d-none">
-        @csrf
-    </form>
 
     @if (! $rows->total())
-        <p class="text-muted mb-0 flex-grow-1">No reports yet. Start one with New report.</p>
+        <p class="text-muted mb-0 flex-grow-1">No reports yet.@if ($canCreateReport) Start one with New report.@endif</p>
     @else
         <x-table-scroll frame-class="app-embedded-table rounded-3" class="report-scroll" aria-label="Agreement reports">
             <table class="table table-hover align-middle mb-0 app-data-table">

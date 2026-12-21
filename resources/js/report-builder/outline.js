@@ -264,16 +264,6 @@ export function initOutline({ applyFragments, editor }) {
         }
     }
 
-    async function applyStarter() {
-        setStatus('Saving…');
-        const payload = await request(state.shell.dataset.starterUrl, 'POST');
-        if (!payload) {
-            return;
-        }
-        applyFragments(payload);
-        markSaved('Standard sections added');
-    }
-
     async function removeBlock(id, label) {
         const confirmed = typeof window.appConfirm === 'function'
             ? await window.appConfirm({
@@ -344,11 +334,6 @@ export function initOutline({ applyFragments, editor }) {
         if (add instanceof HTMLButtonElement && !add.disabled) {
             closeFlyout(false);
             addBlock(add.dataset.addBlockType || '', fromKeyboard);
-            return;
-        }
-
-        if (target.closest('[data-apply-starter]')) {
-            applyStarter();
             return;
         }
 

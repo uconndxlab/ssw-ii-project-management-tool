@@ -207,6 +207,7 @@
             <div id="agreement-reports" data-index-table>
                 @include('agreements.partials.reporting-tab', compact('agreement', 'reportExports', 'orphanReportExports', 'reportActivityCount', 'reports', 'reportSort', 'reportDirection'))
             </div>
+            @include('agreements.partials.report-new-modal', ['agreement' => $agreement])
         </div>
     @endcan
 </x-section-tabs>

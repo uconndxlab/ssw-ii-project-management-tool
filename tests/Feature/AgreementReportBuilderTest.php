@@ -70,7 +70,6 @@ it('refuses report builder routes to a program admin', function (string $method,
     ['POST', 'agreements.report-builder.store'],
     ['GET', 'agreements.report-builder.edit'],
     ['PATCH', 'agreements.report-builder.update'],
-    ['POST', 'agreements.report-builder.starter'],
     ['POST', 'agreements.report-builder.blocks.store'],
     ['GET', 'agreements.report-builder.blocks.edit'],
     ['PUT', 'agreements.report-builder.blocks.update'],
@@ -83,70 +82,146 @@ it('refuses report builder routes to a program admin', function (string $method,
     ['POST', 'agreements.reports.copy'],
 ]);
 
-it('starts a blank draft on the agreement reporting period', function () {
-    $response = $this->actingAs($this->admin)->post(route('agreements.report-builder.store', $this->agreement));
+it('offers the agreement defaults without creating a report on the reporting tab', function () {
+    Activity::factory()->hasAttached($this->agreement)->create();
 
-    $draft = Report::query()->whereKeyNot($this->report->id)->where('reportable_id', $this->agreement->id)->first();
+    $html = $this->actingAs($this->admin)
+        ->get(route('agreements.show', $this->agreement))
+        ->assertOk()
+        ->assertSee('data-bs-target="#report-new-modal"', false)
+        ->assertSee('action="'.route('agreements.report-builder.store', $this->agreement).'"', false)
+        ->assertSee('Start building')
+        ->assertSee('All sections')
+        ->getContent();
 
-    $setupUrl = route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]);
-    $response->assertRedirect($setupUrl);
-    expect($draft)->not->toBeNull();
-    expect($draft->title)->toBe('Texas Agreement');
+    $this->assertDatabaseCount('reports', 1);
+    $modal = HTMLDocument::createFromString($html, LIBXML_NOERROR)->getElementById('report-new-modal');
+    expect($modal->hasAttribute('data-open-on-load'))->toBeFalse();
+    expect($modal->querySelector('[name="title"]')->getAttribute('value'))->toBe('Texas Agreement');
+    expect($modal->querySelector('[name="period_start"]')->getAttribute('value'))->toBe('2026-01-01');
+    expect($modal->querySelector('[name="period_end"]')->getAttribute('value'))->toBe('2026-06-30');
+    expect($modal->querySelectorAll('[role="switch"]:not([checked])'))->toHaveCount(3);
+
+    $sections = [];
+    foreach ($modal->querySelectorAll('[name="sections[]"]') as $option) {
+        $sections[$option->getAttribute('value')] = $option->hasAttribute('checked');
+    }
+    expect($sections)->toBe([
+        'title_page' => true,
+        'custom_deliverable' => false,
+        'strengths' => true,
+        'action_items' => true,
+        'contact_list' => true,
+        'contact_details' => true,
+    ]);
+});
+
+it('starts a blank draft when no sections are checked', function () {
+    $response = $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), ['title' => 'Blank report']);
+
+    $draft = $this->agreement->reports()->whereKeyNot($this->report->id)->sole();
+    $url = route('agreements.report-builder.edit', [$this->agreement, $draft]);
+    $response->assertRedirect($url);
     expect($draft->blocks)->toBeEmpty();
-    expect($draft->period_start?->toDateString())->toBe('2026-01-01');
-    expect($draft->period_end?->toDateString())->toBe('2026-06-30');
     expect($draft->created_by_user_id)->toBe($this->admin->id);
 
-    $this->actingAs($this->admin)
-        ->get($setupUrl)
+    $this->get($url)
         ->assertOk()
-        ->assertSee('data-open-on-load', false)
-        ->assertSee('Set up this report')
-        ->assertSee('Check the title and reporting period. You can change them later in Report settings.')
-        ->assertSee('Start building')
-        ->assertSee('Add sections')
-        ->assertSee('All sections')
-        ->assertSee('0 of 5')
-        ->assertSee('name="sections[]" value="title_page"', false)
-        ->assertDontSee('data-checklist-all checked', false)
-        ->assertDontSee('name="sections[]" value="title_page" checked', false)
-        ->assertDontSee('name="sections[]" value="deliverable"', false)
+        ->assertDontSee('data-open-on-load', false)
+        ->assertDontSee('name="sections[]"', false)
         ->assertSee('This report is empty')
-        ->assertSee('Add standard agreement report')
+        ->assertSee('Add sections one at a time.')
+        ->assertSee('Add a section')
         ->assertSee('data-export-button disabled', false);
 });
 
-it('saves setup with only the selected standard sections in registry order', function (array $sections, array $expected) {
-    $this->report->blocks()->delete();
-
-    $this->actingAs($this->admin)
-        ->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
-            'version' => $this->report->refresh()->version,
-            'title' => 'Selected sections',
-        ] + $sections)->assertOk()->assertJsonPath('title', 'Selected sections');
-
-    expect($this->report->refresh()->blocks->pluck('type')->all())->toBe($expected);
-})->with([
-    'all' => [
-        ['sections' => ['title_page', 'strengths', 'action_items', 'contact_list', 'contact_details']],
-        ['title_page', 'strengths', 'action_items', 'contact_list', 'contact_details'],
-    ],
-    'some' => [['sections' => ['contact_list', 'strengths']], ['strengths', 'contact_list']],
-    'none' => [[], []],
-]);
-
-it('starts a standard draft with the registry sections', function () {
+it('creates only the selected sections in registry order and opens the builder', function () {
     $response = $this->actingAs($this->admin)
-        ->post(route('agreements.report-builder.store', $this->agreement), ['starter' => '1']);
+        ->post(route('agreements.report-builder.store', $this->agreement), [
+            'title' => 'Winter report',
+            'period_start' => '2026-02-01',
+            'period_end' => '2026-02-28',
+            'sections' => ['contact_list', 'strengths'],
+            'settings' => [
+                'include_internal_only' => '1',
+                'include_cancelled' => '0',
+                'include_not_yet_complete' => '1',
+            ],
+        ]);
 
-    $draft = Report::query()->whereKeyNot($this->report->id)->where('reportable_id', $this->agreement->id)->first();
+    $draft = $this->agreement->reports()->whereKeyNot($this->report->id)->sole();
+    $response->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $draft]));
+    expect($draft->title)->toBe('Winter report');
+    expect($draft->period_start?->toDateString())->toBe('2026-02-01');
+    expect($draft->period_end?->toDateString())->toBe('2026-02-28');
+    expect($draft->effectiveSettings())->toBe([
+        'exclude_internal_only' => false,
+        'exclude_cancelled' => true,
+        'exclude_not_yet_complete' => false,
+    ]);
+    expect($draft->blocks->pluck('type')->all())->toBe(['strengths', 'contact_list']);
+});
 
-    $response->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]));
-    expect($draft)->not->toBeNull();
-    expect($draft->blocks->pluck('type')->all())->toContain('title_page', 'strengths', 'action_items', 'contact_list');
+it('reopens the new report modal with the submitted values and no draft for an invalid period', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), [
+            'title' => 'Winter report',
+            'period_start' => '2026-03-01',
+            'period_end' => '2026-02-28',
+        ])
+        ->assertRedirect(route('agreements.show', $this->agreement).'#reporting')
+        ->assertSessionHasErrors(['period_end' => 'The period end must be on or after the period start.']);
 
-    $this->get(route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]))
-        ->assertOk()->assertDontSee('name="sections[]"', false);
+    $this->assertDatabaseCount('reports', 1);
+    $this->get(route('agreements.show', $this->agreement))
+        ->assertOk()
+        ->assertSee('data-open-on-load', false)
+        ->assertSee('The period end must be on or after the period start.')
+        ->assertSee('value="Winter report"', false)
+        ->assertSee('0 of 5');
+});
+
+it('keeps the ticked sections and switches when the new report modal reopens', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), [
+            'title' => 'Winter report',
+            'period_start' => '2026-03-01',
+            'period_end' => '2026-02-28',
+            'sections' => ['strengths'],
+            'settings' => ['include_cancelled' => '1'],
+        ])
+        ->assertSessionHasErrors('period_end');
+
+    $html = $this->get(route('agreements.show', $this->agreement))->assertOk()->getContent();
+    $modal = HTMLDocument::createFromString($html, LIBXML_NOERROR)->getElementById('report-new-modal');
+    $checked = [];
+    foreach ($modal->querySelectorAll('[name="sections[]"]') as $option) {
+        if ($option->hasAttribute('checked')) {
+            $checked[] = $option->getAttribute('value');
+        }
+    }
+    expect($checked)->toBe(['strengths']);
+    expect($modal->querySelector('[role="switch"][name="settings[include_cancelled]"]')->hasAttribute('checked'))->toBeTrue();
+    expect($modal->querySelector('[role="switch"][name="settings[include_internal_only]"]')->hasAttribute('checked'))->toBeFalse();
+});
+
+it('shows the error instead of failing when a new report field is submitted as an array', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), ['title' => ['Winter']])
+        ->assertSessionHasErrors('title');
+
+    $this->get(route('agreements.show', $this->agreement))
+        ->assertOk()
+        ->assertSee('data-open-on-load', false)
+        ->assertSee('value="Texas Agreement"', false);
+    $this->assertDatabaseCount('reports', 1);
+});
+
+it('has no endpoint for adding the standard set to an existing draft', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.edit', [$this->agreement, $this->report]).'/starter')
+        ->assertNotFound();
 });
 
 it('renders the builder toolbar, outline actions, and paper', function () {
@@ -254,7 +329,6 @@ it('saves report settings and refreshes the paper and open section defaults', fu
         'period_start' => '2026-02-01',
         'period_end' => '2026-02-28',
         'active_block_id' => $this->titleBlock->id,
-        'sections' => ['contact_list'],
         'settings' => [
             'include_internal_only' => true,
             'include_cancelled' => true,
@@ -283,7 +357,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
     ]);
 });
 
-it('returns 409 for stale settings without changing the report or adding starter sections', function () {
+it('returns 409 for stale settings without changing the report', function () {
     $this->report->blocks()->delete();
     $this->report->version = 2;
     $this->report->save();
@@ -293,7 +367,6 @@ it('returns 409 for stale settings without changing the report or adding starter
         'title' => 'Stale title',
         'period_start' => '2026-04-01',
         'period_end' => '2026-06-30',
-        'sections' => ['title_page'],
     ])->assertConflict()->assertExactJson([
         'message' => 'The report settings were changed in another tab or by someone else.',
         'conflict' => true,
@@ -709,7 +782,7 @@ it('reorders sections only when the ids match the draft', function () {
         ->toBeLessThan(strpos($response->json('outline_html'), 'Title Page'));
 });
 
-it('removes a section and can refill the draft from the standard set', function () {
+it('removes the last section and offers individual sections on the empty canvas', function () {
     $this->actingAs($this->admin)
         ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, 'missing']))
         ->assertNotFound();
@@ -721,22 +794,6 @@ it('removes a section and can refill the draft from the standard set', function 
         ->assertJsonPath('canvas_html', fn (string $html): bool => str_contains($html, 'data-add-block-type="title_page"'));
 
     expect($this->report->fresh()->blocks)->toBeEmpty();
-
-    $this->actingAs($this->admin)
-        ->postJson(route('agreements.report-builder.starter', [$this->agreement, $this->report]))
-        ->assertOk()
-        ->assertJsonPath('outline_html', fn (string $html): bool => str_contains($html, 'data-block-type="title_page"'));
-
-    expect($this->report->fresh()->blocks->pluck('type')->all())->toContain('title_page');
-    $count = $this->report->fresh()->blocks->count();
-
-    // A stale empty-report tab must not replace sections that now exist.
-    $this->actingAs($this->admin)
-        ->postJson(route('agreements.report-builder.starter', [$this->agreement, $this->report]))
-        ->assertStatus(409)
-        ->assertJsonPath('conflict', true);
-
-    expect($this->report->fresh()->blocks)->toHaveCount($count);
 });
 
 it('duplicates a draft onto a new editable copy', function () {
@@ -915,7 +972,7 @@ it('lists drafts and exported pdfs on the reporting tab', function () {
         ->assertOk()
         ->assertSee('Reports')
         ->assertSee('New report')
-        ->assertSee('Standard sections')
+        ->assertSee('Start building')
         ->assertSee('Texas Summary')
         ->assertSee('1 section')
         ->assertSee('Open builder')
@@ -1097,6 +1154,7 @@ it('returns just the reports card when changing page size on the agreement page'
         ->get(route('agreements.show', [$this->agreement, 'per_page' => 10, 'page' => 1]))
         ->assertOk()
         ->assertViewIs('agreements.partials.reporting-tab')
+        ->assertDontSee('id="report-new-modal"', false)
         ->assertSee('Texas Summary');
 });
 

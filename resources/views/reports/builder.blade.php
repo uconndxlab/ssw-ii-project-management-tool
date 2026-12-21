@@ -10,7 +10,6 @@
         data-report-builder
         data-page-geometry='@json(\App\Support\Reports\ReportPagePacker::geometry())'
         data-settings-url="{{ route('agreements.report-builder.update', [$agreement, $report]) }}"
-        data-starter-url="{{ route('agreements.report-builder.starter', [$agreement, $report]) }}"
         data-blocks-url="{{ route('agreements.report-builder.blocks.store', [$agreement, $report]) }}"
         data-reorder-url="{{ route('agreements.report-builder.blocks.reorder', [$agreement, $report]) }}"
         data-editor-url-template="{{ route('agreements.report-builder.blocks.edit', [$agreement, $report, '__BLOCK__']) }}"
@@ -115,18 +114,13 @@
         </div>
 
         <div class="modal fade" id="report-settings-modal" tabindex="-1" aria-labelledby="report-settings-heading" aria-hidden="true"
-             @if ($setup || $errors->hasAny(['title', 'period_start', 'period_end', 'settings', 'settings.*'])) data-open-on-load @endif>
+             @if ($errors->hasAny(['title', 'period_start', 'period_end', 'settings', 'settings.*'])) data-open-on-load @endif>
             <div class="modal-dialog modal-dialog-centered">
                 <form class="modal-content" id="report-settings-form" data-settings-form>
                     @csrf
                     <input type="hidden" name="version" value="{{ $report->version }}" data-report-version>
                     <div class="modal-header align-items-start">
-                        <div class="min-w-0 me-3">
-                            <h5 class="modal-title" id="report-settings-heading">{{ $setup ? 'Set up this report' : 'Report settings' }}</h5>
-                            @if ($setup)
-                                <div class="small text-muted mt-1" data-setup-note>Check the title and reporting period. You can change them later in Report settings.</div>
-                            @endif
-                        </div>
+                        <h5 class="modal-title" id="report-settings-heading">Report settings</h5>
                         <button type="button" class="btn-close mt-1" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
@@ -150,19 +144,9 @@
                             <x-form-switch name="settings[include_cancelled]" label="Include cancelled activities" :checked="old('settings.include_cancelled', ! $settings['exclude_cancelled'])" />
                             <x-form-switch name="settings[include_not_yet_complete]" label="Include activities that are not yet complete" :checked="old('settings.include_not_yet_complete', ! $settings['exclude_not_yet_complete'])" />
                         </x-form-options>
-                        @if ($starterSections !== [])
-                            @include('reports.modules.editor.partials.checklist', [
-                                'uid' => 'report-settings',
-                                'field' => 'sections',
-                                'label' => 'Add sections',
-                                'allLabel' => 'sections',
-                                'options' => $starterSections,
-                                'name' => 'sections',
-                            ])
-                        @endif
                     </div>
                     <div class="modal-footer">
-                        <button type="submit" class="btn btn-primary">{{ $setup ? 'Start building' : 'Save settings' }}</button>
+                        <button type="submit" class="btn btn-primary">Save settings</button>
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     </div>
                 </form>

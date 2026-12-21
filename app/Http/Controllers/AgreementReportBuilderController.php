@@ -32,6 +32,21 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgreementReportBuilderController extends Controller
 {
+    private const SETTINGS_RULES = [
+        'title' => ['required', 'string', 'max:255'],
+        'period_start' => ['nullable', 'date'],
+        'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+        'settings' => ['sometimes', 'array'],
+        'settings.include_internal_only' => ['sometimes', 'boolean'],
+        'settings.include_cancelled' => ['sometimes', 'boolean'],
+        'settings.include_not_yet_complete' => ['sometimes', 'boolean'],
+    ];
+
+    private const SETTINGS_MESSAGES = [
+        'title.required' => 'Enter a report title.',
+        'period_end.after_or_equal' => 'The period end must be on or after the period start.',
+    ];
+
     public function __construct(
         private ReportModuleRegistry $modules,
         private ReportPdfRenderer $renderer,
@@ -66,45 +81,41 @@ class AgreementReportBuilderController extends Controller
     {
         $this->authorize('create', [Report::class, $agreement]);
 
-        [$start, $end] = Report::defaultReportingPeriodForAgreement($agreement);
+        try {
+            $validated = $request->validate(self::SETTINGS_RULES + [
+                'sections' => ['sometimes', 'array', 'list'],
+                'sections.*' => ['string'],
+            ], self::SETTINGS_MESSAGES);
+        } catch (ValidationException $exception) {
+            throw $exception->redirectTo(route('agreements.show', $agreement).'#reporting');
+        }
+
         $actor = $this->actor();
-        $report = DB::transaction(function () use ($agreement, $actor, $start, $end, $request): Report {
-            $report = Report::query()->create([
-                'reportable_type' => $agreement->getMorphClass(),
-                'reportable_id' => $agreement->getKey(),
-                'title' => $agreement->name,
+        $attributes = $this->reportAttributes($request, $validated);
+        $report = DB::transaction(function () use ($agreement, $actor, $attributes, $validated): Report {
+            $report = $agreement->reports()->create($attributes + [
                 'status' => ReportStatus::Draft,
-                'period_start' => $start,
-                'period_end' => $end,
-                'settings_json' => Report::defaultSettings(),
                 'created_by_user_id' => $actor->id,
                 'updated_by_user_id' => $actor->id,
             ]);
 
-            if ($request->boolean('starter')) {
-                $report->blocks()->createMany($this->modules->starterBlocks(ReportContext::fromReport($report)));
-            }
+            $report->blocks()->createMany($this->modules->starterBlocks(
+                ReportContext::fromReport($report),
+                $validated['sections'] ?? [],
+            ));
 
             return $report;
         });
 
-        return redirect()->route('agreements.report-builder.edit', [$agreement, $report, 'setup' => 1]);
+        return redirect()->route('agreements.report-builder.edit', [$agreement, $report]);
     }
 
-    public function edit(Request $request, Agreement $agreement, Report $report): View
+    public function edit(Agreement $agreement, Report $report): View
     {
         $this->scopedReport($agreement, $report);
         $this->authorize('view', $report);
 
-        $setup = $request->query('setup') === '1';
-
         return view('reports.builder', [
-            'setup' => $setup,
-            'starterSections' => $setup && $report->blocks->isEmpty()
-                ? $this->modules->starterModules(ReportContext::fromReport($report))
-                    ->map(fn (ReportModule $module): array => ['id' => $module->key(), 'name' => $module->label()])
-                    ->values()->all()
-                : [],
             'agreement' => $agreement,
             'report' => $report,
             'blocks' => $this->renderer->resolveBlocks($report),
@@ -119,50 +130,20 @@ class AgreementReportBuilderController extends Controller
         $this->scopedReport($agreement, $report);
         $this->authorize('update', $report);
 
-        $validated = $request->validate([
+        $validated = $request->validate(self::SETTINGS_RULES + [
             'version' => ['required', 'integer'],
-            'title' => ['required', 'string', 'max:255'],
-            'period_start' => ['nullable', 'date'],
-            'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
             'active_block_id' => ['sometimes', 'string'],
-            'sections' => ['sometimes', 'array', 'list'],
-            'sections.*' => ['string'],
-            'settings' => ['sometimes', 'array'],
-            'settings.include_internal_only' => ['sometimes', 'boolean'],
-            'settings.include_cancelled' => ['sometimes', 'boolean'],
-            'settings.include_not_yet_complete' => ['sometimes', 'boolean'],
-        ], [
-            'title.required' => 'Enter a report title.',
-            'period_end.after_or_equal' => 'The period end must be on or after the period start.',
-        ]);
+        ], self::SETTINGS_MESSAGES);
 
-        $settings = [
-            'exclude_internal_only' => ! $request->boolean('settings.include_internal_only'),
-            'exclude_cancelled' => ! $request->boolean('settings.include_cancelled'),
-            'exclude_not_yet_complete' => ! $request->boolean('settings.include_not_yet_complete'),
-        ];
-
-        $saved = DB::transaction(function () use ($report, $validated, $settings): bool {
+        $attributes = $this->reportAttributes($request, $validated);
+        $saved = DB::transaction(function () use ($report, $validated, $attributes): bool {
             $locked = $this->lockReport($report);
             if ($locked !== (int) $validated['version']) {
                 return false;
             }
 
             $report->version = $locked + 1;
-            $report->fill([
-                'title' => $validated['title'],
-                'period_start' => $validated['period_start'] ?? null,
-                'period_end' => $validated['period_end'] ?? null,
-                'settings_json' => $settings,
-            ]);
-
-            if (isset($validated['sections']) && ! $report->blocks()->exists()) {
-                $report->blocks()->createMany($this->modules->starterBlocks(
-                    ReportContext::fromReport($report),
-                    $validated['sections'],
-                ));
-            }
-
+            $report->fill($attributes);
             $this->touchReport($report);
 
             return true;
@@ -183,29 +164,6 @@ class AgreementReportBuilderController extends Controller
             'outline_html' => $fragments['outline_html'],
             'canvas_html' => $fragments['canvas_html'],
         ], 'Report settings saved');
-    }
-
-    public function applyStarter(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
-    {
-        $this->scopedReport($agreement, $report);
-        $this->authorize('update', $report);
-
-        // Starters only fill an empty report; a stale tab must never wipe sections added elsewhere.
-        $applied = DB::transaction(function () use ($report): bool {
-            $this->lockReport($report);
-            if ($report->blocks()->exists()) {
-                return false;
-            }
-            $report->blocks()->createMany($this->modules->starterBlocks(ReportContext::fromReport($report)));
-            $this->touchReport($report);
-
-            return true;
-        });
-        if (! $applied) {
-            return $this->conflict($request, 'Sections were added in another tab or by someone else.');
-        }
-
-        return $this->respond($request, $this->fragments($report), 'Standard sections added');
     }
 
     public function addBlock(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
@@ -473,6 +431,24 @@ class AgreementReportBuilderController extends Controller
         $decoded = json_decode($json, true);
 
         return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @param  array{title: string, period_start?: ?string, period_end?: ?string}  $validated
+     * @return array{title: string, period_start: ?string, period_end: ?string, settings_json: array<string, bool>}
+     */
+    private function reportAttributes(Request $request, array $validated): array
+    {
+        return [
+            'title' => $validated['title'],
+            'period_start' => $validated['period_start'] ?? null,
+            'period_end' => $validated['period_end'] ?? null,
+            'settings_json' => [
+                'exclude_internal_only' => ! $request->boolean('settings.include_internal_only'),
+                'exclude_cancelled' => ! $request->boolean('settings.include_cancelled'),
+                'exclude_not_yet_complete' => ! $request->boolean('settings.include_not_yet_complete'),
+            ],
+        ];
     }
 
     private function scopedReport(Agreement $agreement, Report $report): void

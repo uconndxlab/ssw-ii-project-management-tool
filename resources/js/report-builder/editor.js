@@ -5,6 +5,48 @@ import { highlight, outlineIds, outlineItems } from './outline.js';
 import { editorUrl, markSaved, request, setStatus, showConflict } from './request.js';
 import { cancelAutosaveTimer, discardPending, state } from './state.js';
 
+function syncChecklist(list, changed) {
+    const all = list.querySelector('[data-checklist-all]');
+    const options = [...list.querySelectorAll('.report-checklist-options input[type="checkbox"]')];
+    if (all && changed === all) {
+        options.forEach((option) => option.checked = all.checked);
+    }
+    // An activity type needs its family row: ticking a type ticks its family, unticking a family unticks its types.
+    const family = changed?.closest('.report-checklist-group');
+    if (family && !changed.checked) {
+        family.nextElementSibling.querySelectorAll('input').forEach((option) => option.checked = false);
+    } else if (changed?.checked && changed.closest('.report-checklist-options fieldset')) {
+        changed.closest('.report-checklist-options fieldset').previousElementSibling.querySelector('input').checked = true;
+    }
+    const count = options.filter((option) => option.checked).length;
+    if (all) {
+        all.checked = count === options.length;
+        all.indeterminate = count > 0 && count < options.length;
+    }
+    list.querySelector('[data-checklist-count]').textContent = `${count} of ${options.length}`;
+}
+
+function initNewReportModal() {
+    const modal = document.getElementById('report-new-modal');
+    if (!modal) {
+        return;
+    }
+    const list = modal.querySelector('[data-checklist]');
+    syncChecklist(list);
+    list.addEventListener('change', (event) => syncChecklist(list, event.target));
+    list.querySelectorAll('.report-scroll').forEach(bindScrollRegion);
+    modal.addEventListener('hide.bs.modal', () => {
+        if (modal.contains(document.activeElement)) {
+            document.activeElement.blur();
+        }
+    });
+    if (modal.hasAttribute('data-open-on-load')) {
+        document.querySelector('[data-bs-target="#report-new-modal"]').click();
+    }
+}
+
+initNewReportModal();
+
 export function initEditor({ applyFragments }) {
     function syncPeoplePicker(select) {
         const warning = select.parentElement?.querySelector('[data-people-warning-text]');
@@ -26,27 +68,6 @@ export function initEditor({ applyFragments }) {
                 field.disabled = !custom;
             }
         });
-    }
-
-    function syncChecklist(list, changed) {
-        const all = list.querySelector('[data-checklist-all]');
-        const options = [...list.querySelectorAll('.report-checklist-options input[type="checkbox"]')];
-        if (all && changed === all) {
-            options.forEach((option) => option.checked = all.checked);
-        }
-        // An activity type needs its family row: ticking a type ticks its family, unticking a family unticks its types.
-        const family = changed?.closest('.report-checklist-group');
-        if (family && !changed.checked) {
-            family.nextElementSibling.querySelectorAll('input').forEach((option) => option.checked = false);
-        } else if (changed?.checked && changed.closest('.report-checklist-options fieldset')) {
-            changed.closest('.report-checklist-options fieldset').previousElementSibling.querySelector('input').checked = true;
-        }
-        const count = options.filter((option) => option.checked).length;
-        if (all) {
-            all.checked = count === options.length;
-            all.indeterminate = count > 0 && count < options.length;
-        }
-        list.querySelector('[data-checklist-count]').textContent = `${count} of ${options.length}`;
     }
 
     function mountEditor(html) {
@@ -770,21 +791,10 @@ export function initEditor({ applyFragments }) {
     });
     state.settingsModal.addEventListener('hidden.bs.modal', () => {
         state.settingsModal.querySelector('form').reset();
-        const note = state.settingsModal.querySelector('[data-setup-note]');
-        if (note) {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('setup');
-            history.replaceState(history.state, '', url);
-            note.remove();
-            state.settingsModal.querySelector('[data-checklist]')?.remove();
-            state.settingsModal.querySelector('.modal-title').textContent = 'Report settings';
-            state.settingsModal.querySelector('[type="submit"]').textContent = 'Save settings';
-        }
         state.settingsButton.focus();
         setTimeout(() => window.bootstrap.Tooltip.getInstance(state.settingsButton)?.hide());
     });
     if (state.settingsModal.hasAttribute('data-open-on-load')) {
-        state.settingsModal.querySelectorAll('.report-scroll').forEach(bindScrollRegion);
         state.settingsDialog.show();
     }
 
