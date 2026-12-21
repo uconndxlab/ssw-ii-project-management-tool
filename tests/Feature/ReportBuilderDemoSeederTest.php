@@ -83,7 +83,6 @@ it('renders every module from real demo evidence into a portrait PDF', function 
     ]);
     $data = $blocks->pluck('data', 'type');
     expect($data['title_page']['people'])->toBe(['Dr. Elena Vance', 'Marcus Holloway', 'Priya Nair']);
-    expect($data['title_page']['resolved_source_note'])->toBeNull();
 
     foreach ($blocks->where('type', 'deliverable')->values() as $index => $block) {
         $progress = $block['data'];

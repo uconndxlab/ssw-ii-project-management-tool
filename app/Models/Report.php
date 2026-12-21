@@ -107,17 +107,35 @@ class Report extends Model
         return $settings;
     }
 
+    public function periodLabel(): string
+    {
+        $start = $this->period_start?->format('F j, Y');
+        $end = $this->period_end?->format('F j, Y');
+
+        if ($start !== null && $end !== null) {
+            return $start.' to '.$end;
+        }
+
+        return $start ?? $end ?? 'No reporting period';
+    }
+
     /**
      * @return array{0: ?Carbon, 1: ?Carbon}
      */
     public static function defaultReportingPeriodForAgreement(Agreement $agreement): array
     {
+        $agreementDates = [
+            self::agreementDate($agreement->start_date),
+            self::agreementDate($agreement->extension_end_date ?? $agreement->end_date),
+        ];
+
+        if ($agreementDates[0] !== null && $agreementDates[1] !== null) {
+            return $agreementDates;
+        }
+
         return self::engagementBounds($agreement, qualifyingOnly: true)
             ?? self::engagementBounds($agreement, qualifyingOnly: false)
-            ?? [
-                self::agreementDate($agreement->start_date),
-                self::agreementDate($agreement->extension_end_date ?? $agreement->end_date),
-            ];
+            ?? $agreementDates;
     }
 
     private static function agreementDate(mixed $value): ?Carbon

@@ -5,15 +5,12 @@ namespace App\Support\Reports\Modules;
 use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\Organization;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
-use Illuminate\Database\Eloquent\Model;
+use App\Support\Reports\ReportPagePacker;
 use Illuminate\Support\Collection;
 
-class ContactsByProviderModule implements ReportModule
+class ContactsByProviderModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
     public function key(): string
     {
         return 'contacts_by_provider';
@@ -32,26 +29,6 @@ class ContactsByProviderModule implements ReportModule
     public function icon(): string
     {
         return 'bi-building';
-    }
-
-    public function allowsMultiple(): bool
-    {
-        return false;
-    }
-
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
-    public function sharesPageByDefault(): bool
-    {
-        return false;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -173,18 +150,31 @@ class ContactsByProviderModule implements ReportModule
             ];
         }
 
+        $columnRows = [];
+        foreach ($columns as $type) {
+            $columnRows[] = [
+                'id' => $type->id,
+                'name' => $type->name,
+            ];
+        }
+        $cancelledLabel = $this->filledString($config['cancelled_column_label'], 'Cancelled');
+
         return [
             'heading' => $this->outlineSubtitle($config, $context),
             'empty_message' => $config['activity_type_ids'] === [] ? 'No activity types selected.' : 'No provider organizations in this report.',
-            'columns' => $columns->map(fn (ActivityType $type): array => [
-                'id' => $type->id,
-                'name' => $type->name,
-            ])->values()->all(),
+            'columns' => $columnRows,
+            'column_bands' => $this->columnBands(
+                $columnRows,
+                $config['include_cancelled_column'],
+                $cancelledLabel,
+                $config['show_end_date_column'],
+                $context->isLandscape(),
+            ),
             'rows' => $rows,
             'column_totals' => $columnTotals,
             'cancelled_total' => $cancelledTotal,
             'include_cancelled_column' => $config['include_cancelled_column'],
-            'cancelled_column_label' => $this->filledString($config['cancelled_column_label'], 'Cancelled'),
+            'cancelled_column_label' => $cancelledLabel,
             'show_end_date_column' => $config['show_end_date_column'],
             'end_date_column_sublabel' => $this->filledString($config['end_date_column_sublabel'], 'No longer coaching'),
             'include_empty_organizations' => $config['include_empty_organizations'],
@@ -196,14 +186,43 @@ class ContactsByProviderModule implements ReportModule
         ];
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.contacts-by-provider';
+        return 'contacts-by-provider';
     }
 
-    public function editorView(): string
+    /**
+     * Count columns split so each band, plus the repeated provider columns, fits the content width.
+     *
+     * @param  list<array{id: int, name: string}>  $columns
+     * @return list<list<array{id: int|null, name: string, cancelled: bool}>>
+     */
+    private function columnBands(array $columns, bool $includeCancelled, string $cancelledLabel, bool $showEndDate, bool $landscape): array
     {
-        return 'reports.modules.editor.contacts-by-provider';
+        /** @var list<array{id: int|null, name: string, cancelled: bool}> $countColumns */
+        $countColumns = [];
+        foreach ($columns as $column) {
+            $countColumns[] = [
+                'id' => $column['id'],
+                'name' => $column['name'],
+                'cancelled' => false,
+            ];
+        }
+        if ($includeCancelled) {
+            $countColumns[] = [
+                'id' => null,
+                'name' => $cancelledLabel,
+                'cancelled' => true,
+            ];
+        }
+        if ($countColumns === []) {
+            return [];
+        }
+
+        $fixed = 34.0 + ($showEndDate ? 24.0 : 0.0);
+        $perBand = (int) floor((ReportPagePacker::contentWidth($landscape) - $fixed) / 16.0);
+
+        return array_chunk($countColumns, max(1, $perBand));
     }
 
     /**

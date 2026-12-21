@@ -103,8 +103,8 @@ it('keeps only the known report settings and casts them to bool', function () {
     expect($defaults->effectiveSettings())->toBe(Report::defaultSettings());
 });
 
-it('uses the earliest and latest completed external activity as the reporting period', function () {
-    $agreement = Agreement::factory()->create();
+it('uses the earliest and latest completed external activity when the agreement has no dates', function () {
+    $agreement = Agreement::factory()->create(['start_date' => null, 'end_date' => null]);
     $other = Agreement::factory()->create();
     Activity::factory()->hasAttached($agreement)->onDate(Carbon::parse('2026-03-01'))->create();
     Activity::factory()->hasAttached($agreement)->onDate(Carbon::parse('2026-04-20'))->create();
@@ -120,7 +120,7 @@ it('uses the earliest and latest completed external activity as the reporting pe
 });
 
 it('falls back to every activity when none are reportable', function () {
-    $agreement = Agreement::factory()->create();
+    $agreement = Agreement::factory()->create(['start_date' => null, 'end_date' => null]);
     Activity::factory()->internalOnly()->hasAttached($agreement)->onDate(Carbon::parse('2026-01-05'))->create();
     Activity::factory()->cancelled()->hasAttached($agreement)->onDate(Carbon::parse('2026-03-09'))->create();
 
@@ -130,12 +130,13 @@ it('falls back to every activity when none are reportable', function () {
     expect($end?->toDateString())->toBe('2026-03-09');
 });
 
-it('falls back to the agreement start and extension end when it has no activities', function () {
+it('defaults to the agreement start and extension end, even with activity outside them', function () {
     $agreement = Agreement::factory()->create([
         'start_date' => '2026-01-01',
         'end_date' => '2026-06-30',
         'extension_end_date' => '2026-09-30',
     ]);
+    Activity::factory()->hasAttached($agreement)->onDate(Carbon::parse('2025-10-07'))->create();
 
     [$start, $end] = Report::defaultReportingPeriodForAgreement($agreement);
 
@@ -192,21 +193,6 @@ it('refuses to read an agreement from a report about something else', function (
     ]);
 
     expect(fn () => ReportContext::fromReport($report)->agreement())->toThrow(LogicException::class);
-});
-
-it('keeps landscape orientation and the leading banner when either is added second', function () {
-    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create();
-    $context = ReportContext::fromReport($report);
-
-    $landscapeThenBanner = $context->withOrientation('landscape')->withLeadingBanner();
-    $bannerThenLandscape = $context->withLeadingBanner()->withOrientation('landscape');
-
-    expect($context->isLandscape())->toBeFalse()
-        ->and($context->leadsWithBanner)->toBeFalse();
-    expect($landscapeThenBanner->isLandscape())->toBeTrue()
-        ->and($landscapeThenBanner->leadsWithBanner)->toBeTrue();
-    expect($bannerThenLandscape->isLandscape())->toBeTrue()
-        ->and($bannerThenLandscape->leadsWithBanner)->toBeTrue();
 });
 
 it('lets only system admins manage a report', function (string $ability, bool $forReportable) {
@@ -472,7 +458,7 @@ it('starts a new mpdf page when a sharing section changes orientation', function
     expect($binary)->toStartWith('%PDF')->toContain('/Count 2');
 });
 
-it('moves a sharing section that does not fit onto the next mpdf page', function () {
+it('starts a sharing section on the current page and continues the overflow', function () {
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
     $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
         'title' => 'Keep together',
@@ -487,13 +473,12 @@ it('moves a sharing section that does not fit onto the next mpdf page', function
     $pdf = new PdfReader(new PdfParser(StreamReader::createByString($binary)));
     $marker = mb_convert_encoding('SECONDSECTION', 'UTF-16BE', 'UTF-8');
 
-    // Split, the second section would start on page 1; kept together, it starts on page 2.
     expect($pdf->getPageCount())->toBe(2);
-    expect($pdf->getPage(1)->getContentStream())->not->toContain($marker);
-    expect($pdf->getPage(2)->getContentStream())->toContain($marker);
+    expect($pdf->getPage(1)->getContentStream())->toContain($marker);
+    expect($pdf->getPage(2)->getContentStream())->toContain(mb_convert_encoding('Measured line of section body for the page break.', 'UTF-16BE', 'UTF-8'));
 });
 
-it('keeps a moved landscape section on landscape paper', function () {
+it('keeps a shared landscape section on landscape paper', function () {
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
     $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
         'title' => 'Landscape keep together',
@@ -511,8 +496,8 @@ it('keeps a moved landscape section on landscape paper', function () {
     expect($binary)->toContain('/MediaBox [0 0 792.000 612.000]')
         ->not->toContain('/MediaBox [0 0 612.000 792.000]');
     expect($pdf->getPageCount())->toBe(2);
-    expect($pdf->getPage(1)->getContentStream())->not->toContain($marker);
-    expect($pdf->getPage(2)->getContentStream())->toContain($marker);
+    expect($pdf->getPage(1)->getContentStream())->toContain($marker);
+    expect($pdf->getPage(2)->getContentStream())->toContain(mb_convert_encoding('Measured line of section body for the page break.', 'UTF-16BE', 'UTF-8'));
 });
 
 it('starts a new html page before a section that does not share', function () {
@@ -533,7 +518,8 @@ it('starts a new html page before a section that does not share', function () {
     $separateHtml = $renderer->renderHtml($separate);
 
     expect($sharedHtml)->not->toContain('class="report-page report-page--new"')
-        ->toContain('<div class="report-keep-together">');
+        ->toContain('<div class="report-shared-section">')
+        ->not->toContain('report-keep-together');
     expect($separateHtml)->toContain('class="report-page report-page--new"');
     expect($separateHtml)->not->toContain('report-page--break');
 });

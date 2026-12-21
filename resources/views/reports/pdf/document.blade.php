@@ -6,6 +6,9 @@
     @include('reports.pdf.styles')
 </head>
 <body>
+    @if (is_string($pagedHtml ?? null))
+        {!! $pagedHtml !!}
+    @else
     @foreach ($blocks === [] ? [null] : $blocks as $block)
         @php
             $pageClasses = ['report-page'];
@@ -17,12 +20,23 @@
             }
         @endphp
         <section class="{{ implode(' ', $pageClasses) }}">
-            @include('reports.pdf.section', [
-                'block' => $block,
-                'report' => $report,
-                'isFirst' => $loop->first,
-            ])
+            @if (is_array($block) && $block['share_page'] === true)
+                <div class="report-shared-section">
+                    @include('reports.pdf.section', [
+                        'block' => $block,
+                        'report' => $report,
+                        'isFirst' => $loop->first,
+                    ])
+                </div>
+            @else
+                @include('reports.pdf.section', [
+                    'block' => $block,
+                    'report' => $report,
+                    'isFirst' => $loop->first,
+                ])
+            @endif
         </section>
     @endforeach
+    @endif
 </body>
 </html>

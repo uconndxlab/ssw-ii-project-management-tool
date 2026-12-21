@@ -99,7 +99,7 @@ it('starts a blank draft on the agreement reporting period', function () {
         ->assertOk()
         ->assertSee('data-open-on-load', false)
         ->assertSee('Set up this report')
-        ->assertSee('Check the title and reporting period before adding sections.')
+        ->assertSee('Check the title and reporting period. You can change them later in Report settings.')
         ->assertSee('Start building')
         ->assertSee('Add sections')
         ->assertSee('All sections')
@@ -161,6 +161,7 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertSee('aria-label="Back to Texas Agreement"', false)
         ->assertSee(route('agreements.show', $this->agreement).'#reporting', false)
         ->assertSee('data-report-builder', false)
+        ->assertSee('data-page-geometry=\'{"portrait":{"widthMm":215.9,"printableMm":247.4}', false)
         ->assertSee('app-rail-hidden', false)
         ->assertSee('data-builder-title', false)
         ->assertDontSee('data-builder-period', false)
@@ -262,8 +263,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
         ->assertJsonPath('version', 2)
         ->assertJsonPath('editor_version', 4)
         ->assertJsonPath('title', 'Winter report')
-        ->assertJsonPath('period_label', 'February 1, 2026 to February 28, 2026')
-        ->assertJsonStructure(['outline_html', 'canvas_html', 'saved_at']);
+        ->assertJsonStructure(['outline_html', 'canvas_html']);
     expect($response->json('editor_html'))->toContain('data-default-value="2026-02-01"', 'data-default-value="2026-02-28"');
 
     $this->report->refresh();
@@ -271,6 +271,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
     expect($this->report->title)->toBe('Winter report');
     expect($this->report->blocks->modelKeys())->toBe([$this->titleBlock->id]);
     expect($this->report->period_start?->toDateString())->toBe('2026-02-01');
+    expect($this->report->periodLabel())->toBe('February 1, 2026 to February 28, 2026');
     expect($this->report->updated_by_user_id)->toBe($this->admin->id);
     expect($this->report->effectiveSettings())->toBe([
         'exclude_internal_only' => false,
@@ -338,7 +339,7 @@ it('adds, rejects, and inserts sections', function () {
 
     $added = $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
         'type' => 'deliverable',
-    ])->assertOk()->assertJsonStructure(['block_id', 'outline_html', 'canvas_html', 'block_count']);
+    ])->assertOk()->assertJsonStructure(['block_id', 'outline_html', 'canvas_html']);
 
     $inserted = $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
         'type' => 'contact_list',
@@ -348,7 +349,7 @@ it('adds, rejects, and inserts sections', function () {
     $blocks = $this->report->refresh()->blocks;
 
     expect($this->report->version)->toBe(1);
-    expect($inserted->json('block_count'))->toBe(3);
+    expect($inserted->json('block_id'))->toBe($blocks[1]->id);
     expect($blocks->pluck('type')->all())->toBe(['title_page', 'contact_list', 'deliverable']);
     expect($added->json('block_id'))->toBe($blocks[2]->id);
 });
@@ -381,7 +382,7 @@ it('returns the section editor and stores only sanitized settings', function () 
         ->assertJsonPath('block_id', $this->titleBlock->id)
         ->assertJsonPath('version', 3)
         ->assertJsonPath('subtitle', 'Winter report')
-        ->assertJsonStructure(['outline_html', 'canvas_html', 'editor_html', 'saved_at']);
+        ->assertJsonStructure(['outline_html', 'canvas_html', 'editor_html']);
 
     $config = $this->titleBlock->refresh()->config;
     expect($this->titleBlock->version)->toBe(3);
@@ -601,7 +602,7 @@ it('saves cleared custom deliverable checklists and the previous progress switch
         ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block]), [
             'version' => $block->refresh()->version,
             'config' => ['measure' => 'observed_hours', 'show_previous' => '0'],
-        ])->assertOk()->assertJsonMissingPath('editor_notice_html')->assertJsonPath('subtitle', 'Observed hours · No rows');
+        ])->assertOk()->assertJsonMissingPath('editor_notice_html')->assertJsonPath('subtitle', 'Deliverable Summary');
 
     expect($block->fresh()->config)->toMatchArray([
         'activity_family_ids' => [],
@@ -713,7 +714,7 @@ it('removes a section and can refill the draft from the standard set', function 
     $this->actingAs($this->admin)
         ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, $this->titleBlock->id]))
         ->assertOk()
-        ->assertJsonPath('block_count', 0)
+        ->assertJsonPath('outline_html', fn (string $html): bool => str_contains($html, 'data-outline-empty'))
         ->assertJsonPath('canvas_html', fn (string $html): bool => str_contains($html, 'data-add-block-type="title_page"'));
 
     expect($this->report->fresh()->blocks)->toBeEmpty();
@@ -721,9 +722,18 @@ it('removes a section and can refill the draft from the standard set', function 
     $this->actingAs($this->admin)
         ->postJson(route('agreements.report-builder.starter', [$this->agreement, $this->report]))
         ->assertOk()
-        ->assertJsonPath('block_count', fn (int $count): bool => $count > 0);
+        ->assertJsonPath('outline_html', fn (string $html): bool => str_contains($html, 'data-block-type="title_page"'));
 
     expect($this->report->fresh()->blocks->pluck('type')->all())->toContain('title_page');
+    $count = $this->report->fresh()->blocks->count();
+
+    // A stale empty-report tab must not replace sections that now exist.
+    $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.starter', [$this->agreement, $this->report]))
+        ->assertStatus(409)
+        ->assertJsonPath('conflict', true);
+
+    expect($this->report->fresh()->blocks)->toHaveCount($count);
 });
 
 it('duplicates a draft onto a new editable copy', function () {
@@ -758,6 +768,31 @@ it('refuses to export an empty draft', function () {
         ->assertJsonValidationErrors(['blocks' => 'Add at least one section before exporting.']);
 
     expect(ReportRequest::query()->count())->toBe(0);
+});
+
+it('exports a pdf when the preview sends page breaks', function () {
+    Storage::fake();
+    $payload = json_encode([
+        $this->titleBlock->id => ['new_page' => true, 'breaks' => []],
+    ], JSON_THROW_ON_ERROR);
+
+    $response = $this->actingAs($this->admin)->post(route('agreements.report-builder.export', [$this->agreement, $this->report]), [
+        'page_breaks' => $payload,
+    ]);
+
+    $response->assertOk();
+    expect($response->streamedContent())->toStartWith('%PDF');
+});
+
+it('exports a pdf when page breaks are malformed', function () {
+    Storage::fake();
+
+    $response = $this->actingAs($this->admin)->post(route('agreements.report-builder.export', [$this->agreement, $this->report]), [
+        'page_breaks' => '{not json',
+    ]);
+
+    $response->assertOk();
+    expect($response->streamedContent())->toStartWith('%PDF');
 });
 
 it('exports an immutable pdf that can be downloaded again and copied back to a draft', function () {
@@ -1059,6 +1094,10 @@ it('places the provider end date immediately after the provider name', function 
                     'end_date' => 'Mar 1, 2026',
                 ]],
                 'columns' => [['id' => 1, 'name' => 'Coaching']],
+                'column_bands' => [[
+                    ['id' => 1, 'name' => 'Coaching', 'cancelled' => false],
+                    ['id' => null, 'name' => 'Cancelled', 'cancelled' => true],
+                ]],
                 'include_cancelled_column' => true,
                 'cancelled_column_label' => 'Cancelled',
                 'show_end_date_column' => true,

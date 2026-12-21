@@ -1,3 +1,20 @@
+/* The report preview measures page breaks in mPDF's own font files, so the PDF breaks in the same places. */
+@font-face {
+    font-family: 'DejaVu Sans Condensed';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('../../vendor/mpdf/mpdf/ttfonts/DejaVuSansCondensed.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'DejaVu Sans Condensed';
+    font-style: normal;
+    font-weight: 700;
+    font-display: block;
+    src: url('../../vendor/mpdf/mpdf/ttfonts/DejaVuSansCondensed-Bold.ttf') format('truetype');
+}
+
 /* Design tokens: the Innovations brand palette (navy ink, a steel-tinted canvas, one steel accent with a teal focus
    ring) over a cool neutral ramp, hairline borders, a 4/6/8 radius scale and 14px base type, pushed through Bootstrap's variables so every stock component follows. DESIGN.md has the rationale. */
 :root {
@@ -5080,8 +5097,9 @@ a.app-row-link:focus-visible::after {
 .report-paper-sheet {
     position: relative;
     width: 8.5in;
-    min-height: var(--report-page-height, 11in);
+    height: var(--report-page-height, 11in);
     margin-inline: auto;
+    overflow: hidden;
     background: #fff;
     border-radius: 0;
     box-shadow: var(--app-card-shadow);
@@ -5090,6 +5108,17 @@ a.app-row-link:focus-visible::after {
 
 .report-sheet--landscape .report-paper-sheet {
     width: 11in;
+    height: 8.5in;
+}
+
+/* A single unit taller than the page may grow; every other sheet stays fixed. */
+.report-paper-sheet[data-page-oversize] {
+    height: auto;
+    min-height: var(--report-page-height, 11in);
+    overflow: visible;
+}
+
+.report-sheet--landscape .report-paper-sheet[data-page-oversize] {
     min-height: 8.5in;
 }
 
@@ -5100,7 +5129,9 @@ a.app-row-link:focus-visible::after {
 
 .report-paper-sheet--empty {
     width: min(8.5in, 100%);
+    height: auto;
     min-height: 24rem;
+    overflow: visible;
     zoom: 1;
 }
 
@@ -5149,7 +5180,6 @@ a.app-row-link:focus-visible::after {
 
 .report-paper-scope {
     padding: var(--report-margin-top, 14mm) var(--report-margin-inline, 14mm) var(--report-margin-bottom, 18mm);
-    overflow-x: auto;
 }
 
 .report-page-footer {
@@ -5181,6 +5211,20 @@ a.app-row-link:focus-visible::after {
 .report-page-footer span:last-child {
     flex: none;
     white-space: nowrap;
+}
+
+.report-page-oversize-notice {
+    position: absolute;
+    right: var(--report-margin-inline, 14mm);
+    bottom: 12mm;
+    left: var(--report-margin-inline, 14mm);
+    margin: 0;
+    font-family: sans-serif;
+    font-size: 8pt;
+    line-height: 1.2;
+    color: var(--app-muted);
+    text-align: right;
+    pointer-events: none;
 }
 
 .report-paper-empty {

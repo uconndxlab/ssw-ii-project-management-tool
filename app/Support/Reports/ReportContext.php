@@ -21,28 +21,8 @@ class ReportContext
         public readonly bool $excludeCancelled,
         public readonly bool $excludeNotYetComplete,
         public readonly bool $isPdf = false,
-        public readonly bool $leadsWithBanner = false,
         public readonly string $orientation = 'portrait',
     ) {}
-
-    /**
-     * Context for the report's first section when it is not a title page, which the PDF tops with the report banner.
-     */
-    public function withLeadingBanner(): self
-    {
-        return new self(
-            reportable: $this->reportable,
-            report: $this->report,
-            periodStart: $this->periodStart,
-            periodEnd: $this->periodEnd,
-            excludeInternalOnly: $this->excludeInternalOnly,
-            excludeCancelled: $this->excludeCancelled,
-            excludeNotYetComplete: $this->excludeNotYetComplete,
-            isPdf: $this->isPdf,
-            leadsWithBanner: true,
-            orientation: $this->orientation,
-        );
-    }
 
     public function withOrientation(string $orientation): self
     {
@@ -55,7 +35,6 @@ class ReportContext
             excludeCancelled: $this->excludeCancelled,
             excludeNotYetComplete: $this->excludeNotYetComplete,
             isPdf: $this->isPdf,
-            leadsWithBanner: $this->leadsWithBanner,
             orientation: $orientation,
         );
     }

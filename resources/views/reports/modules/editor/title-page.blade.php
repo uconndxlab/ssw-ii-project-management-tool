@@ -51,19 +51,21 @@
     </x-form-subsection>
 
     <x-form-subsection title="People" class="mt-4">
-        <x-form-field label="Source" :for="$uid.'-source'" name="config.people_source" :help="$data['resolved_source_note']">
+        <x-form-field label="Source" :for="$uid.'-source'" name="config.people_source">
             <select id="{{ $uid }}-source" class="form-select" name="config[people_source]" data-people-source>
                 @foreach ($headings as $value => $heading)
                     <option
                         value="{{ $value }}"
                         data-default-heading="{{ $heading }}"
+                        @if (in_array($value, $data['empty_sources'], true)) data-people-warning="No {{ strtolower($heading) }} found for this report. Add names below, or the title page leaves this row off." @endif
                         @selected($config['people_source'] === $value)
                     >{{ $value === 'custom' ? 'Choose people' : ucfirst(strtolower($heading)) }}</option>
                 @endforeach
             </select>
+            <div class="form-text text-warning-emphasis" data-people-warning-text hidden><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><span></span></div>
         </x-form-field>
 
-        @include('reports.modules.editor.partials.default-text', ['field' => 'people_heading', 'label' => 'Heading', 'default' => $headings[$config['people_source']]])
+        @include('reports.modules.editor.partials.default-text', ['field' => 'people_heading', 'label' => 'Heading', 'default' => $data['default_people_heading']])
 
         <div data-people-picker @if (! $customPeople) hidden @endif>
             <x-form-field label="People" group :for="$uid.'-people'" name="config.selected_user_ids">

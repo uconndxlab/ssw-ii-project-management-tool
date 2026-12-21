@@ -9,17 +9,13 @@ use App\Models\AgreementDeliverable;
 use App\Models\DeliverableContribution;
 use App\Models\SubActivity;
 use App\Support\ActivityTypeDuration;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\MonthAxis;
 use App\Support\Reports\ReportContext;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
-class DeliverablePageModule implements ReportModule
+class DeliverablePageModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
     public function key(): string
     {
         return 'deliverable';
@@ -45,19 +41,9 @@ class DeliverablePageModule implements ReportModule
         return true;
     }
 
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
     public function sharesPageByDefault(): bool
     {
         return true;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -240,7 +226,10 @@ class DeliverablePageModule implements ReportModule
         ];
     }
 
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    public function outlineSubtitle(array $config, ReportContext $context): string
     {
         $config = $this->sanitizeConfig($config, $context);
         if ($config['heading_override'] !== '') {
@@ -257,14 +246,9 @@ class DeliverablePageModule implements ReportModule
             : 'Deliverable Progress';
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.deliverable';
-    }
-
-    public function editorView(): string
-    {
-        return 'reports.modules.editor.deliverable';
+        return 'deliverable';
     }
 
     /**

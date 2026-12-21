@@ -8,21 +8,13 @@ use App\Models\Activity;
 use App\Models\Agreement;
 use App\Models\Program;
 use App\Models\User;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
-class TitlePageModule implements ReportModule
+class TitlePageModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
-    public const FALLBACK_DELIVERERS = 'No national coaches are assigned. Showing people who delivered activities in this period.';
-
-    public const FALLBACK_STAFF = 'No national coaches or activity deliverers were found. Showing agreement staff.';
-
     /** @var array<string, string> People source => default heading; the editor shows the same defaults. */
     public const SOURCE_HEADINGS = [
         'national_coaches' => 'National Coaches',
@@ -55,26 +47,6 @@ class TitlePageModule implements ReportModule
     public function icon(): string
     {
         return 'bi-file-earmark-richtext';
-    }
-
-    public function allowsMultiple(): bool
-    {
-        return false;
-    }
-
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
-    public function sharesPageByDefault(): bool
-    {
-        return false;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -133,14 +105,15 @@ class TitlePageModule implements ReportModule
         $staff = $this->sortUsers($agreement->allUsers());
         $investigators = $this->sortUsers($agreement->principalInvestigators);
 
-        $note = null;
-        if ($config['people_source'] === 'custom') {
-            $people = $this->namesForIds($config['selected_user_ids']);
-        } else {
-            [$people, $note] = $this->peopleForSource($config['people_source'], $coaches, $deliverers, $investigators, $staff);
-        }
-
-        $people = $this->appendNames($people, $config['custom_people']);
+        $source = $config['people_source'];
+        $people = $this->appendNames(match ($source) {
+            'custom' => $this->namesForIds($config['selected_user_ids']),
+            'activity_deliverers' => $this->names($deliverers),
+            'principal_investigators' => $this->names($investigators),
+            'agreement_staff' => $this->names($staff),
+            default => $this->names($coaches),
+        }, $config['custom_people']);
+        $defaultHeading = self::SOURCE_HEADINGS[$source];
 
         return [
             'agreement_title' => $config['agreement_title'] !== '' ? $config['agreement_title'] : $agreement->name,
@@ -148,67 +121,35 @@ class TitlePageModule implements ReportModule
             'period_label' => $this->periodLabel($config, $context),
             'default_period_label' => $this->periodLabel(['period_display' => 'full'] + $config, $context),
             'period_range_invalid' => $this->periodOverrideInvalid($config, $context),
-            'people_heading' => $this->filledString($config['people_heading'], self::SOURCE_HEADINGS[$config['people_source']]),
+            'people_heading' => $this->filledString($config['people_heading'], $defaultHeading),
+            'default_people_heading' => $defaultHeading,
             'people' => $people,
+            'empty_sources' => array_keys(array_filter([
+                'national_coaches' => $coaches->isEmpty(),
+                'activity_deliverers' => $deliverers->isEmpty(),
+                'principal_investigators' => $investigators->isEmpty(),
+                'agreement_staff' => $staff->isEmpty(),
+            ])),
             'programs' => $this->involvedPrograms($agreement, $context),
             'show_program_badges' => $config['show_program_badges'],
-            'resolved_source_note' => $note,
             'is_pdf' => $context->isPdf,
             'available_users' => $this->sortUsers($staff->concat($coaches)->concat($deliverers)->concat($investigators)),
         ];
     }
 
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    public function outlineSubtitle(array $config, ReportContext $context): string
     {
         $title = $this->stringValue($config['agreement_title'] ?? null);
 
         return $title !== '' ? $title : $context->agreement()->name;
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.title-page';
-    }
-
-    public function editorView(): string
-    {
-        return 'reports.modules.editor.title-page';
-    }
-
-    /**
-     * @param  Collection<int, User>  $coaches
-     * @param  Collection<int, User>  $deliverers
-     * @param  Collection<int, User>  $investigators
-     * @param  Collection<int, User>  $staff
-     * @return array{0: list<string>, 1: ?string}
-     */
-    private function peopleForSource(string $source, Collection $coaches, Collection $deliverers, Collection $investigators, Collection $staff): array
-    {
-        if ($source === 'activity_deliverers') {
-            return [$this->names($deliverers), null];
-        }
-
-        if ($source === 'principal_investigators') {
-            return [$this->names($investigators), null];
-        }
-
-        if ($source === 'agreement_staff') {
-            return [$this->names($staff), null];
-        }
-
-        if ($source === 'custom') {
-            return [[], null];
-        }
-
-        if ($coaches->isNotEmpty()) {
-            return [$this->names($coaches), null];
-        }
-
-        if ($deliverers->isNotEmpty()) {
-            return [$this->names($deliverers), self::FALLBACK_DELIVERERS];
-        }
-
-        return [$this->names($staff), self::FALLBACK_STAFF];
+        return 'title-page';
     }
 
     /**

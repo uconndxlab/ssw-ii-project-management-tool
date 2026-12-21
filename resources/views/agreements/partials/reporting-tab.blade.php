@@ -2,7 +2,6 @@
     $sort = $reportSort ?? 'last_edited';
     $direction = $reportDirection ?? 'desc';
     $perPage = \App\Support\TablePagination::perPage(request());
-    $reportCount = $reports->count();
     // Exports of deleted drafts page after the reports, so every row on screen is counted by the footer.
     $rows = $reports->map(fn ($report) => ['report' => $report])
         ->concat($orphanReportExports->map(fn ($export) => ['export' => $export]));
@@ -37,8 +36,9 @@
 <x-section-card class="app-index-table-card mb-lg-0">
     <x-slot:title>
         Reports
-        @if ($reportCount)
-            <span class="app-count">{{ $reportCount }}</span>
+        {{-- Counts exports of deleted drafts too, matching the footer's total. --}}
+        @if ($rows->total())
+            <span class="app-count">{{ $rows->total() }}</span>
         @endif
     </x-slot:title>
     <x-slot:actions>

@@ -1,50 +1,57 @@
 @php
     $data = $block['data'];
-    $pages = $data['pages'] ?? ($data['rows'] === [] ? [] : [$data['rows']]);
+    $columns = [
+        'date' => 'Date',
+        'deliverable' => 'Deliverable',
+        'contact' => 'Contact',
+    ];
+    if ($data['show_organizations']) {
+        $columns['organizations'] = 'Organizations';
+    }
+    if ($data['show_model']) {
+        $columns['model'] = 'Model';
+    }
+    $colWidth = fn (string $key): string => \App\Support\Reports\ReportPagePacker::cellWidth($data['column_widths'][$key], 'report-table');
 @endphp
 
-@if ($pages === [])
-    @include('reports.modules.print.partials.section-heading', ['heading' => $data['heading'], 'page' => 1, 'of' => 1])
-    <p class="placeholder-note">No activities in this period.</p>
-@else
-    @foreach ($pages as $pageRows)
-        <div @class(['report-page-chunk' => ! $loop->first, 'report-keep-together' => $loop->first && ($block['share_page'] ?? false)]) @unless ($loop->first) data-page-break @endunless>
-            @include('reports.modules.print.partials.section-heading', [
-                'heading' => $data['heading'],
-                'page' => $loop->iteration,
-                'of' => count($pages),
-            ])
+<div class="report-flow" data-page-flow>
+    @include('reports.modules.print.partials.section-heading', ['heading' => $data['heading']])
 
-            <table class="report-table">
-                <thead>
+    @if ($data['rows'] === [])
+        <p class="placeholder-note">No activities in this period.</p>
+    @else
+        <table class="report-table" data-page-set style="width:100%">
+            <colgroup data-page-repeat>
+                @foreach (array_keys($columns) as $key)
+                    <col style="width: {{ $colWidth($key) }}mm">
+                @endforeach
+            </colgroup>
+            <thead data-page-repeat>
+                <tr>
+                    @foreach ($columns as $key => $label)
+                        <th style="width: {{ $colWidth($key) }}mm">{{ $label }}</th>
+                    @endforeach
+                </tr>
+            </thead>
+            @foreach ($data['rows'] as $row)
+                <tbody>
                     <tr>
-                        <th>Date</th>
-                        <th>Deliverable</th>
-                        <th>Contact</th>
+                        <td>{{ $row['date'] }}</td>
+                        <td>{{ $row['deliverable'] }}</td>
+                        <td>{{ $row['contact'] }}</td>
                         @if ($data['show_organizations'])
-                            <th>Organizations</th>
+                            <td>{{ $row['organizations'] !== '' ? $row['organizations'] : '—' }}</td>
                         @endif
                         @if ($data['show_model'])
-                            <th>Model</th>
+                            <td>{{ $row['model'] !== '' ? $row['model'] : '—' }}</td>
                         @endif
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach ($pageRows as $row)
-                        <tr>
-                            <td>{{ $row['date'] }}</td>
-                            <td>{{ $row['deliverable'] }}</td>
-                            <td>{{ $row['contact'] }}</td>
-                            @if ($data['show_organizations'])
-                                <td>{{ $row['organizations'] !== '' ? $row['organizations'] : '—' }}</td>
-                            @endif
-                            @if ($data['show_model'])
-                                <td>{{ $row['model'] !== '' ? $row['model'] : '—' }}</td>
-                            @endif
-                        </tr>
-                    @endforeach
                 </tbody>
-            </table>
-        </div>
-    @endforeach
-@endif
+            @endforeach
+        </table>
+    @endif
+
+    <template data-page-continued>
+        @include('reports.modules.print.partials.section-heading', ['heading' => $data['heading'], 'continued' => true])
+    </template>
+</div>

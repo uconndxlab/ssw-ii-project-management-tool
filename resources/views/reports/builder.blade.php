@@ -8,6 +8,7 @@
     <div
         class="report-builder-shell"
         data-report-builder
+        data-page-geometry='@json(\App\Support\Reports\ReportPagePacker::geometry())'
         data-settings-url="{{ route('agreements.report-builder.update', [$agreement, $report]) }}"
         data-starter-url="{{ route('agreements.report-builder.starter', [$agreement, $report]) }}"
         data-blocks-url="{{ route('agreements.report-builder.blocks.store', [$agreement, $report]) }}"
@@ -35,6 +36,7 @@
                 <span class="report-builder-toolbar-rule" aria-hidden="true"></span>
                 <form method="POST" action="{{ route('agreements.report-builder.export', [$agreement, $report]) }}">
                     @csrf
+                    <input type="hidden" name="page_breaks" data-page-breaks value="{}">
                     <button
                         type="submit"
                         class="btn btn-primary btn-sm report-builder-export"
@@ -94,11 +96,11 @@
                 <x-slot:summary>
                     <div class="report-drawer-nav">
                         <button type="button" class="btn btn-outline-secondary report-drawer-nav-btn" data-drawer-prev aria-label="Previous section">
-                            <i class="bi bi-chevron-up" aria-hidden="true"></i>
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
                         </button>
                         <select class="form-select form-select-sm" data-drawer-block-select aria-label="Jump to section"></select>
                         <button type="button" class="btn btn-outline-secondary report-drawer-nav-btn" data-drawer-next aria-label="Next section">
-                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </button>
                     </div>
                 </x-slot:summary>
@@ -122,7 +124,7 @@
                         <div class="min-w-0 me-3">
                             <h5 class="modal-title" id="report-settings-heading">{{ $setup ? 'Set up this report' : 'Report settings' }}</h5>
                             @if ($setup)
-                                <div class="small text-muted mt-1" data-setup-note>Check the title and reporting period before adding sections.</div>
+                                <div class="small text-muted mt-1" data-setup-note>Check the title and reporting period. You can change them later in Report settings.</div>
                             @endif
                         </div>
                         <button type="button" class="btn-close mt-1" data-bs-dismiss="modal" aria-label="Close"></button>

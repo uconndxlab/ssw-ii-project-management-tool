@@ -54,10 +54,8 @@ it('defaults to every available row and saves only selectable families and types
         ['id' => $contractedOnly->id, 'name' => 'Session', 'group' => (string) $contractedOnly->contact_family_id],
         ['id' => $type->id, 'name' => 'Workshop', 'group' => (string) $family->id],
     ]);
-    expect($module->outlineSubtitle(['measure' => 'observed_hours', 'activity_type_ids' => [$type->id]], $context))
-        ->toBe('Observed hours · 2 rows');
-    expect($module->outlineSubtitle($module->defaultConfig($context), $context))->toBe('Completions · 4 rows');
-    expect($module->outlineSubtitle([], $context))->toBe('Completions · No rows');
+    expect($module->outlineSubtitle(['heading' => 'Workshop totals'], $context))->toBe('Workshop totals');
+    expect($module->outlineSubtitle([], $context))->toBe('Deliverable Summary');
 });
 
 it('prints types under their family in family order and always includes a ticked type\'s family', function () {
@@ -472,6 +470,9 @@ it('prints the progress, breakdown and month headers with totals only on the las
 
     expect($html)->toContain('Training &amp; visits', '50%', '2 of 4 completions<', 'contract-table', 'matrix-family', '• '.e($type->name))
         ->toContain('>May</th>', '>June</th>', '>Nov</th>', '"Prev." is progress before May 1, 2026.');
+    expect(substr_count($html, 'data-page-flow'))->toBe(1);
+    expect(substr_count($html, '<template data-page-continued>'))->toBe(1);
+    expect($html)->toMatch('/<tbody>(?:(?!<\/tbody>).)*matrix-family(?:(?!<\/tbody>).)*'.preg_quote(e($type->name), '/').'/s');
     expect(substr_count($html, '>Prev.</th>'))->toBe(1);
     expect($html)->toMatch('/>Total<\/td>\s*<td>1<\/td>\s*<td>1<\/td>/');
     expect(substr_count($html, 'Activity (continued)'))->toBe($continuations);

@@ -16,7 +16,10 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class ReportPdfRenderer
 {
-    public function __construct(private ReportModuleRegistry $modules) {}
+    public function __construct(
+        private ReportModuleRegistry $modules,
+        private ReportPageSplitter $pages,
+    ) {}
 
     /**
      * @return list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}>
@@ -26,8 +29,8 @@ class ReportPdfRenderer
         $context = ReportContext::fromReport($report, $isPdf);
         $resolved = [];
 
-        foreach ($report->blocks as $index => $block) {
-            $entry = $this->resolveBlockEntry($block, $context, $index === 0);
+        foreach ($report->blocks as $block) {
+            $entry = $this->resolveBlockEntry($block, $context);
             if ($entry === null) {
                 continue;
             }
@@ -47,30 +50,42 @@ class ReportPdfRenderer
     {
         $context = ReportContext::fromReport($report, $isPdf);
 
-        return $this->resolveBlockEntry($block, $context, $block->is($report->blocks->first()));
+        return $this->resolveBlockEntry($block, $context);
     }
 
-    public function renderHtml(Report $report, bool $isPdf = true): string
+    /**
+     * @param  array<array-key, mixed>  $pageBreaks
+     */
+    public function renderHtml(Report $report, bool $isPdf = true, array $pageBreaks = []): string
     {
+        $blocks = $this->resolveBlocks($report, $isPdf);
+
         return view('reports.pdf.document', [
             'report' => $report,
-            'blocks' => $this->resolveBlocks($report, $isPdf),
+            'blocks' => $blocks,
+            'pagedHtml' => $pageBreaks === [] ? null : $this->joinedPages($report, $blocks, $pageBreaks),
         ])->render();
     }
 
-    public function renderPdfBinary(Report $report): string
+    /**
+     * @param  array<array-key, mixed>  $pageBreaks
+     */
+    public function renderPdfBinary(Report $report, array $pageBreaks = []): string
     {
         $driver = (string) config('reports.pdf_driver', 'mpdf');
 
         return match ($driver) {
-            'mpdf' => $this->renderWithMpdf($report),
-            'gotenberg' => $this->renderWithGotenberg($report),
-            'cloudflare' => $this->renderWithCloudflare($report),
+            'mpdf' => $this->renderWithMpdf($report, $pageBreaks),
+            'gotenberg' => $this->renderWithGotenberg($report, $pageBreaks),
+            'cloudflare' => $this->renderWithCloudflare($report, $pageBreaks),
             default => throw new InvalidArgumentException("Unsupported PDF driver [{$driver}]."),
         };
     }
 
-    private function renderWithMpdf(Report $report): string
+    /**
+     * @param  array<array-key, mixed>  $pageBreaks
+     */
+    private function renderWithMpdf(Report $report, array $pageBreaks): string
     {
         $tempDir = storage_path('framework/cache/mpdf');
         File::ensureDirectoryExists($tempDir);
@@ -96,21 +111,15 @@ class ReportPdfRenderer
 
         $pages = $blocks === [] ? [null] : $blocks;
         foreach ($pages as $index => $block) {
-            $sharesPage = is_array($block) && $block['share_page'] === true;
-            if ($index === 0 || ! $sharesPage) {
-                $orientation = is_array($block) && $block['orientation'] === 'landscape' ? 'L' : 'P';
-                $mpdf->AddPage($orientation);
-                // Keep-together moves call AddPage() with no orientation, which falls back to the default.
-                $mpdf->DefOrientation = $orientation;
-                $isTitle = is_array($block) && $block['type'] === 'title_page';
-                $mpdf->SetHTMLFooter($isTitle ? '' : $footer);
+            foreach ($this->blockPages($report, $block, $index === 0, $pageBreaks) as $page) {
+                if ($page['new_sheet']) {
+                    $mpdf->AddPage($page['orientation']);
+                    // A later AddPage() with no orientation falls back to this default.
+                    $mpdf->DefOrientation = $page['orientation'];
+                    $mpdf->SetHTMLFooter($page['footer'] ? $footer : '');
+                }
+                $mpdf->WriteHTML($page['html'], HTMLParserMode::HTML_BODY);
             }
-            $sectionHtml = view('reports.pdf.section', [
-                'block' => $block,
-                'report' => $report,
-                'isFirst' => $index === 0,
-            ])->render();
-            $mpdf->WriteHTML($sectionHtml, HTMLParserMode::HTML_BODY);
         }
 
         $binary = $mpdf->OutputBinaryData();
@@ -122,13 +131,16 @@ class ReportPdfRenderer
         return $binary;
     }
 
-    private function renderWithGotenberg(Report $report): string
+    /**
+     * @param  array<array-key, mixed>  $pageBreaks
+     */
+    private function renderWithGotenberg(Report $report, array $pageBreaks): string
     {
         $url = rtrim((string) config('laravel-pdf.gotenberg.url', 'http://localhost:3000'), '/');
         $username = config('laravel-pdf.gotenberg.username');
         $password = config('laravel-pdf.gotenberg.password');
 
-        $response = Http::attach('files', $this->renderHtml($report), 'index.html')
+        $response = Http::attach('files', $this->renderHtml($report, true, $pageBreaks), 'index.html')
             ->attach('printBackground', 'true')
             ->attach('preferCssPageSize', 'true')
             ->when(
@@ -146,9 +158,12 @@ class ReportPdfRenderer
         return $binary;
     }
 
-    private function renderWithCloudflare(Report $report): string
+    /**
+     * @param  array<array-key, mixed>  $pageBreaks
+     */
+    private function renderWithCloudflare(Report $report, array $pageBreaks): string
     {
-        $encoded = Pdf::html($this->renderHtml($report))
+        $encoded = Pdf::html($this->renderHtml($report, true, $pageBreaks))
             ->driver('cloudflare')
             ->paperSize(8.5, 11, 'in')
             ->base64();
@@ -163,16 +178,80 @@ class ReportPdfRenderer
     }
 
     /**
+     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null  $block
+     * @param  array<array-key, mixed>  $pageBreaks
+     * @return list<array{html: string, new_sheet: bool, orientation: string, footer: bool}>
+     */
+    private function blockPages(Report $report, ?array $block, bool $isFirst, array $pageBreaks): array
+    {
+        $sectionHtml = view('reports.pdf.section', [
+            'block' => $block,
+            'report' => $report,
+            'isFirst' => $isFirst,
+        ])->render();
+        $sharePage = is_array($block) && $block['share_page'] === true;
+        $resolved = $this->pages->resolve(
+            is_array($block) ? $block['id'] : '',
+            $pageBreaks,
+            $this->pages->unitCount($sectionHtml),
+            $sharePage,
+        );
+        $parts = $this->pages->split($sectionHtml, $resolved['breaks']);
+        $orientation = is_array($block) && $block['orientation'] === 'landscape' ? 'L' : 'P';
+        $footer = ! (is_array($block) && $block['type'] === 'title_page');
+        $pages = [];
+
+        foreach ($parts as $pageIndex => $html) {
+            $newSheet = $pageIndex > 0 || $isFirst || $resolved['new_page'];
+            if (! $newSheet) {
+                $html = '<div class="report-shared-section">'.$html.'</div>';
+            }
+            $pages[] = [
+                'html' => $html,
+                'new_sheet' => $newSheet,
+                'orientation' => $orientation,
+                'footer' => $footer,
+            ];
+        }
+
+        return $pages;
+    }
+
+    /**
+     * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null>  $blocks
+     * @param  array<array-key, mixed>  $pageBreaks
+     */
+    private function joinedPages(Report $report, array $blocks, array $pageBreaks): string
+    {
+        $html = '';
+        $started = false;
+        $sections = $blocks === [] ? [null] : $blocks;
+
+        foreach ($sections as $index => $block) {
+            foreach ($this->blockPages($report, $block, $index === 0, $pageBreaks) as $page) {
+                $classes = ['report-page'];
+                if ($page['orientation'] === 'L') {
+                    $classes[] = 'report-page--landscape';
+                }
+                // One break per page: a separate break div plus a landscape named page could print a blank page in Chromium.
+                if ($started && $page['new_sheet']) {
+                    $classes[] = 'report-page--new';
+                }
+                $html .= '<section class="'.implode(' ', $classes).'">'.$page['html'].'</section>';
+                $started = true;
+            }
+        }
+
+        return $html;
+    }
+
+    /**
      * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null
      */
-    private function resolveBlockEntry(ReportBlock $block, ReportContext $context, bool $isFirst = false): ?array
+    private function resolveBlockEntry(ReportBlock $block, ReportContext $context): ?array
     {
         if (! $this->modules->has($block->type)) {
             return null;
-        }
-
-        if ($isFirst && $block->type !== 'title_page') {
-            $context = $context->withLeadingBanner();
         }
 
         $module = $this->modules->get($block->type);

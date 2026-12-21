@@ -4,10 +4,16 @@
         box-sizing: border-box;
     }
 
+    /* mPDF reads cell widths without padding; ReportPagePacker::cellWidth() prints them that way. */
+    td,
+    th {
+        box-sizing: content-box;
+    }
+
     & {
         color: #000E2F;
         background: #ffffff;
-        font-family: sans-serif;
+        font-family: 'DejaVu Sans Condensed', sans-serif;
         font-size: 11pt;
         line-height: 1.4;
     }

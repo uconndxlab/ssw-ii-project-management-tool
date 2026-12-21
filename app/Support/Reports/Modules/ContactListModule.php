@@ -7,15 +7,11 @@ use App\Models\Agreement;
 use App\Models\AgreementDeliverable;
 use App\Models\Organization;
 use App\Models\Program;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportPagePacker;
-use Illuminate\Database\Eloquent\Model;
 
-class ContactListModule implements ReportModule
+class ContactListModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
     public function key(): string
     {
         return 'contact_list';
@@ -34,26 +30,6 @@ class ContactListModule implements ReportModule
     public function icon(): string
     {
         return 'bi-table';
-    }
-
-    public function allowsMultiple(): bool
-    {
-        return false;
-    }
-
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
-    public function sharesPageByDefault(): bool
-    {
-        return false;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -119,18 +95,13 @@ class ContactListModule implements ReportModule
             'show_model_column' => $config['show_model_column'],
             'show_organizations' => $config['show_organizations'],
             'rows' => $rows,
-            'pages' => $this->packRows($rows, $heading, $config['show_organizations'], $showModel, $context->leadsWithBanner, $context->isLandscape()),
+            'column_widths' => $this->columnWidths($rows, $config['show_organizations'], $showModel, $context->isLandscape()),
         ];
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.contact-list';
-    }
-
-    public function editorView(): string
-    {
-        return 'reports.modules.editor.contact-list';
+        return 'contact-list';
     }
 
     private function deliverableText(Activity $activity, Agreement $agreement): string
@@ -162,27 +133,52 @@ class ContactListModule implements ReportModule
     }
 
     /**
+     * Outer column widths in millimetres, including cell padding, summing to the content width.
+     *
      * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
-     * @return list<list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>>
+     * @return array<string, float>
      */
-    private function packRows(array $rows, string $heading, bool $showOrganizations, bool $showModel, bool $leadsWithBanner, bool $landscape): array
+    private function columnWidths(array $rows, bool $showOrganizations, bool $showModel, bool $landscape): array
     {
-        $widths = $this->naturalInnerWidths($rows, $showOrganizations, $showModel, $landscape)
-            ?? $this->columnInnerWidths($showOrganizations, $showModel, $landscape);
-        $heights = [];
-        foreach ($rows as $row) {
-            $heights[] = $this->rowHeight($row, $widths, $showOrganizations, $showModel);
+        $columns = ['date', 'deliverable', 'contact'];
+        if ($showOrganizations) {
+            $columns[] = 'organizations';
+        }
+        if ($showModel) {
+            $columns[] = 'model';
         }
 
-        $chrome = ReportPagePacker::headingHeight($heading, $landscape) + $this->tableHeaderHeight();
-        [$first, $later] = ReportPagePacker::contentBudgets($chrome, $leadsWithBanner, $landscape);
+        $inner = $this->naturalInnerWidths($rows, $showOrganizations, $showModel, $landscape)
+            ?? $this->columnInnerWidths($showOrganizations, $showModel, $landscape);
+        $padding = ReportPagePacker::px(16);
+        $content = ReportPagePacker::contentWidth($landscape);
+        $innerSum = 0.0;
+        foreach ($columns as $column) {
+            $innerSum += $inner[$column];
+        }
 
-        return ReportPagePacker::chunk($rows, $heights, $first, $later);
+        $scale = $innerSum > 0.0 ? ($content - ($padding * count($columns))) / $innerSum : 1.0;
+        $widths = [];
+        $used = 0.0;
+        $last = count($columns) - 1;
+        foreach ($columns as $index => $column) {
+            if ($index === $last) {
+                $widths[$column] = round($content - $used, 2);
+
+                break;
+            }
+
+            $outer = round(($inner[$column] * $scale) + $padding, 2);
+            $widths[$column] = $outer;
+            $used += $outer;
+        }
+
+        return $widths;
     }
 
     /**
-     * The table lays out automatically, so when every column's longest cell fits across the page
-     * each column gets that width and no row wraps.
+     * Inner text widths when every column's longest cell fits across the page.
+     * Null when the columns would wrap, or when there is no text to measure.
      *
      * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
      * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}|null
@@ -205,13 +201,19 @@ class ContactListModule implements ReportModule
             }
         }
 
-        $total = 0.0;
+        $innerTotal = 0.0;
+        $outerTotal = 0.0;
         foreach ($columns as $column) {
-            $total += $widths[$column] + ReportPagePacker::px(16);
+            $innerTotal += $widths[$column];
+            $outerTotal += $widths[$column] + ReportPagePacker::px(16);
+        }
+
+        if ($innerTotal <= 0.0) {
+            return null;
         }
 
         // 5% slack on top of the already-wide character estimate: an unexpected wrap would overflow the page.
-        return $total <= ReportPagePacker::contentWidth($landscape) * 0.95 ? $widths : null;
+        return $outerTotal <= ReportPagePacker::contentWidth($landscape) * 0.95 ? $widths : null;
     }
 
     /**
@@ -230,34 +232,5 @@ class ContactListModule implements ReportModule
             'organizations' => $shared,
             'model' => $shared,
         ];
-    }
-
-    /**
-     * @param  array{date: string, deliverable: string, contact: string, organizations: string, model: string}  $row
-     * @param  array{date: float, deliverable: float, contact: float, organizations: float, model: float}  $widths
-     */
-    private function rowHeight(array $row, array $widths, bool $showOrganizations, bool $showModel): float
-    {
-        $lines = max(
-            ReportPagePacker::textLines($row['date'], $widths['date'], 10),
-            ReportPagePacker::textLines($row['deliverable'], $widths['deliverable'], 10),
-            ReportPagePacker::textLines($row['contact'], $widths['contact'], 10),
-        );
-        if ($showOrganizations) {
-            $organizations = $row['organizations'] !== '' ? $row['organizations'] : '—';
-            $lines = max($lines, ReportPagePacker::textLines($organizations, $widths['organizations'], 10));
-        }
-        if ($showModel) {
-            $model = $row['model'] !== '' ? $row['model'] : '—';
-            $lines = max($lines, ReportPagePacker::textLines($model, $widths['model'], 10));
-        }
-
-        // mPDF sets table cells at about 1.2 line height (a 1-line row measures 7.8mm); 1.25 keeps a little slack.
-        return ReportPagePacker::linesHeight($lines, 10, ReportPagePacker::px(13), 1.25);
-    }
-
-    private function tableHeaderHeight(): float
-    {
-        return ReportPagePacker::linesHeight(1, 9, ReportPagePacker::px(13), 1.25);
     }
 }

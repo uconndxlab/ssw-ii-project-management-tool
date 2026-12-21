@@ -1,8 +1,6 @@
 @php
-    $page = $page ?? 1;
-    $of = $of ?? 1;
-    $continued = $page > 1;
+    $continued = $continued ?? false;
 @endphp
-<div class="module-intro">
-    <h2 class="section-header">{{ $continued ? $heading.' (continued)' : $heading }}@if ($of > 1) <span class="section-page-count">{{ $page }} of {{ $of }}</span>@endif</h2>
+<div class="module-intro" data-keep-with-next>
+    <h2 class="section-header">{{ $heading }}{{ $continued ? ' (continued)' : '' }} <span class="section-page-count is-pending" data-page-count>00 of 00</span></h2>
 </div>

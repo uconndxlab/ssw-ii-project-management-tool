@@ -41,11 +41,6 @@
         break-before: page;
     }
 
-    .report-keep-together {
-        page-break-inside: avoid;
-        break-inside: avoid;
-    }
-
     .report-shared-section {
         margin-top: 10mm;
     }
@@ -172,6 +167,14 @@
         font-weight: normal;
     }
 
+    .section-page-count.is-pending {
+        visibility: hidden;
+    }
+
+    template[data-page-continued] {
+        display: none;
+    }
+
     .summary-line {
         width: 100%;
         border-collapse: collapse;
@@ -248,7 +251,7 @@
 
     .matrix th,
     .matrix td {
-        padding: 4px 6px;
+        padding: 4px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['matrix'] }}px;
         font-size: 8pt;
         text-align: center;
         vertical-align: middle;
@@ -327,7 +330,7 @@
 
     .report-table th,
     .report-table td {
-        padding: 6px 8px;
+        padding: 6px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['report-table'] }}px;
         vertical-align: top;
     }
 
@@ -365,7 +368,7 @@
 
     .provider-matrix th,
     .provider-matrix td {
-        padding: 4px 3px;
+        padding: 4px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['provider-matrix'] }}px;
     }
 
     .matrix .column-sublabel {
@@ -379,7 +382,7 @@
     .matrix.cert-matrix th,
     .matrix.cert-matrix td {
         font-size: 7pt;
-        padding: 3px 4px;
+        padding: 3px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['cert-matrix'] }}px;
     }
 
     .matrix .cert-unenrolled {
@@ -408,11 +411,6 @@
         margin: 0 0 3px;
     }
 
-    .report-page-chunk,
-    [data-page-break] {
-        page-break-before: always;
-    }
-
     .detail-card {
         width: 100%;
         margin: 0 0 12px;
@@ -422,7 +420,7 @@
 
     .detail-card th,
     .detail-card td {
-        padding: 6px 8px;
+        padding: 6px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['detail-card'] }}px;
         border: 0;
         border-bottom: 1px solid #E1E6ED;
         text-align: left;
