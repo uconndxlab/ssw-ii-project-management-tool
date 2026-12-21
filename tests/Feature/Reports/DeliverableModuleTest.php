@@ -144,7 +144,7 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
 
     expect($module->sanitizeConfig(['deliverable_id' => $deliverable->id, 'heading_override' => 'Coaching'], $context)['heading_override'])->toBe('');
     expect($data['page_title'])->toBe('Coaching');
-    expect($data['eyebrow'])->toBe('Foster Care · Families');
+    expect($data['context'])->toBe(['Foster Care', 'Families']);
     expect($data['heading'])->toBe('Coaching (Foster Care)');
     expect($module->outlineSubtitle([], $context))->toBe('Coaching (Foster Care)');
     expect($data['unit'])->toBe('completions');
@@ -307,7 +307,7 @@ it('counts credit from before the window in a Prev. column unless it is switched
     expect($on['grand_total'])->toBe(6.0);
     expect($off['completed'])->toBe(3.0);
     expect($off['show_previous_column'])->toBeFalse();
-    expect($html)->toContain('>Prev.</th>', '"Prev." is progress before May 1, 2026.');
+    expect($html)->toContain('>Prev.</th>', '<p class="section-meta">')->not->toContain('section-eyebrow');
 });
 
 it('leaves the deliverable page empty when none are active', function () {
@@ -346,13 +346,13 @@ it('names a deliverable from its activity type, family, and program', function (
     $empty = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create();
 
     expect($full->reportTitle())->toBe('Organization Meeting › Intake');
-    expect($full->reportEyebrow())->toBe('FOCUS · Implementation Support');
+    expect($full->reportContext())->toBe(['FOCUS', 'Implementation Support']);
     expect($full->reportLabel())->toBe('Organization Meeting › Intake (FOCUS)');
     expect($familyOnly->reportTitle())->toBe('Implementation Support');
-    expect($familyOnly->reportEyebrow())->toBe('FOCUS');
+    expect($familyOnly->reportContext())->toBe(['FOCUS']);
     expect($familyOnly->reportLabel())->toBe('Implementation Support (FOCUS)');
     expect($empty->reportTitle())->toBe('Deliverable');
-    expect($empty->reportEyebrow())->toBeNull();
+    expect($empty->reportContext())->toBe([]);
     expect($empty->reportLabel())->toBe('Deliverable');
 });
 

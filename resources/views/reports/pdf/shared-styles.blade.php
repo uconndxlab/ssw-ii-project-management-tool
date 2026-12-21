@@ -54,17 +54,15 @@
         font-weight: 600;
     }
 
-    .section-eyebrow {
-        margin: 0 0 2px;
+    .section-meta {
+        margin: 2px 0 0;
         color: #5D6675;
-        font-size: 9pt;
+        font-size: 9.5pt;
     }
 
-    .section-subtitle {
-        margin-top: 2px;
-        color: #5D6675;
-        font-size: 10pt;
-        font-weight: 400;
+    /* Spacing is &nbsp; in the markup: mPDF ignores padding on inline spans. */
+    .section-meta__sep {
+        color: #AAB1BC;
     }
 
     .cover-spacer {
@@ -149,13 +147,14 @@
     }
 
     .module-intro {
-        margin: 0 0 14px;
-        padding: 0 0 8px;
+        margin: 0 0 10px;
+        padding: 0 0 5px;
         border-bottom: 1px solid #E1E6ED;
     }
 
     .module-intro .section-header {
-        margin: 6px 0 0;
+        margin: 0;
+        line-height: 1.15;
         padding: 0;
         border-bottom: 0;
     }
@@ -358,7 +357,7 @@
     }
 
     .matrix-gap td {
-        height: 6pt;
+        height: 14pt;
         padding: 0;
         border: 0;
         background: #ffffff;

@@ -469,7 +469,7 @@ it('prints the progress, breakdown and month headers with totals only on the las
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
 
     expect($html)->toContain('Training &amp; visits', '50%', '2 of 4 completions<', 'contract-table', 'matrix-family', '• '.e($type->name))
-        ->toContain('>May</th>', '>June</th>', '>Nov</th>', '"Prev." is progress before May 1, 2026.');
+        ->toContain('>May</th>', '>June</th>', '>Nov</th>');
     expect(substr_count($html, 'data-page-flow'))->toBe(1);
     expect(substr_count($html, '<template data-page-continued>'))->toBe(1);
     expect($html)->toMatch('/<tbody>(?:(?!<\/tbody>).)*matrix-family(?:(?!<\/tbody>).)*'.preg_quote(e($type->name), '/').'/s');

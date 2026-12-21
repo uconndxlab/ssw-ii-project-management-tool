@@ -31,15 +31,7 @@
 @endphp
 
 <div class="report-flow" data-page-flow>
-    <div class="module-intro" data-keep-with-next>
-        @if (filled($data['eyebrow'] ?? null))
-            <p class="section-eyebrow">{{ $data['eyebrow'] }}</p>
-        @endif
-        <h2 class="section-header">{{ $data['page_title'] }} <span class="section-page-count is-pending" data-page-count>00 of 00</span></h2>
-        @if ($data['period_label'] !== '')
-            <p class="section-subtitle">{{ $data['period_label'] }}</p>
-        @endif
-    </div>
+    @include('reports.modules.print.partials.section-heading', ['heading' => $data['page_title'], 'meta' => [...$data['context'], $data['period_label']]])
 
     @if ($data['deliverable'] === null)
         <p class="placeholder-note">No active deliverable is available for this agreement.</p>
@@ -160,9 +152,6 @@
                     </tbody>
                 </table>
             @endforeach
-            @if ($data['show_previous_column'])
-                <p class="matrix-note">"Prev." is progress before {{ $data['window_start_label'] }}.</p>
-            @endif
         @endif
     @endif
 

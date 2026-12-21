@@ -52,12 +52,7 @@
 @endphp
 
 <div class="report-flow" data-page-flow>
-    <div class="module-intro" data-keep-with-next>
-        <h2 class="section-header">{{ $data['page_title'] }} <span class="section-page-count is-pending" data-page-count>00 of 00</span></h2>
-        @if ($data['period_label'] !== '')
-            <p class="section-subtitle">{{ $data['period_label'] }}</p>
-        @endif
-    </div>
+    @include('reports.modules.print.partials.section-heading', ['heading' => $data['page_title'], 'meta' => [$data['period_label']]])
 
     @if ($data['contracted'] !== null)
         <table class="summary-line" data-keep-with-next>
@@ -195,9 +190,6 @@
                 @endforeach
             </table>
         @endforeach
-        @if ($data['show_previous_column'])
-            <p class="matrix-note">"Prev." is progress before {{ $data['window_start_label'] }}.</p>
-        @endif
         @if ($data['has_uncontracted_rows'])
             <p class="matrix-note">Rows marked N/A have no contract and aren't counted in the total.</p>
         @endif

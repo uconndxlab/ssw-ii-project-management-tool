@@ -163,7 +163,6 @@ class CustomDeliverableModule extends BaseReportModule
             'show_previous' => $config['show_previous'],
             'show_previous_column' => $config['show_previous'] && array_sum(array_column($rows, 'previous')) > 0,
             'previous_total' => $totals['previous'],
-            'window_start_label' => $from?->format('M j, Y'),
             'has_uncontracted_rows' => count($topLevel) !== count($counted),
             'completed' => $completed,
             'contracted' => $contracted,

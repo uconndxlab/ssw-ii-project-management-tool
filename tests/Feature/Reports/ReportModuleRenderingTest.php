@@ -72,7 +72,7 @@ it('renders the title page, deliverable and grouped bullet modules to html and a
     expect($html)->toContain('Harbor Agreement')
         ->toContain('Technical Assistance &amp; Training Report')
         ->toContain('Riley Staff')
-        ->toContain('Harbor Program · Families')
+        ->toContain('Harbor Program<span class="section-meta__sep">&nbsp;&nbsp;|&nbsp;&nbsp;</span>Families<span class="section-meta__sep">')
         ->toContain('2 of 4 completions<')
         ->toContain('50%')
         ->toContain('Families are engaged')

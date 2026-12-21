@@ -115,7 +115,7 @@ class DeliverablePageModule extends BaseReportModule
             'deliverable' => null,
             'heading' => $fallbackTitle,
             'page_title' => $fallbackTitle,
-            'eyebrow' => null,
+            'context' => [],
             'period_label' => $this->rangeLabel($from, $to),
             'unit' => null,
             'unit_label' => null,
@@ -128,7 +128,6 @@ class DeliverablePageModule extends BaseReportModule
             'grand_total' => 0.0,
             'previous_total' => 0.0,
             'show_previous_column' => false,
-            'window_start_label' => $from?->format('M j, Y'),
             'show_breakdown_rows' => $config['show_breakdown_rows'],
             'agreement_window_hint' => $this->agreementWindowHint($agreement),
         ];
@@ -207,7 +206,7 @@ class DeliverablePageModule extends BaseReportModule
             'deliverable' => $this->deliverableOption($selected),
             'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportLabel(),
             'page_title' => $pageTitle,
-            'eyebrow' => $selected->reportEyebrow(),
+            'context' => $selected->reportContext(),
             'period_label' => $this->rangeLabel($from, $to),
             'unit' => $unit,
             'unit_label' => $this->unitLabel($unit),
@@ -220,7 +219,6 @@ class DeliverablePageModule extends BaseReportModule
             'grand_total' => $grand,
             'previous_total' => $previousTotal,
             'show_previous_column' => $config['show_previous'] && $previousTotal > 0,
-            'window_start_label' => $from?->format('M j, Y'),
             'show_breakdown_rows' => $config['show_breakdown_rows'],
             'agreement_window_hint' => $this->agreementWindowHint($agreement),
         ];

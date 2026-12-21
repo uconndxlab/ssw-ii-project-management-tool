@@ -40,7 +40,12 @@ class AgreementDeliverable extends Model
         return is_string($family) && $family !== '' ? $family : 'Deliverable';
     }
 
-    public function reportEyebrow(): ?string
+    /**
+     * Program and activity family, shown in the report section's meta line.
+     *
+     * @return list<string>
+     */
+    public function reportContext(): array
     {
         $this->loadMissing(['program', 'activityType', 'contactFamily']);
 
@@ -57,7 +62,7 @@ class AgreementDeliverable extends Model
             }
         }
 
-        return $parts === [] ? null : implode(' · ', $parts);
+        return $parts;
     }
 
     public function reportLabel(): string
