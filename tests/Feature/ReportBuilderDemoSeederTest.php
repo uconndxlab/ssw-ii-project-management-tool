@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\Storage;
 
 it('preserves existing work and reuses the two demo drafts and their immutable export', function () {
     $disk = Storage::fake();
-    config(['reports.pdf_driver' => 'mpdf']);
     $actor = User::factory()->systemAdmin()->create(['email' => 'admin@example.com']);
     $existing = Agreement::factory()->create();
     $activity = Activity::factory()->for($actor)->hasAttached($existing)->create();
@@ -71,7 +70,6 @@ it('preserves existing work and reuses the two demo drafts and their immutable e
 
 it('renders every module from real demo evidence into a portrait PDF', function () {
     Storage::fake();
-    config(['reports.pdf_driver' => 'mpdf']);
     $this->seed(ReportBuilderDemoSeeder::class);
 
     $report = Report::where('title', 'West Virginia Wraparound & FOCUS — 2026 Sample Report')->sole();

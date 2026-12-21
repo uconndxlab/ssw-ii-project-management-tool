@@ -26,6 +26,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\Factory as ViewFactory;
 use Illuminate\View\View;
+use Mpdf\MpdfException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AgreementReportBuilderController extends Controller
@@ -424,11 +426,17 @@ class AgreementReportBuilderController extends Controller
             'page_breaks' => ['nullable', 'string', 'max:65536'],
         ]);
 
-        return $this->attachment($this->exports->export(
-            $report,
-            $this->actor(),
-            $this->decodedPageBreaks($validated['page_breaks'] ?? null),
-        ));
+        try {
+            return $this->attachment($this->exports->export(
+                $report,
+                $this->actor(),
+                $this->decodedPageBreaks($validated['page_breaks'] ?? null),
+            ));
+        } catch (MpdfException|RuntimeException $exception) {
+            report($exception);
+
+            return $this->invalid($request, 'export', "The PDF couldn't be created. Try exporting again.");
+        }
     }
 
     public function downloadExport(Agreement $agreement, ReportRequest $reportRequest): StreamedResponse

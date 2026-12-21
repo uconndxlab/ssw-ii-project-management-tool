@@ -32,15 +32,6 @@
         font-size: 10pt;
     }
 
-    .report-page--landscape {
-        page: landscape;
-    }
-
-    .report-page--new {
-        page-break-before: always;
-        break-before: page;
-    }
-
     .report-shared-section {
         margin-top: 10mm;
     }

@@ -12,6 +12,9 @@ use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportModuleRegistry;
 use App\Support\Reports\ReportPdfRenderer;
 use Illuminate\Support\ViewErrorBag;
+use setasign\Fpdi\PdfParser\PdfParser;
+use setasign\Fpdi\PdfParser\StreamReader;
+use setasign\Fpdi\PdfReader\PdfReader;
 
 beforeEach(function () {
     view()->share('errors', new ViewErrorBag);
@@ -82,21 +85,22 @@ it('renders the title page, deliverable and grouped bullet modules to html and a
         ->not->toContain('bullet-pair')
         ->not->toContain('<header class="report-banner">');
 
-    $pages = preg_split('/class="report-page/', $html) ?: [];
+    expect($binary)->toStartWith('%PDF');
+
+    // mPDF writes text as UTF-16BE, so search each page's content stream for the encoded strings.
+    $pdf = new PdfReader(new PdfParser(StreamReader::createByString($binary)));
+    $strengths = mb_convert_encoding('Families are engaged', 'UTF-16BE', 'UTF-8');
+    $actions = mb_convert_encoding('Schedule the next visit', 'UTF-16BE', 'UTF-8');
     $strengthsPage = null;
     $actionPage = null;
-    foreach ($pages as $page) {
-        if (str_contains($page, 'Families are engaged')) {
-            $strengthsPage = $page;
-        }
-        if (str_contains($page, 'Schedule the next visit')) {
-            $actionPage = $page;
-        }
+    for ($number = 1; $number <= $pdf->getPageCount(); $number++) {
+        $stream = $pdf->getPage($number)->getContentStream();
+        $strengthsPage ??= str_contains($stream, $strengths) ? $number : null;
+        $actionPage ??= str_contains($stream, $actions) ? $number : null;
     }
 
-    expect($strengthsPage)->not->toBeNull()->not->toContain('Schedule the next visit');
-    expect($actionPage)->not->toBeNull()->not->toContain('Families are engaged');
-    expect($binary)->toStartWith('%PDF');
+    expect($strengthsPage)->not->toBeNull();
+    expect($actionPage)->not->toBeNull()->not->toBe($strengthsPage);
 });
 
 it('keeps the report banner when the first page is not a title page', function () {

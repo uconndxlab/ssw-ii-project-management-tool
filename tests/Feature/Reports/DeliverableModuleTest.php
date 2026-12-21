@@ -61,6 +61,14 @@ it('stops the month axis at the maximum and marks it truncated', function () {
     expect($axis['months'][23]['key'])->toBe('2021-12');
 });
 
+it('includes thirty-six months by default without truncating', function () {
+    $axis = MonthAxis::build(Carbon::parse('2024-01-01'), Carbon::parse('2026-12-31'));
+
+    expect($axis['truncated'])->toBeFalse();
+    expect($axis['months'])->toHaveCount(36);
+    expect($axis['months'][35]['key'])->toBe('2026-12');
+});
+
 it('stores only deliverable dates that override the default window', function () {
     $agreement = Agreement::factory()->create([
         'start_date' => '2026-01-01',
@@ -77,6 +85,33 @@ it('stores only deliverable dates that override the default window', function ()
         ->and($defaults['window_end'])->toBe('');
     expect($custom['window_start'])->toBe('2026-05-12')
         ->and($custom['window_end'])->toBe('2026-06-30');
+});
+
+it('includes credited activity in the latest month when the period is longer than twenty-four months', function () {
+    $agreement = Agreement::factory()->create([
+        'start_date' => '2024-01-01',
+        'end_date' => '2026-06-30',
+    ]);
+    $deliverable = AgreementDeliverable::factory()->for($agreement)->completionByContact()->create([
+        'target_quantity' => 10,
+    ]);
+    $report = reportForAgreement($agreement, [
+        'period_start' => '2024-01-01',
+        'period_end' => '2026-06-30',
+    ]);
+    reportContribution($agreement, $deliverable, Activity::factory()->hasAttached($agreement)->create([
+        'engagement_date' => '2026-06-15',
+    ]), ['credited_units' => 2.5]);
+    $module = app(ReportModuleRegistry::class)->get('deliverable');
+    $data = $module->resolveData([
+        'deliverable_id' => $deliverable->id,
+        'show_previous' => '0',
+    ], ReportContext::fromReport($report));
+
+    expect($data['axis']['truncated'])->toBeFalse();
+    expect(collect($data['axis']['months'])->pluck('key')->last())->toBe('2026-06');
+    expect($data['monthly_totals']['2026-06'])->toBe(2.5);
+    expect($data['completed'])->toBe(2.5);
 });
 
 it('totals a deliverable by month and leaves out excluded contributions', function () {

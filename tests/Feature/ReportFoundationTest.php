@@ -16,9 +16,7 @@ use App\Support\Reports\ReportExportService;
 use App\Support\Reports\ReportModuleRegistry;
 use App\Support\Reports\ReportPageLayout;
 use App\Support\Reports\ReportPdfRenderer;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use InvalidArgumentException;
@@ -26,7 +24,6 @@ use LogicException;
 use setasign\Fpdi\PdfParser\PdfParser;
 use setasign\Fpdi\PdfParser\StreamReader;
 use setasign\Fpdi\PdfReader\PdfReader;
-use Spatie\LaravelPdf\Facades\Pdf;
 use Tests\Support\FoundationReportModule;
 
 beforeEach(function () {
@@ -305,7 +302,7 @@ it('resolves registered blocks and marks pdf rendering', function () {
     expect($forScreen[0]['data']['pdf'])->toBeFalse();
 });
 
-it('escapes report text and lays out landscape pages', function () {
+it('escapes report text and skips unknown sections', function () {
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', moduleOrientation: 'landscape'));
     $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
         'title' => "<script>alert('xss')</script>",
@@ -317,7 +314,7 @@ it('escapes report text and lays out landscape pages', function () {
 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
 
-    expect($html)->toContain('&lt;script&gt;')->toContain('report-page--landscape');
+    expect($html)->toContain('&lt;script&gt;');
     expect($html)->not->toContain('<script>')->not->toContain('GHOST-MARKER');
 });
 
@@ -500,7 +497,7 @@ it('keeps a shared landscape section on landscape paper', function () {
     expect($pdf->getPage(2)->getContentStream())->toContain(mb_convert_encoding('Measured line of section body for the page break.', 'UTF-16BE', 'UTF-8'));
 });
 
-it('starts a new html page before a section that does not share', function () {
+it('wraps only a section that shares the previous page', function () {
     app(ReportModuleRegistry::class)->register(new FoundationReportModule('summary', sharesPage: true));
     $shared = Report::factory()->forAgreement(Agreement::factory()->create())->create();
     $shared->blocks()->createMany([
@@ -517,51 +514,9 @@ it('starts a new html page before a section that does not share', function () {
     $sharedHtml = $renderer->renderHtml($shared);
     $separateHtml = $renderer->renderHtml($separate);
 
-    expect($sharedHtml)->not->toContain('class="report-page report-page--new"')
-        ->toContain('<div class="report-shared-section">')
+    expect($sharedHtml)->toContain('<div class="report-shared-section">')
         ->not->toContain('report-keep-together');
-    expect($separateHtml)->toContain('class="report-page report-page--new"');
-    expect($separateHtml)->not->toContain('report-page--break');
-});
-
-it('renders a pdf through the cloudflare driver with letter paper size for css page size support', function () {
-    Pdf::fake();
-    config(['reports.pdf_driver' => 'cloudflare']);
-    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
-        'title' => 'Driver check',
-    ]);
-
-    $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
-
-    expect($binary)->toStartWith('%PDF');
-    Pdf::assertSee('Driver check');
-});
-
-it('renders a pdf through gotenberg with preferCssPageSize enabled', function () {
-    Http::fake([
-        '*/forms/chromium/convert/html' => Http::response('%PDF-1.4 fake', 200),
-    ]);
-    config(['reports.pdf_driver' => 'gotenberg', 'laravel-pdf.gotenberg.url' => 'http://gotenberg.test:3000']);
-    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create([
-        'title' => 'Gotenberg check',
-    ]);
-
-    $binary = app(ReportPdfRenderer::class)->renderPdfBinary($report);
-
-    expect($binary)->toStartWith('%PDF');
-    Http::assertSent(function (Request $request): bool {
-        return $request->url() === 'http://gotenberg.test:3000/forms/chromium/convert/html'
-            && str_contains($request->body(), 'name="preferCssPageSize"')
-            && str_contains($request->body(), 'Gotenberg check');
-    });
-});
-
-it('rejects an unknown pdf driver', function () {
-    config(['reports.pdf_driver' => 'nope']);
-    $report = Report::factory()->forAgreement(Agreement::factory()->create())->create();
-
-    expect(fn () => app(ReportPdfRenderer::class)->renderPdfBinary($report))
-        ->toThrow(InvalidArgumentException::class);
+    expect($separateHtml)->not->toContain('report-shared-section');
 });
 
 it('stores an immutable pdf snapshot that survives the draft', function () {

@@ -10,8 +10,11 @@ use App\Models\ContactFamily;
 use App\Models\Report;
 use App\Models\ReportBlock;
 use App\Models\ReportRequest;
+use App\Support\Reports\ReportPdfRenderer;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Storage;
+use Mockery\MockInterface;
+use Mpdf\MpdfException;
 
 beforeEach(function () {
     $this->agreement = Agreement::factory()->create([
@@ -768,6 +771,21 @@ it('refuses to export an empty draft', function () {
         ->assertJsonValidationErrors(['blocks' => 'Add at least one section before exporting.']);
 
     expect(ReportRequest::query()->count())->toBe(0);
+});
+
+it('shows a friendly error when the pdf cannot be created', function () {
+    Storage::fake();
+    $this->partialMock(ReportPdfRenderer::class, function (MockInterface $renderer): void {
+        $renderer->shouldReceive('renderPdfBinary')->andThrow(new MpdfException('Unable to render'));
+    });
+    $countBefore = ReportRequest::query()->count();
+
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.export', [$this->agreement, $this->report]))
+        ->assertRedirect()
+        ->assertSessionHas('error', "The PDF couldn't be created. Try exporting again.");
+
+    expect(ReportRequest::query()->count())->toBe($countBefore);
 });
 
 it('exports a pdf when the preview sends page breaks', function () {

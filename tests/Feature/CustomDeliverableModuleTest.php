@@ -393,12 +393,12 @@ it('counts progress across the whole window when the month axis is truncated', f
     $agreement = Agreement::factory()->create();
     $family = ContactFamily::factory()->create();
     $type = ActivityType::factory()->for($family)->create();
-    $activity = Activity::factory()->for($type)->hasAttached($agreement)->create(['engagement_date' => '2026-01-15', 'completion_count' => 10]);
+    $activity = Activity::factory()->for($type)->hasAttached($agreement)->create(['engagement_date' => '2034-01-15', 'completion_count' => 10]);
     $target = AgreementDeliverable::factory()->for($agreement)->for($family)->completionByContact()->create(['target_quantity' => 10]);
     customDeliverableCredit($target, $activity, ['credited_units' => 10]);
     $context = ReportContext::fromReport(Report::factory()->forAgreement($agreement)->create([
         'period_start' => '2024-01-01',
-        'period_end' => '2026-01-31',
+        'period_end' => '2034-01-31',
     ]));
 
     $data = customDeliverableData($agreement, context: $context);
@@ -471,7 +471,6 @@ it('prints the progress, breakdown and month headers with totals only on the las
     expect($html)->toContain('Training &amp; visits', '50%', '2 of 4 completions<', 'contract-table', 'matrix-family', '• '.e($type->name))
         ->toContain('>May</th>', '>June</th>', '>Nov</th>');
     expect(substr_count($html, 'data-page-flow'))->toBe(1);
-    expect(substr_count($html, '<template data-page-continued>'))->toBe(1);
     expect($html)->toMatch('/<tbody>(?:(?!<\/tbody>).)*matrix-family(?:(?!<\/tbody>).)*'.preg_quote(e($type->name), '/').'/s');
     expect(substr_count($html, '>Prev.</th>'))->toBe(1);
     expect($html)->toMatch('/>Total<\/td>\s*<td>1<\/td>\s*<td>1<\/td>/');
