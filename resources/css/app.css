@@ -405,8 +405,9 @@ main {
         min-height: 0;
     }
 
-    .app-main:has(> .container > [data-index-table]) > .container > *,
-    .app-main:has([data-section]:not([hidden]) > [data-index-table]) > .container > * {
+    /* No :has() here: with `> *` it makes the browser restyle the whole page on every DOM change (the report canvas
+       froze on it). flex-shrink does nothing outside the flex containers above. */
+    :where(.app-main > .container) > * {
         flex-shrink: 0;
     }
 
@@ -4888,6 +4889,8 @@ a.app-row-link:focus-visible::after {
     /* --report-center-shift (from JS) moves the sheet toward the window's center: positive right, negative left. */
     padding: 1rem calc(24px + max(0px, -1 * var(--report-center-shift, 0px))) 4rem calc(24px + max(0px, var(--report-center-shift, 0px)));
     overflow-x: auto;
+    /* canvas.js holds the scroll position itself while it swaps pages. */
+    overflow-anchor: none;
     background: var(--app-page-bg);
 }
 

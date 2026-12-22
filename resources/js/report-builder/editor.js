@@ -1,6 +1,6 @@
 import { initializeInlineStringList } from '../inline-string-list.js';
 import { disposeTooltips, initTooltips } from '../tooltips.js';
-import { bindScrollRegion, cancelJump, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
+import { bindScrollRegion, cancelJump, finishPagination, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
 import { highlight, outlineIds, outlineItems } from './outline.js';
 import { editorUrl, markSaved, request, setStatus, showConflict } from './request.js';
 import { cancelAutosaveTimer, discardPending, state } from './state.js';
@@ -796,12 +796,14 @@ export function initEditor({ applyFragments }) {
                 event.preventDefault();
                 flushPending().then((saved) => {
                     if (saved) {
+                        finishPagination();
                         form.submit();
                     }
                     releaseExport();
                 });
                 return;
             }
+            finishPagination();
             releaseExport();
         }
     });

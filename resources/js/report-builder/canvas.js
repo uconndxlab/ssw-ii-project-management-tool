@@ -4,6 +4,10 @@ import { state } from './state.js';
 const geometry = readPageGeometry();
 const pageSafetyMm = 2;
 let paginationGeneration = 0;
+const paginationSliceMs = 40;
+// One per section, in report order. `fresh` is the section as the server sent it and `element` is what the canvas shows
+// (detached when the section sits wholly on the page before it). `before` is the section it followed at its last layout.
+let records = [];
 const motion = state.shell && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 const paperGutter = 24;
 // Section labels sit in a left gutter (matches .has-side-labels padding) unless the canvas is phone-narrow.
@@ -595,39 +599,214 @@ async function warmReportFont() {
     await Promise.all(pending.map((job) => Promise.resolve(job).catch(() => {})));
 }
 
-// Pages are filled by appending real nodes and reading scrollHeight, so wrapping, repeated headers and margins are measured.
-async function paginateCanvas(generation) {
+function readRecords(container) {
+    return [...container.children].filter((child) => child.matches('.report-sheet[data-canvas-block]')).map((section, index, sections) => {
+        const number = section.querySelector(':scope > [data-paper-label] > span');
+        const label = number?.textContent ?? '';
+        // The label carries the section's number, which can change without changing its pages.
+        number?.replaceChildren();
+        const key = section.outerHTML;
+        number?.append(label);
+
+        return {
+            id: section.dataset.canvasBlock,
+            key,
+            label,
+            share: section.hasAttribute('data-share-page'),
+            before: sections[index - 1]?.dataset.canvasBlock ?? null,
+            element: section,
+            fresh: section,
+            result: null,
+            dirty: true,
+        };
+    });
+}
+
+function sharedRegion(id) {
+    return state.canvasRoot.querySelector(`.report-shared-region[data-canvas-block="${CSS.escape(id)}"]`);
+}
+
+function sharedLabel(id) {
+    return state.canvasRoot.querySelector(`.report-paper-label--shared[data-label-for="${CSS.escape(id)}"]`);
+}
+
+function dropShared(id) {
+    sharedRegion(id)?.remove();
+    sharedLabel(id)?.remove();
+}
+
+// Matches the new HTML to the sections on screen; an outdated one stays visible until its new pages are ready.
+function reconcileCanvas(html) {
     const root = state.canvasRoot;
-    if (!(root instanceof HTMLElement) || generation !== paginationGeneration) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const next = readRecords(template.content);
+    if (next.length === 0 || records.length === 0) {
+        root.replaceChildren(template.content);
+        root.querySelectorAll('[data-add-menu]').forEach(bindScrollRegion);
+        records = next;
         return;
     }
 
-    await warmReportFont();
-    if (generation !== paginationGeneration || state.canvasRoot !== root) {
-        return;
+    const known = new Map(records.map((record) => [record.id, record]));
+    records = next.map((record) => {
+        const old = known.get(record.id);
+        if (!old) {
+            return record;
+        }
+        known.delete(record.id);
+        const same = old.key === record.key;
+
+        return {
+            ...record,
+            element: old.element,
+            result: same ? old.result : null,
+            dirty: !same || old.dirty || (record.share && record.before !== old.before),
+        };
+    });
+    known.forEach((record) => {
+        dropShared(record.id);
+        record.element.remove();
+    });
+
+    let cursor = root.firstElementChild;
+    records.forEach((record) => {
+        if (!root.contains(record.element)) {
+            if (sharedRegion(record.id)) {
+                return;
+            }
+            // New, or the page it was sharing is gone: show the plain section until it is laid out.
+            Object.assign(record, { element: record.fresh, result: null, dirty: true });
+        }
+        if (cursor === record.element) {
+            cursor = cursor.nextElementSibling;
+        } else {
+            root.insertBefore(record.element, cursor);
+        }
+    });
+    records.forEach((record) => {
+        [record.element.querySelector(':scope > [data-paper-label]'), sharedLabel(record.id)].forEach((label) => {
+            label?.querySelector('span')?.replaceChildren(record.label);
+        });
+    });
+}
+
+function layoutRecord(index) {
+    const root = state.canvasRoot;
+    const record = records[index];
+    const { element: old, fresh } = record;
+    dropShared(record.id);
+    if (fresh !== old) {
+        const previous = records.slice(0, index).findLast((item) => root.contains(item.element));
+        if (previous) {
+            previous.element.after(fresh);
+        } else {
+            root.prepend(fresh);
+        }
     }
+
+    const host = record.share ? previousPageSheet(root, fresh.querySelector(':scope > .report-paper-sheet')) : null;
+    // Later sections still on the host page from the last layout would make it look fuller than it is.
+    host?.querySelectorAll('.report-shared-region').forEach((region) => {
+        const later = records.findIndex((item) => item.id === region.dataset.canvasBlock);
+        if (later > index) {
+            dropShared(records[later].id);
+            records[later].dirty = true;
+        }
+    });
 
     // Measure at zoom 1: text wraps differently at fractional zoom, and the PDF must get the same breaks at any window size.
-    root.style.setProperty('--report-paper-zoom', '1');
-    const breaks = {};
-    root.querySelectorAll('.report-sheet[data-canvas-block]').forEach((section) => {
-        paginateSection(root, section, breaks);
-    });
-    updatePaperZoom();
+    const measured = [fresh, host?.closest('.report-sheet')].filter(Boolean);
+    measured.forEach((section) => section.style.setProperty('--report-paper-zoom', '1'));
+    const result = paginateSection(root, fresh);
+    measured.forEach((section) => section.style.removeProperty('--report-paper-zoom'));
 
-    numberPages(root);
-    writePageBreaks(breaks);
+    record.dirty = false;
+    // Same content, still starting its own page: nothing after it can have moved, so keep the pages already there.
+    if (fresh !== old && result.new_page && JSON.stringify(result) === JSON.stringify(record.result)) {
+        fresh.remove();
+        return;
+    }
+    if (fresh !== old) {
+        old.remove();
+    }
+    record.element = fresh;
+    record.result = result;
+    if (records[index + 1]?.share) {
+        records[index + 1].dirty = true;
+    }
+}
+
+// The next section to lay out: on screen first, but never ahead of an earlier one it may share a page with.
+function nextDirty() {
+    const [top, bottom] = visibleBand();
+    let first = -1;
+    let start = -1;
+    for (const [index, record] of records.entries()) {
+        if (!record.share) {
+            start = -1;
+        }
+        if (!record.dirty) {
+            continue;
+        }
+        start = start < 0 ? index : start;
+        first = first < 0 ? index : first;
+        const box = (sharedRegion(record.id) ?? record.element).getBoundingClientRect();
+        if (box.height > 0 && box.bottom > top && box.top < bottom) {
+            return start;
+        }
+    }
+
+    return first;
+}
+
+// Lays out changed sections for about `budget` ms; returns whether any are left.
+function layoutDirty(budget) {
+    const started = performance.now();
+    while (performance.now() - started < budget) {
+        const index = nextDirty();
+        if (index < 0) {
+            return false;
+        }
+        layoutRecord(index);
+    }
+
+    return records.some((record) => record.dirty);
+}
+
+// Keeps the open section, or else the one at the top of the view, where it is while the sections around it change height.
+function holdScroll(change) {
+    const root = state.canvasRoot;
+    const [top, bottom] = visibleBand();
+    const visible = [...root.querySelectorAll('[data-canvas-block]')].filter((block) => {
+        const box = block.getBoundingClientRect();
+        return box.bottom > top && box.top < bottom;
+    });
+    const anchor = visible.find((block) => block.dataset.canvasBlock === state.currentBlockId) ?? visible[0];
+    const before = anchor?.getBoundingClientRect().top;
+    change();
+    const after = anchor && root.querySelector(`[data-canvas-block="${CSS.escape(anchor.dataset.canvasBlock)}"]`);
+    const shift = after ? after.getBoundingClientRect().top - before : 0;
+    // Even an unchanged scrollTop cancels a smooth scroll in progress.
+    if (Math.abs(shift) >= 1) {
+        (desktop.matches ? root : document.scrollingElement).scrollTop += shift;
+    }
+}
+
+function finishCanvas() {
+    updatePaperZoom();
+    numberPages(state.canvasRoot);
+    writePageBreaks(Object.fromEntries(records.map((record) => [record.id, record.result])));
     placeSharedLabels();
     restoreActiveBlock();
 }
 
-function paginateSection(root, section, breaks) {
-    const id = section.dataset.canvasBlock || '';
+// Pages are filled by appending real nodes and reading scrollHeight, so wrapping, repeated headers and margins are measured.
+function paginateSection(root, section) {
     const origin = section.querySelector(':scope > .report-paper-sheet');
     const flow = origin?.querySelector('[data-page-flow]');
     if (!(origin instanceof HTMLElement) || section.dataset.blockType === 'title_page' || !(flow instanceof HTMLElement)) {
-        breaks[id] = { new_page: true, breaks: [] };
-        return;
+        return { new_page: true, breaks: [] };
     }
 
     const previous = section.hasAttribute('data-share-page') ? previousPageSheet(root, origin) : null;
@@ -635,7 +814,7 @@ function paginateSection(root, section, breaks) {
     // The count span is measured as "00 of 00" (equal-width digits), so filling it in never overflows a page.
     fillPageCounts(releaseEmptyOrigin(section, origin, outcome.pages));
 
-    breaks[id] = {
+    return {
         new_page: outcome.newPage,
         breaks: [...new Set(outcome.breaks)].sort((left, right) => left - right),
     };
@@ -1237,12 +1416,8 @@ export function updateCanvas(payload) {
     }
 
     if (state.canvasRoot && typeof payload.canvas_html === 'string') {
-        const top = state.canvasRoot.scrollTop;
-        const generation = ++paginationGeneration;
-        state.canvasRoot.innerHTML = payload.canvas_html;
-        state.canvasRoot.querySelectorAll('[data-add-menu]').forEach(bindScrollRegion);
-        updatePaperZoom();
-        finishPagination(generation, top);
+        holdScroll(() => reconcileCanvas(payload.canvas_html));
+        paginatePending();
     } else if (state.titleEl && typeof payload.title === 'string') {
         const title = state.titleEl.textContent.trim() || 'Agreement report';
         state.canvasRoot?.querySelectorAll('[data-page-footer] > span:first-child').forEach((node) => {
@@ -1265,26 +1440,44 @@ export function initCanvas() {
     bindZoomControls();
     bindPageControls();
     bindPaperZoom();
-    const generation = ++paginationGeneration;
-    finishPagination(generation, state.canvasRoot?.scrollTop ?? 0);
+    if (state.canvasRoot instanceof HTMLElement) {
+        records = readRecords(state.canvasRoot);
+        paginatePending();
+    }
 }
 
-function finishPagination(generation, scrollTop) {
-    paginateCanvas(generation).then(() => {
-        if (generation !== paginationGeneration || !(state.canvasRoot instanceof HTMLElement)) {
-            return;
+async function paginatePending() {
+    const generation = ++paginationGeneration;
+    await warmReportFont();
+    let pending = true;
+    while (pending && generation === paginationGeneration) {
+        holdScroll(() => {
+            pending = layoutDirty(paginationSliceMs);
+            if (!pending) {
+                finishCanvas();
+            }
+        });
+        if (pending) {
+            await new Promise((resolve) => setTimeout(resolve));
         }
-        // Restore after pagination: the unsplit canvas is shorter and would clamp the scroll position.
-        // A jump requested meanwhile (restoring the open section after a reload) wins over the old position.
-        if (state.scrollTarget) {
-            scrollToBlock(state.scrollTarget);
-        } else {
-            state.canvasRoot.scrollTop = scrollTop;
-        }
-        syncVerticalEdges(state.canvasRoot, state.canvasRoot);
-        bindScrollSpy();
-        queuePageSync();
-    }).catch((error) => {
-        console.error(error);
-    });
+    }
+    if (generation !== paginationGeneration) {
+        return;
+    }
+
+    // A jump requested meanwhile (restoring the open section after a reload) wins over the old position.
+    if (state.scrollTarget) {
+        scrollToBlock(state.scrollTarget);
+    }
+    syncVerticalEdges(state.canvasRoot, state.canvasRoot);
+    bindScrollSpy();
+    queuePageSync();
+}
+
+// An export sends every section's page breaks, so it can't leave while some are still waiting.
+export function finishPagination() {
+    if (records.some((record) => record.dirty)) {
+        layoutDirty(Infinity);
+        finishCanvas();
+    }
 }
