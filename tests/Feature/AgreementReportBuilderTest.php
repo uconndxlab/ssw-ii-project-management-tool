@@ -488,6 +488,7 @@ it('keeps every section setting in its ordered, initially open editor group', fu
         'config[share_page]', 'config[show_previous]', 'config[show_program_badges]', 'config[show_breakdown_rows]',
         'config[include_empty_organizations]', 'config[include_cancelled_column]', 'config[show_end_date_column]',
         'config[include_internal_staff_in_attendees]', 'config[show_model_column]', 'config[show_organizations]',
+        'config[mark_cancelled]',
     ];
     $bullets = [
         'content' => [
@@ -524,7 +525,7 @@ it('keeps every section setting in its ordered, initially open editor group', fu
             'content' => ['config[heading]', 'config[attendees_field_id]', 'config[include_internal_staff_in_attendees]', 'config[summary_field_id]', 'config[extra_logging_field_ids][]'],
         ] + $layout,
         'contact_list' => [
-            'content' => ['config[heading]', 'config[show_model_column]', 'config[show_organizations]'],
+            'content' => ['config[heading]', 'config[show_model_column]', 'config[show_organizations]', 'config[mark_cancelled]'],
         ] + $layout,
         'strengths' => $bullets,
         'action_items' => $bullets,

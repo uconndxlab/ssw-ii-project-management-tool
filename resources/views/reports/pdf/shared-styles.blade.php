@@ -325,6 +325,13 @@
         font-size: 10pt;
     }
 
+    /* The danger status chip, square for print. One class only: mPDF ignores nested selectors on spans inside table cells. */
+    .row-cancelled {
+        background: #FBE8EA;
+        color: #8E1F2A;
+        font-size: 9pt;
+    }
+
     /* Column widths are set in millimetres on every column. A percentage on only the label makes mPDF break month names mid-word. */
     .matrix-chunk {
         table-layout: fixed;

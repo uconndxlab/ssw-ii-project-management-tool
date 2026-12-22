@@ -2,11 +2,11 @@
 
 namespace App\Support\Reports\Modules;
 
+use App\Enums\ProgramScopeMode;
 use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\AgreementActivityHistory;
 use App\Models\AgreementDeliverable;
-use App\Models\SubActivity;
 use App\Support\ActivityTypeDuration;
 use App\Support\Reports\MonthAxis;
 use App\Support\Reports\ReportContext;
@@ -15,7 +15,24 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 
 /**
- * @phpstan-type Progress array{contracted: ?float, total: float, previous: float, months: array<string, float>}
+ * COUNTING RULES (decided 2026-12-22; don't change without asking):
+ *
+ * These apply to every unit: completions, observed hours, allotted hours and allotted days.
+ *
+ * 1. Only contact-based deliverables are used. User-based ones (joint or individual) are left out, both their
+ *    contract and their progress, because they credit each person. That is correct for them: three people on a joint
+ *    deliverable count as 3. This table must never change how deliverables count.
+ * 2. Contracted is the row's own contract, otherwise N/A. A family shows only a family contract and a type only a
+ *    type contract. Contracts never roll up from one level to another.
+ * 3. Completed comes from the deliverables' own credited progress, the same numbers Deliverable Progress shows.
+ *    Logged sessions only fill in activity types that no contract covers, since those have no deliverable to read.
+ * 4. A family is the sum of all its activity types, ticked or not, so the rows add up. Its types therefore show their
+ *    share of the family contract's progress when there is one, otherwise the progress of their own contract.
+ * 5. A session counts once per row, even if several of the agreement's contracts credit it.
+ * 6. Every activity type available to the agreement is listed, with or without a contract or activity.
+ * 7. Cancelled sessions never count as completed or as progress. "Include cancelled activities" only affects listings.
+ *
+ * @phpstan-type Progress array{total: float, previous: float, months: array<string, float>}
  */
 class CustomDeliverableModule extends BaseReportModule
 {
@@ -108,46 +125,34 @@ class CustomDeliverableModule extends BaseReportModule
         [$from, $to] = $this->reportingWindow($config, $context);
         $axis = MonthAxis::build($from, $to);
         $zeros = array_fill_keys(array_column($axis['months'], 'key'), 0.0);
-        $contracts = $this->contracts($agreement, $config['measure'], $context, $from, $to, $config['show_previous']);
+        $contracts = $this->contracts($agreement, $selectable, $config['measure'], $context, $from, $to, $config['show_previous']);
         $families = array_flip($config['activity_family_ids']);
         $types = array_flip($config['activity_type_ids']);
-        $raw = $this->rawProgress(
-            array_keys(array_diff_key($families, $contracts['family'])),
-            array_keys(array_diff_key($types, $contracts['type'])),
-            $config['measure'],
-            $context,
-            $from,
-            $to,
-            $config['show_previous'],
+        $selected = $selectable->filter(fn (ActivityType $type): bool => isset($families[$type->contact_family_id]));
+        $amounts = array_replace(
+            $this->rawProgress($selected->modelKeys(), $config['measure'], $context, $from, $to, $config['show_previous']),
+            $contracts['credit'],
         );
 
         $rows = [];
-        foreach ($selectable->groupBy('contact_family_id') as $familyId => $members) {
-            if (! isset($families[$familyId])) {
-                continue;
-            }
-
-            $progress = $contracts['family'][$familyId] ?? $raw['family'][$familyId];
-            $rows[] = $this->row((string) $members->first()?->contactFamily?->name, 'family', $progress, $zeros);
+        foreach ($selected->groupBy('contact_family_id') as $familyId => $members) {
+            // A family is always the sum of its activity types, so the rows add up.
+            $progress = $this->sumProgress(array_intersect_key($amounts, array_flip($members->modelKeys())));
+            $rows[] = $this->row((string) $members->first()?->contactFamily?->name, 'family', $contracts['family'][$familyId] ?? null, $progress, $zeros);
 
             foreach ($members as $type) {
                 if (! isset($types[$type->id])) {
                     continue;
                 }
 
-                $label = $type->name;
-                if (isset($contracts['sub_names'][$type->id])) {
-                    $label .= ' · '.implode(', ', $contracts['sub_names'][$type->id]);
-                }
-                $progress = $contracts['type'][$type->id] ?? $raw['type'][$type->id];
-                $rows[] = $this->row($label, 'type', $progress, $zeros);
+                $rows[] = $this->row($type->name, 'type', $contracts['type'][$type->id] ?? null, $amounts[$type->id], $zeros);
             }
         }
 
         $topLevel = array_filter($rows, fn (array $row): bool => $row['level'] === 'family');
         $counted = array_filter($topLevel, fn (array $row): bool => $row['contracted'] !== null);
         $totals = $this->sumProgress($counted);
-        $contracted = $totals['contracted'];
+        $contracted = $counted === [] ? null : round(array_sum(array_column($counted, 'contracted')), 2);
         $completed = $totals['total'];
 
         return [
@@ -189,19 +194,28 @@ class CustomDeliverableModule extends BaseReportModule
     }
 
     /**
-     * Activity types this section can show: those with activity on the agreement plus those a deliverable names, sorted by family.
+     * Every activity type available to the agreement in the families it uses or has a deliverable for, sorted by family.
      *
      * @return EloquentCollection<int, ActivityType>
      */
     private function selectableTypes(Agreement $agreement): EloquentCollection
     {
+        $named = ActivityType::query()
+            ->whereIn('id', $agreement->activities()->select('activities.activity_type_id'))
+            ->orWhereIn('id', $agreement->deliverables()->whereNull('retired_at')->select('activity_type_id'))
+            ->get(['id', 'contact_family_id']);
+        $familyIds = $agreement->deliverables()->whereNull('retired_at')->pluck('contact_family_id')
+            ->merge($named->pluck('contact_family_id'))->filter()->unique();
+
         return ActivityType::query()
-            ->whereNotNull('contact_family_id')
+            ->whereIn('contact_family_id', $familyIds)
             ->where(fn (Builder $query) => $query
-                ->whereIn('id', $agreement->activities()->select('activities.activity_type_id'))
-                ->orWhereIn('id', $agreement->deliverables()->whereNull('retired_at')->select('activity_type_id'))
-                ->orWhereIn('id', SubActivity::query()->select('activity_type_id')
-                    ->whereIn('id', $agreement->deliverables()->whereNull('retired_at')->select('sub_activity_id'))))
+                ->whereKey($named->modelKeys())
+                ->orWhere(fn (Builder $available) => $available->active()
+                    ->when($agreement->program_scope_mode !== ProgramScopeMode::All, fn (Builder $scoped) => $scoped
+                        ->where(fn (Builder $match) => $match
+                            ->where('program_scope_mode', ProgramScopeMode::All)
+                            ->orWhereHas('programs', fn (Builder $programs) => $programs->whereIn('programs.id', $agreement->programs()->select('programs.id')))))))
             ->with('contactFamily')
             ->get()
             ->sortBy(fn (ActivityType $type): string => mb_strtolower($type->contactFamily?->name.' › '.$type->name))
@@ -209,58 +223,49 @@ class CustomDeliverableModule extends BaseReportModule
     }
 
     /**
-     * @return array{family: array<int, Progress>, type: array<int, Progress>, sub_names: array<int, array<int, string>>}
+     * Each row's own contact-based contract, and the credited progress of every type a contract covers. See rules 1 to 5 above.
+     *
+     * @param  EloquentCollection<int, ActivityType>  $selectable
+     * @return array{family: array<int, float>, type: array<int, float>, credit: array<int, Progress>}
      */
-    private function contracts(Agreement $agreement, string $measure, ReportContext $context, ?Carbon $from, ?Carbon $to, bool $includePrevious): array
+    private function contracts(Agreement $agreement, EloquentCollection $selectable, string $measure, ReportContext $context, ?Carbon $from, ?Carbon $to, bool $includePrevious): array
     {
-        // shortcut: agreement-wide deliverables (none exist today) aren't shown; add a "Whole agreement" row if one is ever created.
-        $families = [];
-        $children = [];
-        $types = [];
-        $subs = [];
-        $subNames = [];
-        $deliverables = $agreement->deliverables()->whereNull('retired_at')
-            ->with(['activityType', 'subActivity.activityType', 'contributions.activity', 'contributions.activityHistory'])
+        // shortcut: agreement-wide and sub-activity deliverables aren't shown; they need a row of their own.
+        $targets = ['family' => [], 'type' => []];
+        $credited = ['family' => [], 'type' => []];
+        $source = null;
+        $deliverables = $agreement->deliverables()->whereNull('retired_at')->whereNull('sub_activity_id')
+            ->where('contribution_basis', 'contact')
+            ->with(['activityType', 'contributions.activity', 'contributions.activityHistory'])
             ->get();
 
         foreach ($deliverables as $deliverable) {
-            if ($this->contractMeasure($deliverable) !== $measure) {
+            $level = $deliverable->activity_type_id === null ? 'family' : 'type';
+            $id = $deliverable->activity_type_id ?? $deliverable->contact_family_id;
+            if ($id === null || $this->contractMeasure($deliverable) !== $measure) {
                 continue;
             }
 
-            $type = $deliverable->activityType ?? $deliverable->subActivity?->activityType;
-            $familyId = $type->contact_family_id ?? $deliverable->contact_family_id;
-            if ($familyId === null) {
-                continue;
-            }
-
-            $credit = $this->deliverables->creditedProgress($deliverable, $context, $from, $to, $includePrevious);
-            $progress = [
-                'contracted' => (float) ($deliverable->target_quantity ?? 0),
-                'total' => $credit['total'],
-                'previous' => $credit['previous'],
-                'months' => $credit['months'],
-            ];
-            if ($type === null) {
-                $families[$familyId][] = $progress;
-
-                continue;
-            }
-
-            $children[$familyId][] = $progress;
-            if ($deliverable->sub_activity_id === null) {
-                $types[$type->id][] = $progress;
-            } else {
-                $subs[$type->id][] = $progress;
-                $subNames[$type->id][$deliverable->sub_activity_id] = (string) $deliverable->subActivity?->name;
+            $targets[$level][$id] = round(($targets[$level][$id] ?? 0.0) + (float) ($deliverable->target_quantity ?? 0), 2);
+            // Every deliverable that gets here has the same unit, so any of them can total the merged credit.
+            $source = $deliverable;
+            foreach ($deliverable->contributions as $contribution) {
+                $typeId = (int) ($contribution->activityHistory->activity_type_id ?? $contribution->activity?->activity_type_id);
+                $session = $contribution->agreement_activity_history_id ?? 'contribution-'.$contribution->id;
+                $credited[$level][$typeId][$session] ??= $contribution;
             }
         }
 
-        return [
-            'family' => array_map($this->sumProgress(...), $families + $children),
-            'type' => array_map($this->sumProgress(...), $types + $subs),
-            'sub_names' => array_diff_key($subNames, $types),
-        ];
+        $credit = [];
+        foreach ($selectable as $type) {
+            $level = isset($targets['family'][$type->contact_family_id]) ? 'family' : 'type';
+            if ($source !== null && ($level === 'family' || isset($targets['type'][$type->id]))) {
+                $contributions = new EloquentCollection($credited[$level][$type->id] ?? []);
+                $credit[$type->id] = $this->deliverables->creditedProgress((clone $source)->setRelation('contributions', $contributions), $context, $from, $to, $includePrevious);
+            }
+        }
+
+        return [...$targets, 'credit' => $credit];
     }
 
     private function contractMeasure(AgreementDeliverable $deliverable): ?string
@@ -288,7 +293,6 @@ class CustomDeliverableModule extends BaseReportModule
         }
 
         return [
-            'contracted' => $lines === [] ? null : round(array_sum(array_column($lines, 'contracted')), 2),
             'total' => round(array_sum(array_column($lines, 'total')), 2),
             'previous' => round(array_sum(array_column($lines, 'previous')), 2),
             'months' => $months,
@@ -296,15 +300,15 @@ class CustomDeliverableModule extends BaseReportModule
     }
 
     /**
-     * @param  list<int>  $familyIds
-     * @param  list<int>  $typeIds
-     * @return array{family: array<int, Progress>, type: array<int, Progress>}
+     * What was logged for each activity type, one amount per session. Only used for types no contract covers.
+     *
+     * @param  array<int, int>  $typeIds
+     * @return array<int, Progress>
      */
-    private function rawProgress(array $familyIds, array $typeIds, string $measure, ReportContext $context, ?Carbon $from, ?Carbon $to, bool $includePrevious): array
+    private function rawProgress(array $typeIds, string $measure, ReportContext $context, ?Carbon $from, ?Carbon $to, bool $includePrevious): array
     {
-        $empty = $this->sumProgress([]);
-        $raw = ['family' => array_fill_keys($familyIds, $empty), 'type' => array_fill_keys($typeIds, $empty)];
-        if ($familyIds === [] && $typeIds === []) {
+        $raw = array_fill_keys($typeIds, $this->sumProgress([]));
+        if ($typeIds === []) {
             return $raw;
         }
 
@@ -315,37 +319,32 @@ class CustomDeliverableModule extends BaseReportModule
             default => ['completion', 'completion_units'],
         };
         $history = AgreementActivityHistory::query()
-            ->select(['contact_family_id', 'activity_type_id', 'activity_date', $column])
+            ->select(['activity_type_id', 'activity_date', $column])
             ->where('agreement_id', $context->agreement()->id)
             ->whereNull('contributor_user_id')
             ->whereNotNull('activity_date')
             ->where('contribution_kind', $kind)
-            ->where(fn (Builder $query) => $query->whereIn('contact_family_id', $familyIds)->orWhereIn('activity_type_id', $typeIds))
+            ->whereIn('activity_type_id', $typeIds)
             ->when(! $includePrevious && $from !== null, fn (Builder $query) => $query->whereDate('activity_date', '>=', $from))
             ->when($to !== null, fn (Builder $query) => $query->whereDate('activity_date', '<=', $to))
-            ->when($context->excludeCancelled, fn (Builder $query) => $query->where('cancelled', false))
+            ->where('cancelled', false)
             ->when($context->excludeNotYetComplete || $measure === 'count', fn (Builder $query) => $query->where('not_yet_complete', false))
             ->when($context->excludeInternalOnly, fn (Builder $query) => $query->whereDoesntHave('activity', fn (Builder $activity) => $activity->where('internal_only', true)))
             ->cursor();
 
         foreach ($history as $entry) {
+            $typeId = (int) $entry->activity_type_id;
             $date = Carbon::parse($entry->activity_date);
             $amount = round((float) $entry->{$column}, 2);
-            foreach (['family' => $entry->contact_family_id, 'type' => $entry->activity_type_id] as $level => $id) {
-                if ($id === null || ! isset($raw[$level][$id])) {
-                    continue;
-                }
-
-                $progress = $raw[$level][$id];
-                $progress['total'] = round($progress['total'] + $amount, 2);
-                if ($from !== null && $date->toDateString() < $from->toDateString()) {
-                    $progress['previous'] = round($progress['previous'] + $amount, 2);
-                } else {
-                    $month = $date->format('Y-m');
-                    $progress['months'][$month] = round(($progress['months'][$month] ?? 0.0) + $amount, 2);
-                }
-                $raw[$level][$id] = $progress;
+            $progress = $raw[$typeId];
+            $progress['total'] = round($progress['total'] + $amount, 2);
+            if ($from !== null && $date->toDateString() < $from->toDateString()) {
+                $progress['previous'] = round($progress['previous'] + $amount, 2);
+            } else {
+                $month = $date->format('Y-m');
+                $progress['months'][$month] = round(($progress['months'][$month] ?? 0.0) + $amount, 2);
             }
+            $raw[$typeId] = $progress;
         }
 
         return $raw;
@@ -356,13 +355,12 @@ class CustomDeliverableModule extends BaseReportModule
      * @param  array<string, float>  $zeros
      * @return array{label: string, level: string, contracted: ?float, total: float, percent: ?float, previous: float, months: array<string, float>}
      */
-    private function row(string $label, string $level, array $progress, array $zeros): array
+    private function row(string $label, string $level, ?float $target, array $progress, array $zeros): array
     {
-        $target = $progress['contracted'];
-
         return [
             'label' => $label,
             'level' => $level,
+            'contracted' => $target,
             ...$progress,
             'months' => array_replace($zeros, array_intersect_key($progress['months'], $zeros)),
             'percent' => $target > 0 ? round($progress['total'] / $target * 100, 1) : null,

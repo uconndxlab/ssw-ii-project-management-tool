@@ -191,7 +191,7 @@
             </table>
         @endforeach
         @if ($data['has_uncontracted_rows'])
-            <p class="matrix-note">Rows marked N/A have no contract and aren't counted in the total.</p>
+            <p class="matrix-note">Activity families marked N/A have no contract and aren't counted in the total.</p>
         @endif
     @endif
 

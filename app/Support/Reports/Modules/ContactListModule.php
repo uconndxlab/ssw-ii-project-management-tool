@@ -38,6 +38,7 @@ class ContactListModule extends BaseReportModule
             'heading' => '',
             'show_model_column' => true,
             'show_organizations' => true,
+            'mark_cancelled' => true,
         ];
     }
 
@@ -47,6 +48,7 @@ class ContactListModule extends BaseReportModule
             'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
             'show_model_column' => $this->boolValue($config['show_model_column'] ?? true, true),
             'show_organizations' => $this->boolValue($config['show_organizations'] ?? true, true),
+            'mark_cancelled' => $this->boolValue($config['mark_cancelled'] ?? true, true),
         ];
     }
 
@@ -76,6 +78,7 @@ class ContactListModule extends BaseReportModule
         foreach ($activities as $activity) {
             $rows[] = [
                 'date' => $activity->engagement_date->format('M j, Y'),
+                'cancelled' => $config['mark_cancelled'] && $activity->cancelled,
                 'deliverable' => $this->deliverableText($activity, $agreement),
                 'contact' => $activity->classificationLabel(),
                 'organizations' => $activity->organizations
@@ -94,6 +97,7 @@ class ContactListModule extends BaseReportModule
             'show_model' => $showModel,
             'show_model_column' => $config['show_model_column'],
             'show_organizations' => $config['show_organizations'],
+            'includes_cancelled' => ! $context->excludeCancelled,
             'rows' => $rows,
             'column_widths' => $this->columnWidths($rows, $config['show_organizations'], $showModel, $context->isLandscape()),
         ];

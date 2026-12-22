@@ -205,7 +205,8 @@ it('totals a deliverable by month and leaves out excluded contributions', functi
     ]);
     $included = $module->resolveData(['show_previous' => '0'], ReportContext::fromReport($report->fresh()));
 
-    expect($included['completed'])->toBe(28.5);
+    // Everything but the cancelled 8, which never counts toward progress.
+    expect($included['completed'])->toBe(20.5);
 
     $hidden = view($module->printView(), [
         'block' => ['data' => array_replace($data, ['show_breakdown_rows' => false])],

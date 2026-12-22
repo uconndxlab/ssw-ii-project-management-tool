@@ -204,6 +204,30 @@ it('shows the program model by default and can hide it', function () {
         ->not->toContain('1 of');
 });
 
+it('marks cancelled activities in the contact list only when the report includes them', function () {
+    $agreement = Agreement::factory()->create();
+    $type = ActivityType::factory()->create();
+    reportActivity($agreement, $type, '2026-05-04', []);
+    reportActivity($agreement, $type, '2026-05-05', [], ['cancelled' => true]);
+    $module = app(ReportModuleRegistry::class)->get('contact_list');
+    $including = reportForAgreement($agreement, ['settings_json' => ['exclude_cancelled' => false]]);
+    $context = ReportContext::fromReport($including);
+    $render = fn (array $data): string => view($module->printView(), ['block' => ['data' => $data], 'report' => $including])->render();
+
+    $marked = $module->resolveData([], $context);
+    $unmarked = $module->resolveData(['mark_cancelled' => '0'], $context);
+    $excluded = $module->resolveData([], ReportContext::fromReport(reportForAgreement($agreement)));
+
+    expect(array_column($marked['rows'], 'cancelled'))->toBe([false, true]);
+    expect($marked['includes_cancelled'])->toBeTrue();
+    expect($render($marked))->toMatch('/May 5, 2026<br><span class="row-cancelled">&nbsp;Cancelled&nbsp;<\/span>/');
+    expect(substr_count($render($marked), 'Cancelled'))->toBe(1);
+    expect($unmarked['rows'])->toHaveCount(2);
+    expect($render($unmarked))->not->toContain('Cancelled');
+    expect($excluded['rows'])->toHaveCount(1);
+    expect($excluded['includes_cancelled'])->toBeFalse();
+});
+
 it('matches attendee and summary fields and formats extra logging answers', function () {
     $agreement = Agreement::factory()->create();
     $type = ActivityType::factory()->create(['name' => 'Coaching']);
