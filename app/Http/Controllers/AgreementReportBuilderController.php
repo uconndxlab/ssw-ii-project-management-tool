@@ -466,7 +466,7 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * @param  array{title: string, period_start?: ?string, period_end?: ?string}  $validated
+     * @param  array<string, mixed>  $validated  Input that passed SETTINGS_RULES.
      * @return array{title: string, period_start: ?string, period_end: ?string, settings_json: array<string, bool>}
      */
     private function reportAttributes(Request $request, array $validated): array

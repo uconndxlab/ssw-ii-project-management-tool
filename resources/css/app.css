@@ -1966,7 +1966,7 @@ html[data-rail="unpinned"] .app-rail-pin-on {
     }
 }
 
-/* Form controls: outlines you can see (3:1), 36px high (32px small), a cobalt focus ring. */
+/* Form controls: outlines you can see (3:1), 36px high (32px small), a teal focus ring. */
 .form-control,
 .form-select {
     --bs-border-radius: 0.375rem;
@@ -4623,13 +4623,13 @@ a.app-row-link:focus-visible::after {
     white-space: nowrap;
 }
 
-.report-builder-toolbar .app-tag,
+.report-builder-toolbar .app-status,
 .report-builder-toolbar .report-save-status {
     flex: none;
     white-space: nowrap;
 }
 
-.report-builder-toolbar .app-tag {
+.report-builder-toolbar .app-status {
     cursor: default;
 }
 
@@ -5410,7 +5410,7 @@ a.app-row-link:focus-visible::after {
     font-family: sans-serif;
     font-size: 8pt;
     line-height: 1.2;
-    color: #4e4c59;
+    color: var(--app-muted);
     background: #fff;
     border-top: 0.5pt solid #d4dbe3;
 }
@@ -5489,10 +5489,6 @@ a.app-row-link:focus-visible::after {
 
 #report-block-drawer legend.form-label {
     font-size: inherit !important;
-}
-
-:is(.report-module-editor, #report-settings-modal) ::placeholder {
-    color: #8a94a3;
 }
 
 .report-module-editor [hidden] {

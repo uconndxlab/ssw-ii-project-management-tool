@@ -1,5 +1,4 @@
 <header class="report-banner">
-    <p class="report-kicker">Agreement report</p>
     <h1 class="report-title">{{ $report->title }}</h1>
     @if ($report->period_start || $report->period_end)
         <p class="report-period">

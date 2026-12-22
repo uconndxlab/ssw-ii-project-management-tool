@@ -12,13 +12,6 @@
         border-bottom: 2px solid #116E88;
     }
 
-    .report-kicker {
-        margin: 0 0 4px;
-        color: #116E88;
-        font-size: 9pt;
-        font-weight: 600;
-    }
-
     .report-title {
         color: #000E2F;
         font-size: 20pt;
@@ -53,7 +46,7 @@
 
     /* Spacing is &nbsp; in the markup: mPDF ignores padding on inline spans. */
     .section-meta__sep {
-        color: #AAB1BC;
+        color: #8C959F;
     }
 
     .cover-spacer {
@@ -209,7 +202,7 @@
     }
 
     .summary-bar__rest {
-        background: #ECEFF3;
+        background: #ECEEF2;
     }
 
     .matrix,
@@ -291,7 +284,7 @@
     }
 
     .matrix tr.matrix-family td {
-        background: #F7F8FA;
+        background: #F0F2F5;
         color: #000E2F;
         font-weight: bold;
     }

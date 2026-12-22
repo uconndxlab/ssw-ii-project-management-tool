@@ -77,7 +77,7 @@ class ReportPdfRenderer
             'tempDir' => $tempDir,
         ]);
 
-        $footer = '<table style="width:100%;font-family:sans-serif;font-size:8pt;color:#4E4C59;border-top:0.5pt solid #D4DBE3;padding-top:4pt;">'
+        $footer = '<table style="width:100%;font-family:sans-serif;font-size:8pt;color:#5D6675;border-top:0.5pt solid #D4DBE3;padding-top:4pt;">'
             .'<tr><td style="text-align:left;">'.e($report->title ?: 'Agreement report').'</td>'
             .'<td style="text-align:right;">Page {PAGENO} of {nbpg}</td></tr></table>';
 

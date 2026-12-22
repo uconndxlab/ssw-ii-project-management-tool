@@ -12,6 +12,9 @@ it('keeps JavaScript in Vite modules instead of inline script blocks', function 
         ->values()
         ->all();
 
-    // The layout sets the sidebar rail state before first paint, which a deferred module cannot do.
-    expect($inlineScripts)->toBe(['layouts/app.blade.php: <script>']);
+    // Both apply a saved pin (the sidebar, the report builder's section list) before first paint, which a deferred module cannot do.
+    expect($inlineScripts)->toBe([
+        'layouts/app.blade.php: <script>',
+        'reports/builder.blade.php: <script>',
+    ]);
 });
