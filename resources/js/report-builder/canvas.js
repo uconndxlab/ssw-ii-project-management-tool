@@ -116,7 +116,9 @@ export function updatePaperZoom() {
     // Center the sheet on the window. Only when the Sections list or the editor leaves too little room beside
     // the label gutter does it move off center (positive moves it right, negative left); glides animate the shift.
     const free = Math.max(0, state.canvasRoot.clientWidth - leftGutter - paperGutter - basis * zoomPercent / 100);
-    const sheetCenter = state.canvasRoot.getBoundingClientRect().left + (leftGutter + state.canvasRoot.clientWidth - paperGutter) / 2;
+    // Layout position, not getBoundingClientRect: slidePaper's transform would feed back into the shift mid-slide.
+    const canvasLeft = (state.canvasRoot.offsetParent?.getBoundingClientRect().left ?? 0) + state.canvasRoot.offsetLeft;
+    const sheetCenter = canvasLeft + (leftGutter + state.canvasRoot.clientWidth - paperGutter) / 2;
     const wanted = desktop.matches ? 2 * (window.innerWidth / 2 - sheetCenter) : 0;
     state.canvasRoot.style.setProperty('--report-center-shift', `${Math.round(Math.max(-free, Math.min(free, wanted)))}px`);
     for (const button of [zoomOut, zoomIn]) {
@@ -489,6 +491,7 @@ export function glidePaper(onDone) {
     onDone ??= jump ? () => state.scrollTarget === jump && scrollToBlock(jump) : null;
     const scrolled = state.canvasRoot.scrollTop > 0 || state.canvasRoot.scrollLeft > 0;
     const restore = desktop.matches && !jump && scrolled ? captureZoomAnchor() : null;
+    state.paperSlide?.finish();
     syncOutline();
     if (state.glideFrame) {
         cancelAnimationFrame(state.glideFrame);
@@ -508,6 +511,44 @@ export function glidePaper(onDone) {
         onDone?.();
     };
     state.glideFrame = requestAnimationFrame(tick);
+}
+
+// Opening or closing the editor: lay out the end state once, then slide the canvas from where it was with a
+// transform. Animating the grid column instead re-lays out every page each frame, which stutters on long reports.
+export function slidePaper(change) {
+    const root = state.canvasRoot;
+    const workspace = root.closest('.report-builder-workspace');
+    state.paperSlide?.cancel();
+    if (state.glideFrame) {
+        cancelAnimationFrame(state.glideFrame);
+        state.glideFrame = 0;
+    }
+    const sheet = [...root.querySelectorAll('.report-paper-sheet')].find((page) => page.getBoundingClientRect().bottom > visibleBand()[0]);
+    const before = sheet?.getBoundingClientRect();
+    const restore = desktop.matches && !state.scrollTarget ? captureZoomAnchor() : null;
+    workspace.classList.add('is-sliding');
+    change();
+    syncOutline();
+    updatePaperZoom();
+    restore?.();
+    workspace.offsetWidth;
+    workspace.classList.remove('is-sliding');
+    const after = sheet?.getBoundingClientRect();
+    if (motion === 'auto' || !desktop.matches || !before?.width || !after?.width) {
+        return;
+    }
+
+    const origin = root.getBoundingClientRect();
+    const scale = before.width / after.width;
+    const x = before.left - origin.left - scale * (after.left - origin.left);
+    const y = before.top - origin.top - scale * (after.top - origin.top);
+    if (Math.abs(x) < 1 && Math.abs(y) < 1 && Math.abs(scale - 1) < 0.001) {
+        return;
+    }
+    state.paperSlide = root.animate(
+        { transformOrigin: ['0 0', '0 0'], transform: [`translate(${x}px, ${y}px) scale(${scale})`, 'none'] },
+        { duration: moveDuration(), easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    );
 }
 
 function sheetSize(sheet) {

@@ -12,28 +12,42 @@
 @endphp
 
 <div class="report-module-editor" data-grouped-bullets-editor>
-    @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
+    <x-report-editor-group title="Content" key="content">
+        @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
 
-    <div class="form-subsections" data-groups data-next-index="{{ count($groups) }}">
-        @foreach ($groups as $index => $group)
-            @include('reports.modules.editor.partials.bullet-group', ['index' => $index, 'group' => $group])
-        @endforeach
-    </div>
+        <div>
+            <div class="form-label" id="{{ $uid }}-groups-label">{{ $nounLabel }} by program</div>
+            <div class="report-bullet-groups" data-groups data-next-index="{{ count($groups) }}" role="group" aria-labelledby="{{ $uid }}-groups-label">
+                @foreach ($groups as $index => $group)
+                    @include('reports.modules.editor.partials.bullet-group', ['index' => $index, 'group' => $group])
+                @endforeach
+            </div>
 
-    <div class="d-flex flex-wrap gap-2 mt-3">
-        @foreach ($addable as $option)
-            <button
-                type="button"
-                class="btn btn-sm btn-outline-primary"
-                data-add-group="{{ $option['key'] }}"
-                @if (in_array($option['key'], $usedKeys, true)) hidden @endif
-            ><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ $option['label'] }}</button>
-            <template data-group-template="{{ $option['key'] }}">
-                @include('reports.modules.editor.partials.bullet-group', [
-                    'index' => '__INDEX__',
-                    'group' => ['key' => $option['key'], 'label' => $option['label'], 'program_id' => $option['program_id'], 'items' => []],
-                ])
-            </template>
-        @endforeach
-    </div>
+            <div class="dropdown" data-add-group-menu @if ($addable->pluck('key')->diff($usedKeys)->isEmpty()) hidden @endif>
+                <button type="button" class="report-bullet-group-add" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="menu">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    <span>Add a program list</span>                </button>
+                <div class="dropdown-menu" role="menu">
+                    @foreach ($addable as $option)
+                        <button
+                            type="button"
+                            class="dropdown-item"
+                            role="menuitem"
+                            data-add-group="{{ $option['key'] }}"
+                            @if (in_array($option['key'], $usedKeys, true)) hidden @endif
+                        >{{ $option['label'] }}</button>
+                    @endforeach
+                </div>
+            </div>
+
+            @foreach ($addable as $option)
+                <template data-group-template="{{ $option['key'] }}">
+                    @include('reports.modules.editor.partials.bullet-group', [
+                        'index' => '__INDEX__',
+                        'group' => ['key' => $option['key'], 'label' => $option['label'], 'program_id' => $option['program_id'], 'items' => []],
+                    ])
+                </template>
+            @endforeach
+        </div>
+    </x-report-editor-group>
 </div>

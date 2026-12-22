@@ -40,6 +40,7 @@ export const state = {
     scrollTarget: null,
     scrollTimer: null,
     glideFrame: 0,
+    paperSlide: null,
     scrollFrame: 0,
 };
 

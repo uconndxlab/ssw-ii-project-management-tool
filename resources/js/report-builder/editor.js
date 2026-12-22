@@ -1,6 +1,6 @@
 import { initializeInlineStringList } from '../inline-string-list.js';
 import { disposeTooltips, initTooltips } from '../tooltips.js';
-import { bindScrollRegion, cancelJump, glidePaper, markInView, scrollToBlock, updatePaperZoom } from './canvas.js';
+import { bindScrollRegion, cancelJump, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
 import { highlight, outlineIds, outlineItems } from './outline.js';
 import { editorUrl, markSaved, request, setStatus, showConflict } from './request.js';
 import { cancelAutosaveTimer, discardPending, state } from './state.js';
@@ -48,6 +48,27 @@ function initNewReportModal() {
 initNewReportModal();
 
 export function initEditor({ applyFragments }) {
+    const collapsedGroupsKey = 'report-builder:collapsed-groups';
+    const collapsedGroups = new Set();
+    try {
+        const saved = JSON.parse(localStorage.getItem(collapsedGroupsKey));
+        if (Array.isArray(saved)) {
+            saved.forEach((key) => collapsedGroups.add(key));
+        }
+    } catch {
+        // Storage may be blocked or contain invalid JSON.
+    }
+    // Groups opened by code (to show an error), so their toggle event isn't saved as the user's choice.
+    const revealedGroups = new WeakSet();
+
+    function revealGroup(field) {
+        const group = field.closest('details[data-editor-group]');
+        if (group && !group.open) {
+            revealedGroups.add(group);
+            group.open = true;
+        }
+    }
+
     function syncPeoplePicker(select) {
         const warning = select.parentElement?.querySelector('[data-people-warning-text]');
         if (warning instanceof HTMLElement) {
@@ -78,6 +99,11 @@ export function initEditor({ applyFragments }) {
         disposeTooltips(state.editorForm);
         state.editorForm.innerHTML = html;
         state.editorForm.querySelectorAll('script').forEach((script) => script.remove());
+        state.editorForm.querySelectorAll('details[data-editor-group]').forEach((group) => {
+            if (collapsedGroups.has(group.dataset.editorGroup) && !group.querySelector('.is-invalid, [data-field-error]')) {
+                group.open = false;
+            }
+        });
         state.editorDirty = false;
         state.editorForm.querySelectorAll('[data-people-source]').forEach((select) => {
             if (select instanceof HTMLSelectElement) {
@@ -102,7 +128,9 @@ export function initEditor({ applyFragments }) {
             return;
         }
 
-        const field = state.editorForm.querySelector('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)');
+        const field = state.editorForm.querySelector(
+            'details[data-editor-group]:not([open]) > summary, input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+        );
         if (field instanceof HTMLElement) {
             field.focus();
         }
@@ -343,14 +371,9 @@ export function initEditor({ applyFragments }) {
         if (typeof payload.editor_html === 'string') {
             mountEditor(payload.editor_html);
         }
-        if (state.glideFrame || !state.blockDrawer?.classList.contains('is-open')) {
-            state.blockDrawer?.classList.add('is-open');
-            // Sheets shrink while the drawer opens, so line the section up again once they settle.
-            glidePaper(() => {
-                if (!openWasReplaced(sequence)) {
-                    scrollToBlock(id);
-                }
-            });
+        if (!state.blockDrawer?.classList.contains('is-open')) {
+            // The sheets take their final size at once, so the jump below already lines the section up.
+            slidePaper(() => state.blockDrawer?.classList.add('is-open'));
         }
         highlight(id);
         scrollToBlock(id);
@@ -383,8 +406,7 @@ export function initEditor({ applyFragments }) {
         cancelJump();
         state.currentBlockId = null;
         highlight(null);
-        state.blockDrawer?.classList.remove('is-open');
-        glidePaper();
+        slidePaper(() => state.blockDrawer?.classList.remove('is-open'));
     }
 
     async function saveEditor() {
@@ -546,6 +568,9 @@ export function initEditor({ applyFragments }) {
         const range = dates.filter(Boolean).map((date) => format.format(new Date(date))).join(' – ');
         updateTextDefault('period_label_override', range || 'Reporting period not set');
         feedback.hidden = !invalid;
+        if (invalid) {
+            revealGroup(start);
+        }
         [start, end].forEach((input) => input.classList.toggle('is-invalid', invalid));
         const help = start.getAttribute('aria-describedby');
         end.setAttribute('aria-describedby', invalid ? `${help} ${feedback.id}` : help);
@@ -573,6 +598,10 @@ export function initEditor({ applyFragments }) {
             group.querySelectorAll('[data-inline-string-list]').forEach((list) => initializeInlineStringList(list));
             initTooltips(group);
             addGroup.hidden = true;
+            const menu = editor.querySelector('[data-add-group-menu]');
+            if (menu) {
+                menu.hidden = !menu.querySelector('[data-add-group]:not([hidden])');
+            }
             group.querySelector('[data-inline-string-add]')?.focus();
             return true;
         }
@@ -588,9 +617,11 @@ export function initEditor({ applyFragments }) {
             disposeTooltips(group);
             group.remove();
             const button = owner.querySelector(`[data-add-group="${CSS.escape(groupKey)}"]`);
-            if (button instanceof HTMLElement) {
+            const menu = owner.querySelector('[data-add-group-menu]');
+            if (button instanceof HTMLElement && menu instanceof HTMLElement) {
                 button.hidden = false;
-                button.focus();
+                menu.hidden = false;
+                menu.querySelector('[data-bs-toggle="dropdown"]')?.focus();
             }
             return true;
         }
@@ -644,6 +675,31 @@ export function initEditor({ applyFragments }) {
             openBlock(paper.dataset.openBlock);
         }
     }
+
+    state.editorForm?.addEventListener('toggle', ({ target }) => {
+        if (!(target instanceof HTMLDetailsElement) || !target.hasAttribute('data-editor-group')) {
+            return;
+        }
+
+        const key = target.dataset.editorGroup;
+        const collapsed = !target.open;
+        // Restoring the form or revealing an error should leave the saved preference alone; a manual toggle still counts.
+        if (revealedGroups.delete(target) || collapsedGroups.has(key) === collapsed) {
+            return;
+        }
+        if (collapsed) {
+            collapsedGroups.add(key);
+        } else {
+            collapsedGroups.delete(key);
+        }
+        try {
+            localStorage.setItem(collapsedGroupsKey, JSON.stringify([...collapsedGroups]));
+        } catch {
+            // Keep the preference in memory when storage is unavailable.
+        }
+    }, true);
+
+    state.editorForm?.addEventListener('invalid', ({ target }) => revealGroup(target), true);
 
     // x-inline-string-list removes its row itself, so save once its own click handler has run.
     state.editorForm?.addEventListener('click', (event) => {

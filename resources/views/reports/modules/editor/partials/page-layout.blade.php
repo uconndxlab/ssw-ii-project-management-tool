@@ -1,4 +1,4 @@
-<x-form-subsection title="Page layout" class="mt-4">
+<x-report-editor-group title="Page layout" key="layout">
     <x-form-field group label="Orientation" name="config.orientation">
         <div class="d-flex flex-wrap gap-3">
             <div class="form-check">
@@ -19,4 +19,4 @@
         :checked="$block['layout']['share_page']"
         class="mb-0"
     />
-</x-form-subsection>
+</x-report-editor-group>

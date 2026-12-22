@@ -53,6 +53,14 @@ function anyModalOpen() {
 
 function applyDrawer(drawer) {
     const open = drawer.classList.contains('is-open');
+    // Move focus out before hiding: focus must never sit inside an aria-hidden drawer.
+    if (!open && drawer.contains(document.activeElement)) {
+        if (lastFocus?.isConnected) {
+            lastFocus.focus();
+        } else {
+            document.activeElement.blur();
+        }
+    }
     drawer.setAttribute('aria-hidden', open ? 'false' : 'true');
     syncMode(drawer);
     document.body.classList.toggle('form-drawer-open', anyModalOpen());

@@ -477,6 +477,83 @@ it('returns the section editor and stores only sanitized settings', function () 
     expect($this->report->fresh()->updated_by_user_id)->toBe($this->admin->id);
 });
 
+it('keeps every section setting in its ordered, initially open editor group', function () {
+    $report = publicationReport(withContactsAndCertification: true);
+    $blocks = $report->blocks->keyBy('type');
+    $blocks['title_page']->update(['config' => ['custom_people' => ['Alex Smith']]]);
+    $organizationId = $report->reportable->organizations->sole()->id;
+    $layout = ['layout' => ['config[orientation]', 'config[share_page]']];
+    $window = ['config[window_start]', 'config[window_end]', 'config[show_previous]'];
+    $switches = [
+        'config[share_page]', 'config[show_previous]', 'config[show_program_badges]', 'config[show_breakdown_rows]',
+        'config[include_empty_organizations]', 'config[include_cancelled_column]', 'config[show_end_date_column]',
+        'config[include_internal_staff_in_attendees]', 'config[show_model_column]', 'config[show_organizations]',
+    ];
+    $bullets = [
+        'content' => [
+            'config[heading]',
+            'config[groups][0][key]', 'config[groups][0][program_id]', 'config[groups][0][label]',
+            'config[groups][0][items][row-0][_delete]', 'config[groups][0][items][row-0][value]',
+        ],
+    ] + $layout;
+    $editors = [
+        'title_page' => [
+            'title' => ['config[agreement_title]', 'config[subtitle]'],
+            'people' => [
+                'config[people_source]', 'config[people_heading]', 'config[selected_user_ids][]',
+                'config[custom_people][row-0][_delete]', 'config[custom_people][row-0][value]', 'config[show_program_badges]',
+            ],
+            'period' => ['config[period_start]', 'config[period_end]', 'config[period_display]', 'config[period_label_override]'],
+        ],
+        'deliverable' => [
+            'content' => ['config[deliverable_id]', 'config[heading_override]', 'config[show_breakdown_rows]'],
+            'period' => $window,
+        ] + $layout,
+        'custom_deliverable' => [
+            'content' => ['config[heading]', 'config[activity_family_ids][]', 'config[activity_type_ids][]', 'config[measure]'],
+            'period' => $window,
+        ] + $layout,
+        'contacts_by_provider' => [
+            'content' => [
+                'config[heading]', 'config[activity_type_ids][]', 'config[include_empty_organizations]',
+                'config[include_cancelled_column]', 'config[cancelled_column_label]', 'config[show_end_date_column]',
+                'config[end_date_column_sublabel]', "config[organization_end_dates][{$organizationId}]",
+            ],
+        ] + $layout,
+        'contact_details' => [
+            'content' => ['config[heading]', 'config[attendees_field_id]', 'config[include_internal_staff_in_attendees]', 'config[summary_field_id]', 'config[extra_logging_field_ids][]'],
+        ] + $layout,
+        'contact_list' => [
+            'content' => ['config[heading]', 'config[show_model_column]', 'config[show_organizations]'],
+        ] + $layout,
+        'strengths' => $bullets,
+        'action_items' => $bullets,
+        'certification_progress' => [
+            'content' => ['config[heading]', 'config[year]', 'config[certificate_ids][]', 'config[candidate_ids][]', 'config[candidates_per_page]'],
+        ] + $layout,
+    ];
+
+    $this->actingAs($this->admin);
+    foreach ($editors as $type => $expected) {
+        $html = $this->getJson(route('agreements.report-builder.blocks.edit', [$report->reportable, $report, $blocks[$type]]))
+            ->assertOk()->json('editor_html');
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $groups = $document->querySelectorAll('details[data-editor-group]');
+
+        expect(array_map(fn ($group): string => $group->getAttribute('data-editor-group'), iterator_to_array($groups)))->toBe(array_keys($expected));
+        foreach ($groups as $group) {
+            expect($group->hasAttribute('open'))->toBeTrue();
+            $fields = $group->querySelectorAll('[name]');
+            expect(array_map(fn ($field): string => $field->getAttribute('name'), iterator_to_array($fields)))
+                ->toContain(...$expected[$group->getAttribute('data-editor-group')]);
+        }
+        // A switch's hidden fallback shares its name, so check the checkbox itself moved too.
+        foreach (array_intersect(array_merge(...array_values($expected)), $switches) as $name) {
+            expect($document->querySelector('details[data-editor-group] input[type="checkbox"][name="'.$name.'"]'))->not->toBeNull();
+        }
+    }
+});
+
 it('stores posted page orientation and sharing on a section', function (string $sharePage, bool $stored) {
     $block = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
 
@@ -691,9 +768,10 @@ it('shows the saved custom deliverable filters, rows, measure and page layout', 
         'Include progress from before the start date',
         'name="config[activity_type_ids][]" value="'.$ticked->id.'" checked',
         'name="config[measure]" value="observed_hours" checked',
-        '>Table<',
+        'Measure',
         'Page layout',
     )->not->toContain(
+        '>Table<',
         'name="config[activity_type_ids][]" value="'.$unticked->id.'" checked',
         'data-editor-notice',
         'data-checklist-group',

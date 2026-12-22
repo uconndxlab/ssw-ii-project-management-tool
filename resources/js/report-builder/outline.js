@@ -1,5 +1,5 @@
 import { syncVerticalEdges } from '../table-scroll.js';
-import { cancelJump, glidePaper, markInView } from './canvas.js';
+import { cancelJump, markInView, slidePaper } from './canvas.js';
 import { blockUrl, markSaved, request, setStatus } from './request.js';
 import { discardPending, state } from './state.js';
 
@@ -394,8 +394,7 @@ export function initOutline({ applyFragments, editor }) {
             cancelJump();
             const flight = state.autosaveFlight;
             state.currentBlockId = null;
-            state.blockDrawer?.classList.remove('is-open');
-            glidePaper();
+            slidePaper(() => state.blockDrawer?.classList.remove('is-open'));
             if (flight) {
                 await flight;
             }
