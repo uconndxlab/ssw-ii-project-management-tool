@@ -22,11 +22,12 @@ class CertificateProgressService
 {
     /**
      * Doc 4 supplies the previous award date when opening a later cycle. Missing boundaries
-     * must never allow old work to earn renewal credit.
+     * must never allow old work to earn renewal credit. Rolling windows end at $asOf (default now),
+     * so a report for a past period counts the work that was in window then.
      *
      * @return array{requirements: Collection<int, array<string, mixed>>, groups: Collection<int, array{group: CertificateRequirementGroup, met: int, target: int, satisfied: bool}>, met: int, total: int, satisfied: bool, cycle_blocked: bool}
      */
-    public function evaluate(CertificateEnrollment $enrollment, ?CarbonInterface $previousAwardDate = null): array
+    public function evaluate(CertificateEnrollment $enrollment, ?CarbonInterface $previousAwardDate = null, ?CarbonInterface $asOf = null): array
     {
         $enrollment->load(['certificate.programs', 'certificate.requirements.dimensionRules.dimension.options', 'certificate.requirements.certificationInstrument', 'certificate.requirements.activityType', 'certificate.requirements.subActivity', 'certificate.requirements.certificationRole', 'certificate.requirementGroups', 'attestations.satisfiedBy']);
         $certificate = $enrollment->certificate;
@@ -41,8 +42,8 @@ class CertificateProgressService
             ->with(['activity.programs', 'activity.activityType', 'activity.subActivity', 'role', 'submissions.dimensionValues'])
             ->get();
         $blocked = $enrollment->cycle > 1 && $previousAwardDate === null;
-        $results = $requirements->mapWithKeys(function (CertificateRequirement $requirement) use ($enrollment, $tags, $previousAwardDate, $blocked): array {
-            return [$requirement->id => $this->requirement($enrollment, $requirement, $tags, $previousAwardDate, $blocked)];
+        $results = $requirements->mapWithKeys(function (CertificateRequirement $requirement) use ($enrollment, $tags, $previousAwardDate, $blocked, $asOf): array {
+            return [$requirement->id => $this->requirement($enrollment, $requirement, $tags, $previousAwardDate, $blocked, $asOf)];
         });
         $groups = $certificate->requirementGroups->where('phase', $phase)->map(function (CertificateRequirementGroup $group) use ($results): array {
             $members = $results->filter(fn ($row) => $row['requirement']->certificate_requirement_group_id === $group->id);
@@ -69,14 +70,14 @@ class CertificateProgressService
      * @param  Collection<int, ActivityCertificationCandidate>  $tags
      * @return array<string, mixed>
      */
-    private function requirement(CertificateEnrollment $enrollment, CertificateRequirement $requirement, Collection $tags, ?CarbonInterface $previousAwardDate, bool $blocked): array
+    private function requirement(CertificateEnrollment $enrollment, CertificateRequirement $requirement, Collection $tags, ?CarbonInterface $previousAwardDate, bool $blocked, ?CarbonInterface $asOf): array
     {
         $certificate = $enrollment->certificate;
         if ($certificate === null) {
             throw new \LogicException('Enrollment certificate is missing.');
         }
         $months = $requirement->window_months ?? $certificate->default_window_months;
-        $windowStart = $months !== null ? now()->startOfDay()->subMonthsNoOverflow($months) : null;
+        $windowStart = $months !== null ? ($asOf ?? now())->copy()->startOfDay()->subMonthsNoOverflow($months) : null;
         $result = ['requirement' => $requirement, 'count' => 0, 'target' => $requirement->target_count, 'satisfied' => false, 'evidence' => collect(), 'rules' => collect(), 'attestation' => null, 'window_start' => $windowStart];
         if ($requirement->kind === CertificateRequirementKind::Attestation) {
             $attestation = $enrollment->attestations->first(fn ($row) => $row->certificate_requirement_id === $requirement->id && $row->cycle === $enrollment->cycle);
@@ -101,6 +102,7 @@ class CertificateProgressService
                 $requirement->certificationRole !== null && $tag->role?->nameKey() !== $requirement->certificationRole->nameKey() => 'Activity role does not match.',
                 $certificate->program_scope_mode !== ProgramScopeMode::All && ($certificate->program_scope_mode === ProgramScopeMode::None || array_intersect($activity->programs->modelKeys(), $certificate->programs->modelKeys()) === []) => 'Activity programs do not overlap this certificate.',
                 $windowStart !== null && $activity->engagement_date->lt($windowStart) => 'Before the rolling window.',
+                $asOf !== null && $activity->engagement_date->gt($asOf) => 'After the evaluation date.',
                 $previousAwardDate !== null && $enrollment->cycle > 1 && $activity->engagement_date->toDateString() <= $previousAwardDate->toDateString() => 'On or before the previous award date.',
                 default => null,
             };

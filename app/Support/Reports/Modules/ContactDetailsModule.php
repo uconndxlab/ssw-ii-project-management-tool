@@ -8,17 +8,12 @@ use App\Models\Agreement;
 use App\Models\LoggingField;
 use App\Models\Organization;
 use App\Models\User;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
-use App\Support\Reports\ReportPagePacker;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-class ContactDetailsModule implements ReportModule
+class ContactDetailsModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
     public function key(): string
     {
         return 'contact_details';
@@ -37,26 +32,6 @@ class ContactDetailsModule implements ReportModule
     public function icon(): string
     {
         return 'bi-card-text';
-    }
-
-    public function allowsMultiple(): bool
-    {
-        return false;
-    }
-
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
-    public function sharesPageByDefault(): bool
-    {
-        return false;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -98,7 +73,10 @@ class ContactDetailsModule implements ReportModule
                 'user',
                 'participants',
                 'organizations',
-                'loggingFieldAnswers.loggingField',
+                // A shared activity holds one set of agreement-context answers per agreement; print only this one's.
+                'loggingFieldAnswers' => fn ($query) => $query
+                    ->where(fn ($scope) => $scope->where('context_type', '!=', 'agreement')->orWhere('context_id', $context->agreement()->id))
+                    ->with('loggingField'),
             ])
             ->orderBy('engagement_date')
             ->orderBy('id')
@@ -132,7 +110,6 @@ class ContactDetailsModule implements ReportModule
             'include_internal_staff_in_attendees' => $config['include_internal_staff_in_attendees'],
             'entries' => $entries,
             'no_extras' => $noExtras,
-            'pages' => $this->packEntries($entries, $heading, $context->leadsWithBanner, $noExtras, $context->isLandscape()),
             'available_logging_fields' => $fields->map(fn (LoggingField $field): array => [
                 'id' => $field->id,
                 'name' => $field->name,
@@ -141,14 +118,9 @@ class ContactDetailsModule implements ReportModule
         ];
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.contact-details';
-    }
-
-    public function editorView(): string
-    {
-        return 'reports.modules.editor.contact-details';
+        return 'contact-details';
     }
 
     /**
@@ -169,6 +141,7 @@ class ContactDetailsModule implements ReportModule
             ->whereIn('activity_id', Activity::query()
                 ->whereHas('agreements', fn (Builder $query) => $query->whereKey($agreement->id))
                 ->select('activities.id'))
+            ->where(fn (Builder $scope) => $scope->where('context_type', '!=', 'agreement')->orWhere('context_id', $agreement->id))
             ->distinct()
             ->pluck('logging_field_id');
 
@@ -275,65 +248,5 @@ class ContactDetailsModule implements ReportModule
         }
 
         return trim($labels[(string) $value] ?? (string) $value);
-    }
-
-    /**
-     * @param  list<array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}>  $entries
-     * @return list<list<array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}>>
-     */
-    private function packEntries(array $entries, string $heading, bool $leadsWithBanner, bool $noExtras, bool $landscape): array
-    {
-        $heights = [];
-        foreach ($entries as $entry) {
-            $heights[] = $this->entryHeight($entry, $landscape);
-        }
-
-        [$first, $later] = ReportPagePacker::contentBudgets(ReportPagePacker::headingHeight($heading, $landscape), $leadsWithBanner, $landscape);
-        if ($noExtras) {
-            $first -= ReportPagePacker::linesHeight(1, 10, ReportPagePacker::px(6));
-        }
-
-        return ReportPagePacker::chunk($entries, $heights, $first, $later);
-    }
-
-    /**
-     * @param  array{date: string, title: string, organizations: string, attendees: string, summary: string, extra_fields: list<array{label: string, value: string}>}  $entry
-     */
-    private function entryHeight(array $entry, bool $landscape): float
-    {
-        $width = ReportPagePacker::contentWidth($landscape);
-        $labelWidth = ($width * 0.22) - ReportPagePacker::px(16);
-        $valueWidth = ($width * 0.78) - ReportPagePacker::px(16);
-        $titleWidth = ($width * 0.70) - ReportPagePacker::px(16);
-
-        $height = ReportPagePacker::linesHeight(
-            ReportPagePacker::textLines($entry['title'], $titleWidth, 11),
-            11,
-            ReportPagePacker::px(12),
-            1.25,
-        );
-
-        $rows = [
-            ['Attendees', $entry['attendees'] !== '' ? $entry['attendees'] : '—'],
-            ['Summary', $entry['summary'] !== '' ? $entry['summary'] : '—'],
-        ];
-        if ($entry['organizations'] !== '') {
-            array_unshift($rows, ['Organizations', $entry['organizations']]);
-        }
-        foreach ($entry['extra_fields'] as $field) {
-            $rows[] = [$field['label'], $field['value']];
-        }
-
-        foreach ($rows as [$label, $value]) {
-            $lines = max(
-                ReportPagePacker::textLines($label, $labelWidth, 8),
-                ReportPagePacker::textLines($value, $valueWidth, 10),
-            );
-            // mPDF sets table cells at about 1.2 line height; 1.25 keeps a little slack.
-            $height += ReportPagePacker::linesHeight($lines, 10, ReportPagePacker::px(13), 1.25);
-        }
-
-        // The card's 12px bottom margin; measured cards land about 1mm under this estimate.
-        return $height + ReportPagePacker::px(12);
     }
 }

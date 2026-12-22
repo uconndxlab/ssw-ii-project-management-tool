@@ -10,8 +10,11 @@ use App\Models\ContactFamily;
 use App\Models\Report;
 use App\Models\ReportBlock;
 use App\Models\ReportRequest;
+use App\Support\Reports\ReportPdfRenderer;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Storage;
+use Mockery\MockInterface;
+use Mpdf\MpdfException;
 
 beforeEach(function () {
     $this->agreement = Agreement::factory()->create([
@@ -50,6 +53,7 @@ it('refuses report builder routes to a program admin', function (string $method,
         'agreements.report-builder.index', 'agreements.report-builder.store' => route($name, $agreement),
         'agreements.reports.download', 'agreements.reports.copy' => route($name, [$agreement, $export]),
         'agreements.report-builder.blocks.edit',
+        'agreements.report-builder.blocks.duplicate',
         'agreements.report-builder.blocks.update',
         'agreements.report-builder.blocks.destroy' => route($name, [$agreement, $report, $block]),
         default => route($name, [$agreement, $report]),
@@ -67,8 +71,8 @@ it('refuses report builder routes to a program admin', function (string $method,
     ['POST', 'agreements.report-builder.store'],
     ['GET', 'agreements.report-builder.edit'],
     ['PATCH', 'agreements.report-builder.update'],
-    ['POST', 'agreements.report-builder.starter'],
     ['POST', 'agreements.report-builder.blocks.store'],
+    ['POST', 'agreements.report-builder.blocks.duplicate'],
     ['GET', 'agreements.report-builder.blocks.edit'],
     ['PUT', 'agreements.report-builder.blocks.update'],
     ['POST', 'agreements.report-builder.blocks.reorder'],
@@ -80,70 +84,146 @@ it('refuses report builder routes to a program admin', function (string $method,
     ['POST', 'agreements.reports.copy'],
 ]);
 
-it('starts a blank draft on the agreement reporting period', function () {
-    $response = $this->actingAs($this->admin)->post(route('agreements.report-builder.store', $this->agreement));
+it('offers the agreement defaults without creating a report on the reporting tab', function () {
+    Activity::factory()->hasAttached($this->agreement)->create();
 
-    $draft = Report::query()->whereKeyNot($this->report->id)->where('reportable_id', $this->agreement->id)->first();
+    $html = $this->actingAs($this->admin)
+        ->get(route('agreements.show', $this->agreement))
+        ->assertOk()
+        ->assertSee('data-bs-target="#report-new-modal"', false)
+        ->assertSee('action="'.route('agreements.report-builder.store', $this->agreement).'"', false)
+        ->assertSee('Start building')
+        ->assertSee('All sections')
+        ->getContent();
 
-    $setupUrl = route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]);
-    $response->assertRedirect($setupUrl);
-    expect($draft)->not->toBeNull();
-    expect($draft->title)->toBe('Texas Agreement');
+    $this->assertDatabaseCount('reports', 1);
+    $modal = HTMLDocument::createFromString($html, LIBXML_NOERROR)->getElementById('report-new-modal');
+    expect($modal->hasAttribute('data-open-on-load'))->toBeFalse();
+    expect($modal->querySelector('[name="title"]')->getAttribute('value'))->toBe('Texas Agreement');
+    expect($modal->querySelector('[name="period_start"]')->getAttribute('value'))->toBe('2026-01-01');
+    expect($modal->querySelector('[name="period_end"]')->getAttribute('value'))->toBe('2026-06-30');
+    expect($modal->querySelectorAll('[role="switch"]:not([checked])'))->toHaveCount(3);
+
+    $sections = [];
+    foreach ($modal->querySelectorAll('[name="sections[]"]') as $option) {
+        $sections[$option->getAttribute('value')] = $option->hasAttribute('checked');
+    }
+    expect($sections)->toBe([
+        'title_page' => true,
+        'custom_deliverable' => false,
+        'strengths' => true,
+        'action_items' => true,
+        'contact_list' => true,
+        'contact_details' => true,
+    ]);
+});
+
+it('starts a blank draft when no sections are checked', function () {
+    $response = $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), ['title' => 'Blank report']);
+
+    $draft = $this->agreement->reports()->whereKeyNot($this->report->id)->sole();
+    $url = route('agreements.report-builder.edit', [$this->agreement, $draft]);
+    $response->assertRedirect($url);
     expect($draft->blocks)->toBeEmpty();
-    expect($draft->period_start?->toDateString())->toBe('2026-01-01');
-    expect($draft->period_end?->toDateString())->toBe('2026-06-30');
     expect($draft->created_by_user_id)->toBe($this->admin->id);
 
-    $this->actingAs($this->admin)
-        ->get($setupUrl)
+    $this->get($url)
         ->assertOk()
-        ->assertSee('data-open-on-load', false)
-        ->assertSee('Set up this report')
-        ->assertSee('Check the title and reporting period before adding sections.')
-        ->assertSee('Start building')
-        ->assertSee('Add sections')
-        ->assertSee('All sections')
-        ->assertSee('0 of 5')
-        ->assertSee('name="sections[]" value="title_page"', false)
-        ->assertDontSee('data-checklist-all checked', false)
-        ->assertDontSee('name="sections[]" value="title_page" checked', false)
-        ->assertDontSee('name="sections[]" value="deliverable"', false)
+        ->assertDontSee('data-open-on-load', false)
+        ->assertDontSee('name="sections[]"', false)
         ->assertSee('This report is empty')
-        ->assertSee('Add standard agreement report')
+        ->assertSee('Add sections one at a time.')
+        ->assertSee('Add a section')
         ->assertSee('data-export-button disabled', false);
 });
 
-it('saves setup with only the selected standard sections in registry order', function (array $sections, array $expected) {
-    $this->report->blocks()->delete();
-
-    $this->actingAs($this->admin)
-        ->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
-            'version' => $this->report->refresh()->version,
-            'title' => 'Selected sections',
-        ] + $sections)->assertOk()->assertJsonPath('title', 'Selected sections');
-
-    expect($this->report->refresh()->blocks->pluck('type')->all())->toBe($expected);
-})->with([
-    'all' => [
-        ['sections' => ['title_page', 'strengths', 'action_items', 'contact_list', 'contact_details']],
-        ['title_page', 'strengths', 'action_items', 'contact_list', 'contact_details'],
-    ],
-    'some' => [['sections' => ['contact_list', 'strengths']], ['strengths', 'contact_list']],
-    'none' => [[], []],
-]);
-
-it('starts a standard draft with the registry sections', function () {
+it('creates only the selected sections in registry order and opens the builder', function () {
     $response = $this->actingAs($this->admin)
-        ->post(route('agreements.report-builder.store', $this->agreement), ['starter' => '1']);
+        ->post(route('agreements.report-builder.store', $this->agreement), [
+            'title' => 'Winter report',
+            'period_start' => '2026-02-01',
+            'period_end' => '2026-02-28',
+            'sections' => ['contact_list', 'strengths'],
+            'settings' => [
+                'include_internal_only' => '1',
+                'include_cancelled' => '0',
+                'include_not_yet_complete' => '1',
+            ],
+        ]);
 
-    $draft = Report::query()->whereKeyNot($this->report->id)->where('reportable_id', $this->agreement->id)->first();
+    $draft = $this->agreement->reports()->whereKeyNot($this->report->id)->sole();
+    $response->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $draft]));
+    expect($draft->title)->toBe('Winter report');
+    expect($draft->period_start?->toDateString())->toBe('2026-02-01');
+    expect($draft->period_end?->toDateString())->toBe('2026-02-28');
+    expect($draft->effectiveSettings())->toBe([
+        'exclude_internal_only' => false,
+        'exclude_cancelled' => true,
+        'exclude_not_yet_complete' => false,
+    ]);
+    expect($draft->blocks->pluck('type')->all())->toBe(['strengths', 'contact_list']);
+});
 
-    $response->assertRedirect(route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]));
-    expect($draft)->not->toBeNull();
-    expect($draft->blocks->pluck('type')->all())->toContain('title_page', 'strengths', 'action_items', 'contact_list');
+it('reopens the new report modal with the submitted values and no draft for an invalid period', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), [
+            'title' => 'Winter report',
+            'period_start' => '2026-03-01',
+            'period_end' => '2026-02-28',
+        ])
+        ->assertRedirect(route('agreements.show', $this->agreement).'#reporting')
+        ->assertSessionHasErrors(['period_end' => 'The period end must be on or after the period start.']);
 
-    $this->get(route('agreements.report-builder.edit', [$this->agreement, $draft, 'setup' => 1]))
-        ->assertOk()->assertDontSee('name="sections[]"', false);
+    $this->assertDatabaseCount('reports', 1);
+    $this->get(route('agreements.show', $this->agreement))
+        ->assertOk()
+        ->assertSee('data-open-on-load', false)
+        ->assertSee('The period end must be on or after the period start.')
+        ->assertSee('value="Winter report"', false)
+        ->assertSee('0 of 5');
+});
+
+it('keeps the ticked sections and switches when the new report modal reopens', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), [
+            'title' => 'Winter report',
+            'period_start' => '2026-03-01',
+            'period_end' => '2026-02-28',
+            'sections' => ['strengths'],
+            'settings' => ['include_cancelled' => '1'],
+        ])
+        ->assertSessionHasErrors('period_end');
+
+    $html = $this->get(route('agreements.show', $this->agreement))->assertOk()->getContent();
+    $modal = HTMLDocument::createFromString($html, LIBXML_NOERROR)->getElementById('report-new-modal');
+    $checked = [];
+    foreach ($modal->querySelectorAll('[name="sections[]"]') as $option) {
+        if ($option->hasAttribute('checked')) {
+            $checked[] = $option->getAttribute('value');
+        }
+    }
+    expect($checked)->toBe(['strengths']);
+    expect($modal->querySelector('[role="switch"][name="settings[include_cancelled]"]')->hasAttribute('checked'))->toBeTrue();
+    expect($modal->querySelector('[role="switch"][name="settings[include_internal_only]"]')->hasAttribute('checked'))->toBeFalse();
+});
+
+it('shows the error instead of failing when a new report field is submitted as an array', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.store', $this->agreement), ['title' => ['Winter']])
+        ->assertSessionHasErrors('title');
+
+    $this->get(route('agreements.show', $this->agreement))
+        ->assertOk()
+        ->assertSee('data-open-on-load', false)
+        ->assertSee('value="Texas Agreement"', false);
+    $this->assertDatabaseCount('reports', 1);
+});
+
+it('has no endpoint for adding the standard set to an existing draft', function () {
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.edit', [$this->agreement, $this->report]).'/starter')
+        ->assertNotFound();
 });
 
 it('renders the builder toolbar, outline actions, and paper', function () {
@@ -161,11 +241,16 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertSee('aria-label="Back to Texas Agreement"', false)
         ->assertSee(route('agreements.show', $this->agreement).'#reporting', false)
         ->assertSee('data-report-builder', false)
+        ->assertSee('data-page-geometry=\'{"portrait":{"widthMm":215.9,"printableMm":247.4}', false)
         ->assertSee('app-rail-hidden', false)
         ->assertSee('data-builder-title', false)
         ->assertDontSee('data-builder-period', false)
         ->assertDontSee('aria-label="Breadcrumb"', false)
         ->assertSee('Add section')
+        ->assertSee('aria-label="Pin sections open"', false)
+        ->assertSee('aria-label="Pages and zoom"', false)
+        ->assertSee('data-page-input', false)
+        ->assertSee('Fit width')
         ->assertSee('aria-label="Report settings"', false)
         ->assertSee('Export PDF')
         ->assertSee('data-confirm-title="Export this report?"', false)
@@ -175,9 +260,13 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertSee('This logs an export and saves a snapshot of the report as it is now.', false)
         ->assertSee('The report stays a draft you can keep editing.', false)
         ->assertSee('All changes saved')
-        ->assertSee('aria-label="Move Title Page up"', false)
-        ->assertSee('aria-label="Move Deliverable Progress down"', false)
-        ->assertSee('aria-label="Remove Title Page"', false)
+        ->assertSee('aria-label="Section actions for Title Page', false)
+        ->assertSee('aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"', false)
+        ->assertDontSee('data-move-up', false)
+        ->assertSee('aria-label="Duplicate Deliverable Progress', false)
+        ->assertDontSee('aria-label="Duplicate Title Page', false)
+        ->assertSee('aria-label="Insert after Title Page', false)
+        ->assertSee('aria-label="Remove Title Page', false)
         ->assertSee('3 in report', false)
         ->assertSee('data-editor-done', false)
         ->assertSee('data-canvas-block="'.$this->titleBlock->id.'"', false)
@@ -250,7 +339,6 @@ it('saves report settings and refreshes the paper and open section defaults', fu
         'period_start' => '2026-02-01',
         'period_end' => '2026-02-28',
         'active_block_id' => $this->titleBlock->id,
-        'sections' => ['contact_list'],
         'settings' => [
             'include_internal_only' => true,
             'include_cancelled' => true,
@@ -262,8 +350,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
         ->assertJsonPath('version', 2)
         ->assertJsonPath('editor_version', 4)
         ->assertJsonPath('title', 'Winter report')
-        ->assertJsonPath('period_label', 'February 1, 2026 to February 28, 2026')
-        ->assertJsonStructure(['outline_html', 'canvas_html', 'saved_at']);
+        ->assertJsonStructure(['outline_html', 'canvas_html']);
     expect($response->json('editor_html'))->toContain('data-default-value="2026-02-01"', 'data-default-value="2026-02-28"');
 
     $this->report->refresh();
@@ -271,6 +358,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
     expect($this->report->title)->toBe('Winter report');
     expect($this->report->blocks->modelKeys())->toBe([$this->titleBlock->id]);
     expect($this->report->period_start?->toDateString())->toBe('2026-02-01');
+    expect($this->report->periodLabel())->toBe('February 1, 2026 to February 28, 2026');
     expect($this->report->updated_by_user_id)->toBe($this->admin->id);
     expect($this->report->effectiveSettings())->toBe([
         'exclude_internal_only' => false,
@@ -279,7 +367,7 @@ it('saves report settings and refreshes the paper and open section defaults', fu
     ]);
 });
 
-it('returns 409 for stale settings without changing the report or adding starter sections', function () {
+it('returns 409 for stale settings without changing the report', function () {
     $this->report->blocks()->delete();
     $this->report->version = 2;
     $this->report->save();
@@ -289,7 +377,6 @@ it('returns 409 for stale settings without changing the report or adding starter
         'title' => 'Stale title',
         'period_start' => '2026-04-01',
         'period_end' => '2026-06-30',
-        'sections' => ['title_page'],
     ])->assertConflict()->assertExactJson([
         'message' => 'The report settings were changed in another tab or by someone else.',
         'conflict' => true,
@@ -338,7 +425,7 @@ it('adds, rejects, and inserts sections', function () {
 
     $added = $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
         'type' => 'deliverable',
-    ])->assertOk()->assertJsonStructure(['block_id', 'outline_html', 'canvas_html', 'block_count']);
+    ])->assertOk()->assertJsonStructure(['block_id', 'outline_html', 'canvas_html']);
 
     $inserted = $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
         'type' => 'contact_list',
@@ -348,7 +435,7 @@ it('adds, rejects, and inserts sections', function () {
     $blocks = $this->report->refresh()->blocks;
 
     expect($this->report->version)->toBe(1);
-    expect($inserted->json('block_count'))->toBe(3);
+    expect($inserted->json('block_id'))->toBe($blocks[1]->id);
     expect($blocks->pluck('type')->all())->toBe(['title_page', 'contact_list', 'deliverable']);
     expect($added->json('block_id'))->toBe($blocks[2]->id);
 });
@@ -381,13 +468,90 @@ it('returns the section editor and stores only sanitized settings', function () 
         ->assertJsonPath('block_id', $this->titleBlock->id)
         ->assertJsonPath('version', 3)
         ->assertJsonPath('subtitle', 'Winter report')
-        ->assertJsonStructure(['outline_html', 'canvas_html', 'editor_html', 'saved_at']);
+        ->assertJsonStructure(['outline_html', 'canvas_html', 'editor_html']);
 
     $config = $this->titleBlock->refresh()->config;
     expect($this->titleBlock->version)->toBe(3);
     expect($config['agreement_title'])->toBe('Winter report');
     expect($config)->not->toHaveKey('injected');
     expect($this->report->fresh()->updated_by_user_id)->toBe($this->admin->id);
+});
+
+it('keeps every section setting in its ordered, initially open editor group', function () {
+    $report = publicationReport(withContactsAndCertification: true);
+    $blocks = $report->blocks->keyBy('type');
+    $blocks['title_page']->update(['config' => ['custom_people' => ['Alex Smith']]]);
+    $organizationId = $report->reportable->organizations->sole()->id;
+    $layout = ['layout' => ['config[orientation]', 'config[share_page]']];
+    $window = ['config[window_start]', 'config[window_end]', 'config[show_previous]'];
+    $switches = [
+        'config[share_page]', 'config[show_previous]', 'config[show_program_badges]', 'config[show_breakdown_rows]',
+        'config[include_empty_organizations]', 'config[include_cancelled_column]', 'config[show_end_date_column]',
+        'config[include_internal_staff_in_attendees]', 'config[show_model_column]', 'config[show_organizations]',
+    ];
+    $bullets = [
+        'content' => [
+            'config[heading]',
+            'config[groups][0][key]', 'config[groups][0][program_id]', 'config[groups][0][label]',
+            'config[groups][0][items][row-0][_delete]', 'config[groups][0][items][row-0][value]',
+        ],
+    ] + $layout;
+    $editors = [
+        'title_page' => [
+            'title' => ['config[agreement_title]', 'config[subtitle]'],
+            'people' => [
+                'config[people_source]', 'config[people_heading]', 'config[selected_user_ids][]',
+                'config[custom_people][row-0][_delete]', 'config[custom_people][row-0][value]', 'config[show_program_badges]',
+            ],
+            'period' => ['config[period_start]', 'config[period_end]', 'config[period_display]', 'config[period_label_override]'],
+        ],
+        'deliverable' => [
+            'content' => ['config[deliverable_id]', 'config[heading_override]', 'config[show_breakdown_rows]'],
+            'period' => $window,
+        ] + $layout,
+        'custom_deliverable' => [
+            'content' => ['config[heading]', 'config[activity_family_ids][]', 'config[activity_type_ids][]', 'config[measure]'],
+            'period' => $window,
+        ] + $layout,
+        'contacts_by_provider' => [
+            'content' => [
+                'config[heading]', 'config[activity_type_ids][]', 'config[include_empty_organizations]',
+                'config[include_cancelled_column]', 'config[cancelled_column_label]', 'config[show_end_date_column]',
+                'config[end_date_column_sublabel]', "config[organization_end_dates][{$organizationId}]",
+            ],
+        ] + $layout,
+        'contact_details' => [
+            'content' => ['config[heading]', 'config[attendees_field_id]', 'config[include_internal_staff_in_attendees]', 'config[summary_field_id]', 'config[extra_logging_field_ids][]'],
+        ] + $layout,
+        'contact_list' => [
+            'content' => ['config[heading]', 'config[show_model_column]', 'config[show_organizations]'],
+        ] + $layout,
+        'strengths' => $bullets,
+        'action_items' => $bullets,
+        'certification_progress' => [
+            'content' => ['config[heading]', 'config[year]', 'config[certificate_ids][]', 'config[candidate_ids][]', 'config[candidates_per_page]'],
+        ] + $layout,
+    ];
+
+    $this->actingAs($this->admin);
+    foreach ($editors as $type => $expected) {
+        $html = $this->getJson(route('agreements.report-builder.blocks.edit', [$report->reportable, $report, $blocks[$type]]))
+            ->assertOk()->json('editor_html');
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $groups = $document->querySelectorAll('details[data-editor-group]');
+
+        expect(array_map(fn ($group): string => $group->getAttribute('data-editor-group'), iterator_to_array($groups)))->toBe(array_keys($expected));
+        foreach ($groups as $group) {
+            expect($group->hasAttribute('open'))->toBeTrue();
+            $fields = $group->querySelectorAll('[name]');
+            expect(array_map(fn ($field): string => $field->getAttribute('name'), iterator_to_array($fields)))
+                ->toContain(...$expected[$group->getAttribute('data-editor-group')]);
+        }
+        // A switch's hidden fallback shares its name, so check the checkbox itself moved too.
+        foreach (array_intersect(array_merge(...array_values($expected)), $switches) as $name) {
+            expect($document->querySelector('details[data-editor-group] input[type="checkbox"][name="'.$name.'"]'))->not->toBeNull();
+        }
+    }
 });
 
 it('stores posted page orientation and sharing on a section', function (string $sharePage, bool $stored) {
@@ -514,6 +678,33 @@ it('shifts both following sections when inserting after the first of three', fun
     expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $response->json('block_id'), ...$following->modelKeys()]);
 });
 
+it('duplicates a section with its settings directly below the source and shifts later sections', function () {
+    $source = ReportBlock::factory()->for($this->report)->create([
+        'type' => 'deliverable',
+        'config' => ['heading' => 'First quarter', 'share_page' => true],
+    ]);
+    $following = ReportBlock::factory()->for($this->report)->count(2)->create(['type' => 'deliverable']);
+
+    $response = $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.duplicate', [$this->agreement, $this->report, $source]))
+        ->assertOk()->assertJsonStructure(['block_id', 'outline_html', 'canvas_html']);
+
+    $blocks = $this->report->fresh()->blocks;
+    expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $source->id, $response->json('block_id'), ...$following->modelKeys()]);
+    expect($blocks->pluck('position')->all())->toBe([0, 1, 2, 3, 4]);
+    expect($blocks[2]->type)->toBe($source->type);
+    expect($blocks[2]->config)->toBe($source->config);
+});
+
+it('returns 422 without adding another copy of a single-copy section', function () {
+    $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.duplicate', [$this->agreement, $this->report, $this->titleBlock]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['type' => 'Title Page is already on this report.']);
+
+    expect($this->report->fresh()->blocks->modelKeys())->toBe([$this->titleBlock->id]);
+});
+
 it('closes the position gap after removing the middle section of three', function () {
     [$middle, $last] = ReportBlock::factory()->for($this->report)->count(2)->create(['type' => 'deliverable']);
 
@@ -540,6 +731,7 @@ it('returns 404 for a section from another report on the same agreement', functi
     expect($block->fresh()->config)->toBe([]);
 })->with([
     ['GET', 'edit'],
+    ['POST', 'duplicate'],
     ['PUT', 'update'],
     ['DELETE', 'destroy'],
 ]);
@@ -576,9 +768,10 @@ it('shows the saved custom deliverable filters, rows, measure and page layout', 
         'Include progress from before the start date',
         'name="config[activity_type_ids][]" value="'.$ticked->id.'" checked',
         'name="config[measure]" value="observed_hours" checked',
-        '>Table<',
+        'Measure',
         'Page layout',
     )->not->toContain(
+        '>Table<',
         'name="config[activity_type_ids][]" value="'.$unticked->id.'" checked',
         'data-editor-notice',
         'data-checklist-group',
@@ -601,7 +794,7 @@ it('saves cleared custom deliverable checklists and the previous progress switch
         ->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block]), [
             'version' => $block->refresh()->version,
             'config' => ['measure' => 'observed_hours', 'show_previous' => '0'],
-        ])->assertOk()->assertJsonMissingPath('editor_notice_html')->assertJsonPath('subtitle', 'Observed hours · No rows');
+        ])->assertOk()->assertJsonMissingPath('editor_notice_html')->assertJsonPath('subtitle', 'Deliverable Summary');
 
     expect($block->fresh()->config)->toMatchArray([
         'activity_family_ids' => [],
@@ -705,7 +898,7 @@ it('reorders sections only when the ids match the draft', function () {
         ->toBeLessThan(strpos($response->json('outline_html'), 'Title Page'));
 });
 
-it('removes a section and can refill the draft from the standard set', function () {
+it('removes the last section and offers individual sections on the empty canvas', function () {
     $this->actingAs($this->admin)
         ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, 'missing']))
         ->assertNotFound();
@@ -713,17 +906,10 @@ it('removes a section and can refill the draft from the standard set', function 
     $this->actingAs($this->admin)
         ->deleteJson(route('agreements.report-builder.blocks.destroy', [$this->agreement, $this->report, $this->titleBlock->id]))
         ->assertOk()
-        ->assertJsonPath('block_count', 0)
+        ->assertJsonPath('outline_html', fn (string $html): bool => str_contains($html, 'data-outline-empty'))
         ->assertJsonPath('canvas_html', fn (string $html): bool => str_contains($html, 'data-add-block-type="title_page"'));
 
     expect($this->report->fresh()->blocks)->toBeEmpty();
-
-    $this->actingAs($this->admin)
-        ->postJson(route('agreements.report-builder.starter', [$this->agreement, $this->report]))
-        ->assertOk()
-        ->assertJsonPath('block_count', fn (int $count): bool => $count > 0);
-
-    expect($this->report->fresh()->blocks->pluck('type')->all())->toContain('title_page');
 });
 
 it('duplicates a draft onto a new editable copy', function () {
@@ -758,6 +944,46 @@ it('refuses to export an empty draft', function () {
         ->assertJsonValidationErrors(['blocks' => 'Add at least one section before exporting.']);
 
     expect(ReportRequest::query()->count())->toBe(0);
+});
+
+it('shows a friendly error when the pdf cannot be created', function () {
+    Storage::fake();
+    $this->partialMock(ReportPdfRenderer::class, function (MockInterface $renderer): void {
+        $renderer->shouldReceive('renderPdfBinary')->andThrow(new MpdfException('Unable to render'));
+    });
+    $countBefore = ReportRequest::query()->count();
+
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.export', [$this->agreement, $this->report]))
+        ->assertRedirect()
+        ->assertSessionHas('error', "The PDF couldn't be created. Try exporting again.");
+
+    expect(ReportRequest::query()->count())->toBe($countBefore);
+});
+
+it('exports a pdf when the preview sends page breaks', function () {
+    Storage::fake();
+    $payload = json_encode([
+        $this->titleBlock->id => ['new_page' => true, 'breaks' => []],
+    ], JSON_THROW_ON_ERROR);
+
+    $response = $this->actingAs($this->admin)->post(route('agreements.report-builder.export', [$this->agreement, $this->report]), [
+        'page_breaks' => $payload,
+    ]);
+
+    $response->assertOk();
+    expect($response->streamedContent())->toStartWith('%PDF');
+});
+
+it('exports a pdf when page breaks are malformed', function () {
+    Storage::fake();
+
+    $response = $this->actingAs($this->admin)->post(route('agreements.report-builder.export', [$this->agreement, $this->report]), [
+        'page_breaks' => '{not json',
+    ]);
+
+    $response->assertOk();
+    expect($response->streamedContent())->toStartWith('%PDF');
 });
 
 it('exports an immutable pdf that can be downloaded again and copied back to a draft', function () {
@@ -862,7 +1088,7 @@ it('lists drafts and exported pdfs on the reporting tab', function () {
         ->assertOk()
         ->assertSee('Reports')
         ->assertSee('New report')
-        ->assertSee('Standard sections')
+        ->assertSee('Start building')
         ->assertSee('Texas Summary')
         ->assertSee('1 section')
         ->assertSee('Open builder')
@@ -1044,6 +1270,7 @@ it('returns just the reports card when changing page size on the agreement page'
         ->get(route('agreements.show', [$this->agreement, 'per_page' => 10, 'page' => 1]))
         ->assertOk()
         ->assertViewIs('agreements.partials.reporting-tab')
+        ->assertDontSee('id="report-new-modal"', false)
         ->assertSee('Texas Summary');
 });
 
@@ -1059,6 +1286,10 @@ it('places the provider end date immediately after the provider name', function 
                     'end_date' => 'Mar 1, 2026',
                 ]],
                 'columns' => [['id' => 1, 'name' => 'Coaching']],
+                'column_bands' => [[
+                    ['id' => 1, 'name' => 'Coaching', 'cancelled' => false],
+                    ['id' => null, 'name' => 'Cancelled', 'cancelled' => true],
+                ]],
                 'include_cancelled_column' => true,
                 'cancelled_column_label' => 'Cancelled',
                 'show_end_date_column' => true,

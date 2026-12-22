@@ -5,16 +5,23 @@
 @endphp
 
 <div class="report-module-editor">
-    @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
+    <x-report-editor-group title="Content" key="content">
+        @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
 
-    @include('reports.modules.editor.partials.checklist', [
-        'field' => 'activity_type_ids',
-        'label' => 'Activity types',
-        'options' => $data['available_activity_types'],
-        'empty' => 'This agreement has no activity types yet.',
-    ])
+        @include('reports.modules.editor.partials.checklist', [
+            'field' => 'activity_type_ids',
+            'label' => 'Activity types',
+            'options' => $data['available_activity_types'],
+            'empty' => 'This agreement has no activity types yet.',
+        ])
 
-    <x-form-subsection title="Columns" class="mt-4">
+        <x-form-switch
+            name="config[include_empty_organizations]"
+            :id="$uid.'-empty'"
+            label="Include organizations with no contacts"
+            :checked="$config['include_empty_organizations']"
+        />
+
         <div data-provider-option>
             <x-form-switch
                 name="config[include_cancelled_column]"
@@ -53,14 +60,5 @@
                 </x-form-field>
             </div>
         </div>
-    </x-form-subsection>
-
-    <x-form-options>
-        <x-form-switch
-            name="config[include_empty_organizations]"
-            :id="$uid.'-empty'"
-            label="Include organizations with no contacts"
-            :checked="$config['include_empty_organizations']"
-        />
-    </x-form-options>
+    </x-report-editor-group>
 </div>

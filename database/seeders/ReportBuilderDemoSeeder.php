@@ -50,6 +50,10 @@ class ReportBuilderDemoSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('The report builder demo seeder must not run in production.');
+        }
+
         DB::transaction(function (): void {
             // The state has a unique name. Lock it first so concurrent seeds cannot create two agreements.
             $state = State::query()->lockForUpdate()->firstOrCreate(['name' => 'West Virginia'], ['code' => 'WV']);

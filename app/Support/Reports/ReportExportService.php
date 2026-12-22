@@ -22,10 +22,13 @@ class ReportExportService
         private PrivateFileService $files,
     ) {}
 
-    public function export(Report $report, User $actor): ReportRequest
+    /**
+     * @param  array<array-key, mixed>  $pageBreaks
+     */
+    public function export(Report $report, User $actor, array $pageBreaks = []): ReportRequest
     {
         $agreement = ReportContext::fromReport($report)->agreement();
-        $binary = $this->pdf->renderPdfBinary($report);
+        $binary = $this->pdf->renderPdfBinary($report, $pageBreaks);
         $directory = config('reports.storage_directory', 'agreement-reports');
         $path = $this->files->storeContents($binary, is_string($directory) ? $directory : 'agreement-reports', 'pdf');
         $filename = Str::slug($report->title ?: $agreement->name).'-'.now()->format('Y-m-d').'.pdf';

@@ -1,3 +1,20 @@
+/* The report preview measures page breaks in mPDF's own font files, so the PDF breaks in the same places. */
+@font-face {
+    font-family: 'DejaVu Sans Condensed';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('../../vendor/mpdf/mpdf/ttfonts/DejaVuSansCondensed.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'DejaVu Sans Condensed';
+    font-style: normal;
+    font-weight: 700;
+    font-display: block;
+    src: url('../../vendor/mpdf/mpdf/ttfonts/DejaVuSansCondensed-Bold.ttf') format('truetype');
+}
+
 /* Design tokens: the Innovations brand palette (navy ink, a steel-tinted canvas, one steel accent with a teal focus
    ring) over a cool neutral ramp, hairline borders, a 4/6/8 radius scale and 14px base type, pushed through Bootstrap's variables so every stock component follows. DESIGN.md has the rationale. */
 :root {
@@ -1949,7 +1966,7 @@ html[data-rail="unpinned"] .app-rail-pin-on {
     }
 }
 
-/* Form controls: outlines you can see (3:1), 36px high (32px small), a cobalt focus ring. */
+/* Form controls: outlines you can see (3:1), 36px high (32px small), a teal focus ring. */
 .form-control,
 .form-select {
     --bs-border-radius: 0.375rem;
@@ -4554,11 +4571,13 @@ a.app-row-link:focus-visible::after {
     color: var(--app-ink);
 }
 
+/* Three columns, so the page and zoom controls stay centered whatever the title's length. */
 .report-builder-toolbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
     flex-shrink: 0;
     align-items: center;
-    gap: 0.75rem;
+    gap: 1.5rem;
     height: 48px;
     min-width: 0;
     margin-bottom: 0.75rem;
@@ -4604,22 +4623,30 @@ a.app-row-link:focus-visible::after {
     white-space: nowrap;
 }
 
-.report-builder-toolbar .app-tag,
+.report-builder-toolbar .app-status,
 .report-builder-toolbar .report-save-status {
     flex: none;
     white-space: nowrap;
 }
 
-.report-builder-toolbar .app-tag {
+.report-builder-toolbar .app-status {
     cursor: default;
+}
+
+.report-builder-toolbar-start {
+    display: flex;
+    grid-column: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
 }
 
 .report-builder-toolbar-actions {
     display: flex;
-    flex: none;
+    grid-column: 3;
+    justify-self: end;
     align-items: center;
     gap: 0.5rem;
-    margin-left: auto;
 }
 
 .report-builder-icon-btn {
@@ -4668,10 +4695,6 @@ a.app-row-link:focus-visible::after {
     box-shadow: var(--app-card-shadow);
 }
 
-.report-add-dropdown {
-    flex: none;
-}
-
 .report-outline-scroll {
     flex: 1 1 auto;
     min-width: 0;
@@ -4718,6 +4741,138 @@ a.app-row-link:focus-visible::after {
     }
 }
 
+/* PDF-viewer controls, centered in the toolbar. */
+.report-viewer {
+    display: flex;
+    grid-column: 2;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Ghost controls, like Chrome's PDF viewer: no edges at rest, the back button's fill on hover, the ring on focus. */
+.report-viewer-page {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0;
+    color: var(--app-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.report-viewer-page-input {
+    box-sizing: content-box;
+    height: 2rem;
+    padding: 0 0.375rem;
+    color: var(--app-ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: right;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--bs-border-radius);
+    outline: 0;
+}
+
+.report-viewer-page-input:hover {
+    background: var(--app-surface-fill);
+}
+
+.report-viewer-page-input:focus {
+    background: var(--bs-body-bg);
+    border-color: var(--app-accent);
+    box-shadow: var(--app-ring);
+}
+
+/* The same hairline as the toolbar's, between the page and zoom controls. */
+.report-viewer > .report-builder-toolbar-rule {
+    align-self: center;
+    height: 1.25rem;
+    margin: 0 0.25rem;
+}
+
+.report-viewer-zoom-group {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+}
+
+.report-viewer-step {
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+.report-viewer-step:disabled {
+    color: var(--app-muted);
+    background: none;
+    opacity: 0.5;
+}
+
+/* The percentage opens the preset menu. */
+.report-viewer-zoom {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-width: 4.5rem;
+    height: 2rem;
+    padding: 0 0.5rem;
+    color: var(--app-ink);
+    font-variant-numeric: tabular-nums;
+    background: none;
+    border: 0;
+    border-radius: var(--bs-border-radius);
+}
+
+.report-viewer-zoom::after {
+    content: "\F282";
+    color: var(--app-muted);
+    font-family: bootstrap-icons;
+    font-size: 0.625rem;
+}
+
+.report-viewer-zoom:is(:hover, [aria-expanded="true"]) {
+    background: var(--app-surface-fill);
+}
+
+.report-viewer-zoom:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--app-ring);
+}
+
+/* The app sidebar's pin, keyed to this list's own pressed state rather than html[data-rail]. */
+.report-outline-pin {
+    display: none;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    color: var(--bs-secondary-color);
+    background: none;
+    border: 0;
+    border-radius: var(--bs-border-radius);
+}
+
+.report-outline-pin:hover {
+    background-color: var(--app-surface-inset);
+}
+
+.report-outline-pin[aria-pressed="true"] {
+    color: var(--bs-primary-text-emphasis);
+    background-color: var(--bs-primary-bg-subtle);
+}
+
+.report-outline-pin[aria-pressed="true"] .report-outline-pin-off,
+.report-outline-pin[aria-pressed="false"] .report-outline-pin-on {
+    display: none;
+}
+
+.report-outline-pin:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--app-ring-inset);
+}
+
 .report-builder-canvas {
     --report-page-height: 11in;
     --report-margin-top: 14mm;
@@ -4730,8 +4885,15 @@ a.app-row-link:focus-visible::after {
     gap: var(--report-page-gap);
     min-width: 0;
     max-width: 100%;
-    padding: 1rem 0 2rem;
+    /* --report-center-shift (from JS) moves the sheet toward the window's center: positive right, negative left. */
+    padding: 1rem calc(24px + max(0px, -1 * var(--report-center-shift, 0px))) 4rem calc(24px + max(0px, var(--report-center-shift, 0px)));
+    overflow-x: auto;
     background: var(--app-page-bg);
+}
+
+.report-builder-canvas:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--app-ring-inset);
 }
 
 .report-add-menu {
@@ -4743,7 +4905,7 @@ a.app-row-link:focus-visible::after {
 }
 
 .report-add-scroll {
-    /* The full list, capped only by the space below the menu (set when it opens). */
+    /* The larger of the spaces above and below the toggle, measured on open. */
     max-height: var(--report-add-room, 70dvh);
     padding-block: var(--bs-dropdown-padding-y);
     overflow: auto;
@@ -4792,8 +4954,7 @@ a.app-row-link:focus-visible::after {
     font-weight: 400;
 }
 
-.report-add-option-description,
-.report-outline-subtitle {
+.report-add-option-description {
     color: var(--app-muted);
     font-size: 0.75rem;
 }
@@ -4819,16 +4980,31 @@ a.app-row-link:focus-visible::after {
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.65rem 0.75rem;
+    gap: 0.375rem;
+    padding: 0.65rem 0.5rem 0.65rem 0.75rem;
     border-bottom: 1px solid var(--app-line);
+}
+
+/* Scroll shadows, as on the app's tables: under the header when rows are hidden above, over the footer when they're hidden below. */
+.report-outline-head,
+.report-outline-foot {
+    position: relative;
+    z-index: 2;
+}
+
+.report-builder-rail.has-more-above .report-outline-head {
+    box-shadow: 0 8px 8px -8px var(--app-scroll-shadow-color);
+}
+
+.report-builder-rail.has-more-below .report-outline-foot {
+    box-shadow: 0 -8px 8px -8px var(--app-scroll-shadow-color);
 }
 
 .report-outline-heading {
     display: flex;
-    align-items: baseline;
-    gap: 0.4rem;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 0.5rem;
     min-width: 0;
 }
 
@@ -4837,108 +5013,88 @@ a.app-row-link:focus-visible::after {
     font-weight: 600;
 }
 
-.report-outline-count {
-    color: var(--app-muted);
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
+/* Add section stays put under the scrolling list. */
+.report-outline-foot {
+    flex: none;
+    padding: 0.5rem 0.75rem 0.75rem;
+    border-top: 1px solid var(--app-line);
+}
+
+.report-outline-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: 100%;
+}
+
+.report-outline-add .bi {
+    line-height: 1;
 }
 
 .report-outline {
+    --report-outline-gap: 0.375rem;
     display: flex;
     flex-direction: column;
-    gap: 0.125rem;
+    gap: var(--report-outline-gap);
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
 .report-outline-item {
-    --report-outline-actions-bg: var(--bs-body-bg);
     position: relative;
+}
+
+/* Rows never change height: hover only tints the row and reveals the grip and the actions button. */
+.report-outline-row {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: 1rem 1.25rem minmax(0, 1fr) 1.75rem;
     align-items: start;
-    column-gap: 0.25rem;
-    padding: 0.3rem 0.35rem;
+    column-gap: 0.5rem;
+    padding: 0.5rem 0.375rem 0.5rem 0.25rem;
     border-radius: var(--bs-border-radius);
-    color: var(--bs-body-color);
-    background-color: var(--report-outline-actions-bg);
-    font-size: 0.875rem;
-    font-weight: 500;
+    background-color: var(--bs-body-bg);
     line-height: 1.25rem;
     cursor: grab;
 }
 
-.report-outline-item:hover {
-    --report-outline-actions-bg: var(--app-surface-inset);
-    color: var(--bs-emphasis-color);
+.report-outline-row:is(:hover, :has(.report-outline-more .show)) {
+    background-color: var(--app-surface-inset);
 }
 
-.report-outline-item.is-active {
-    --report-outline-actions-bg: var(--bs-primary-bg-subtle);
-    font-weight: 600;
-    color: var(--bs-primary-text-emphasis);
-}
-
-.report-outline-item.is-active .report-outline-grip {
-    color: var(--bs-primary);
-    opacity: 1;
-}
-
-.report-outline-item:active {
-    --report-outline-actions-bg: var(--app-press);
+.report-outline-row:active {
+    background-color: var(--app-press);
     cursor: grabbing;
 }
 
-.report-outline-item.is-in-view::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    right: 0.375rem;
-    transform: translateY(-50%);
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background-color: var(--app-accent);
-    pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .report-outline-item,
-    .report-outline-grip,
-    .report-outline-action {
-        transition: background-color var(--app-duration-fast) var(--app-ease), color var(--app-duration-fast) var(--app-ease), box-shadow var(--app-duration-fast) var(--app-ease);
-    }
+.report-outline-item.is-active .report-outline-row {
+    background-color: var(--app-accent-subtle);
 }
 
 .report-outline-grip {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1rem;
     height: 1.25rem;
     color: var(--app-muted);
-    opacity: 0.45;
-}
-
-.report-outline-item:hover .report-outline-grip,
-.report-outline-item:focus-within .report-outline-grip {
-    opacity: 1;
+    opacity: 0;
 }
 
 .report-outline-index {
-    min-width: 1.5em;
     margin-inline-end: 0.25rem;
     color: var(--app-muted);
-    font: inherit;
+    font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
-    line-height: inherit;
     text-align: right;
 }
 
 .report-outline-jump {
+    display: flex;
+    flex-direction: column;
+    gap: 0.0625rem;
     min-width: 0;
-    padding: 0 0.625rem 0 0;
+    padding: 0;
     color: inherit;
     font: inherit;
     line-height: inherit;
@@ -4946,90 +5102,165 @@ a.app-row-link:focus-visible::after {
     cursor: grab;
     background: transparent;
     border: 0;
-    border-radius: 6px;
 }
 
-.report-outline-label,
-.report-outline-subtitle {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.report-outline-name {
+    color: var(--app-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
 }
 
-.report-outline-actions {
-    display: flex;
-    gap: 0.125rem;
+/* Color only: a heavier weight would rewrap long names and shift the list. */
+.report-outline-item.is-active .report-outline-name {
+    color: var(--app-accent-ink);
+}
+
+.report-outline-type {
+    color: var(--app-muted);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+}
+
+.report-outline-more {
     align-self: center;
-    margin-inline-end: 0.625rem;
-    position: relative;
-    background-color: inherit;
     opacity: 0;
 }
 
-.report-outline-item:hover .report-outline-actions,
-.report-outline-item:focus-within .report-outline-actions {
+/* A quiet fill instead of the table rows' raised chip, which reads as a stray box on a tinted row. */
+.report-outline-more .app-row-actions-toggle {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.report-outline-more .app-row-actions-toggle:is(:hover, [aria-expanded="true"]) {
+    background-color: var(--app-press);
+    box-shadow: none;
+}
+
+.report-outline-item.is-active .report-outline-more .app-row-actions-toggle:is(:hover, [aria-expanded="true"]) {
+    background-color: var(--app-accent-press);
+}
+
+.report-outline-row:is(:hover, :focus-within) :is(.report-outline-grip, .report-outline-more),
+.report-outline-item.is-active .report-outline-more,
+.report-outline-more:has(.show) {
     opacity: 1;
 }
 
 @media (hover: none) {
-    .report-outline-actions {
+    .report-outline-more {
         opacity: 1;
     }
 }
 
-/* Hidden actions share the label's grid cell. Visible actions get their own column. */
-@media (hover: hover) {
-    .report-outline-actions {
-        margin-block: calc((1.25rem - 28px) / 2);
+/* The sections on screen get a thin steel outline and the others dim. Only color changes, never weight,
+   so names keep their wrap and the list never shifts. */
+.report-outline-item.is-in-view::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 1px solid var(--app-accent-line);
+    border-radius: var(--bs-border-radius);
+    pointer-events: none;
+}
+
+/* Sections sharing the page on screen join into one box across the gap between them. */
+.report-outline-item.is-in-view:has(+ .is-in-view)::after {
+    bottom: calc(var(--report-outline-gap) / -2);
+    border-bottom: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+.report-outline-item.is-in-view + .is-in-view::after {
+    top: calc(var(--report-outline-gap) / -2);
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.report-outline:has(.is-in-view) .report-outline-item:not(.is-in-view, .is-active) .report-outline-row:not(:hover, :focus-within) .report-outline-name {
+    color: var(--app-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .report-outline-row {
+        transition: background-color var(--app-duration-fast) var(--app-ease);
     }
 
-    .report-outline-item:not(:hover, :focus-within) .report-outline-actions {
-        grid-area: 1 / 3;
-        justify-self: end;
-        pointer-events: none;
+    .report-outline-name {
+        transition: color var(--app-duration-fast) var(--app-ease);
     }
 
-    .report-outline-jump {
-        grid-area: 1 / 3;
-    }
-
-    .report-outline-actions::before {
-        content: "";
-        position: absolute;
-        inset: 0 100% 0 -0.5rem;
-        background: linear-gradient(to right, transparent, var(--report-outline-actions-bg));
-        pointer-events: none;
+    .report-outline-grip,
+    .report-outline-more {
+        transition: opacity var(--app-duration-fast) var(--app-ease);
     }
 }
 
-.report-outline-action {
-    display: inline-flex;
+/* Browsers keep :hover on whatever slid under a still pointer; while the list scrolls, rows drop it. */
+.report-outline-scroll.is-scrolling .report-outline {
+    pointer-events: none;
+}
+
+/* One button spanning the gap and the rows' padding on either side: wherever the line shows, it clicks. */
+.report-outline-insert {
+    position: absolute;
+    z-index: 2;
+    inset-inline: 0.25rem;
+    top: calc(100% + var(--report-outline-gap) / 2 - 0.625rem);
+    display: flex;
     align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
+    height: 1.25rem;
     padding: 0;
-    color: var(--app-muted);
-    cursor: pointer;
+    color: var(--app-accent);
     background: transparent;
     border: 0;
-    border-radius: 6px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity var(--app-duration-fast) var(--app-ease);
 }
 
-.report-outline-action:hover:not(:disabled) {
-    color: var(--app-ink);
-    background: var(--app-surface-inset);
+.report-outline-insert::before,
+.report-outline-insert::after {
+    content: "";
+    flex: 1;
+    border-top: 1px dashed currentColor;
 }
 
-.report-outline-action:disabled {
-    cursor: default;
-    opacity: 0.4;
+.report-outline-insert-plus {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-inline: 0.25rem;
+    background: var(--bs-body-bg);
+    border: 1px solid currentColor;
+    border-radius: 50%;
 }
 
-.report-outline-action:focus-visible,
-.report-outline-item:has(.report-outline-jump:focus-visible) {
-    outline: none;
+.report-outline-insert-plus .bi {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+/* Sweeping past shows nothing; resting on the line reveals it. */
+.report-outline-insert:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    opacity: 1;
+    transition-delay: 150ms;
+}
+
+.report-outline-insert:is(:hover, [aria-expanded="true"]) .report-outline-insert-plus {
+    background: var(--app-accent-subtle);
+}
+
+/* The list scrolls, so focus is drawn inset where it can't be clipped. */
+.report-outline-row:has(.report-outline-jump:focus-visible),
+.report-outline-more .app-row-actions-toggle:focus-visible {
+    outline: 2px solid transparent;
     box-shadow: var(--app-ring-inset);
 }
 
@@ -5046,7 +5277,6 @@ a.app-row-link:focus-visible::after {
 .report-sheet {
     position: relative;
     width: calc(8.5in * var(--report-paper-zoom, 1));
-    max-width: 100%;
     margin-inline: auto;
 }
 
@@ -5080,8 +5310,9 @@ a.app-row-link:focus-visible::after {
 .report-paper-sheet {
     position: relative;
     width: 8.5in;
-    min-height: var(--report-page-height, 11in);
+    height: var(--report-page-height, 11in);
     margin-inline: auto;
+    overflow: hidden;
     background: #fff;
     border-radius: 0;
     box-shadow: var(--app-card-shadow);
@@ -5090,6 +5321,17 @@ a.app-row-link:focus-visible::after {
 
 .report-sheet--landscape .report-paper-sheet {
     width: 11in;
+    height: 8.5in;
+}
+
+/* A single unit taller than the page may grow; every other sheet stays fixed. */
+.report-paper-sheet[data-page-oversize] {
+    height: auto;
+    min-height: var(--report-page-height, 11in);
+    overflow: visible;
+}
+
+.report-sheet--landscape .report-paper-sheet[data-page-oversize] {
     min-height: 8.5in;
 }
 
@@ -5100,7 +5342,9 @@ a.app-row-link:focus-visible::after {
 
 .report-paper-sheet--empty {
     width: min(8.5in, 100%);
+    height: auto;
     min-height: 24rem;
+    overflow: visible;
     zoom: 1;
 }
 
@@ -5117,8 +5361,8 @@ a.app-row-link:focus-visible::after {
 
 /* Labels sit in a left gutter so nothing reads as printed content; shared labels get their top from JS. */
 .report-builder-canvas.has-side-labels {
-    /* labelGutter (120px) minus paperGutter (24px) in report-builder.js */
-    padding-left: 96px;
+    /* Reserve the full label gutter even when the sheet overflows. */
+    padding-left: calc(120px + max(0px, var(--report-center-shift, 0px)));
 }
 
 .has-side-labels .report-sheet > .report-paper-label {
@@ -5149,7 +5393,6 @@ a.app-row-link:focus-visible::after {
 
 .report-paper-scope {
     padding: var(--report-margin-top, 14mm) var(--report-margin-inline, 14mm) var(--report-margin-bottom, 18mm);
-    overflow-x: auto;
 }
 
 .report-page-footer {
@@ -5167,7 +5410,7 @@ a.app-row-link:focus-visible::after {
     font-family: sans-serif;
     font-size: 8pt;
     line-height: 1.2;
-    color: #4e4c59;
+    color: var(--app-muted);
     background: #fff;
     border-top: 0.5pt solid #d4dbe3;
 }
@@ -5181,6 +5424,20 @@ a.app-row-link:focus-visible::after {
 .report-page-footer span:last-child {
     flex: none;
     white-space: nowrap;
+}
+
+.report-page-oversize-notice {
+    position: absolute;
+    right: var(--report-margin-inline, 14mm);
+    bottom: 12mm;
+    left: var(--report-margin-inline, 14mm);
+    margin: 0;
+    font-family: sans-serif;
+    font-size: 8pt;
+    line-height: 1.2;
+    color: var(--app-muted);
+    text-align: right;
+    pointer-events: none;
 }
 
 .report-paper-empty {
@@ -5234,12 +5491,137 @@ a.app-row-link:focus-visible::after {
     font-size: inherit !important;
 }
 
-:is(.report-module-editor, #report-settings-modal) ::placeholder {
-    color: #8a94a3;
-}
-
 .report-module-editor [hidden] {
     display: none !important;
+}
+
+.report-editor-group + .report-editor-group,
+.report-module-editor + .report-editor-group {
+    border-top: 1px solid var(--app-line);
+}
+
+/* Titles use the house subsection caps; more room above than below ties each title to its fields. */
+.report-editor-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 1rem 0.75rem;
+    border-radius: var(--bs-border-radius-sm);
+    list-style: none;
+    cursor: pointer;
+}
+
+.report-editor-group:not([open]) > .report-editor-group-header {
+    padding-bottom: 1rem;
+}
+
+.report-editor-group-header::-webkit-details-marker {
+    display: none;
+}
+
+.report-editor-group-header:focus-visible {
+    /* Transparent, not none: forced-colors mode drops the box-shadow ring and shows this outline instead. */
+    outline: 2px solid transparent;
+    box-shadow: var(--app-ring);
+}
+
+.report-editor-group-chevron {
+    font-size: 0.75rem;
+    color: var(--app-muted);
+}
+
+.report-editor-group-header:hover :is(.form-subsection-title, .report-editor-group-chevron) {
+    color: var(--app-ink);
+}
+
+.report-editor-group:not([open]) .report-editor-group-chevron {
+    transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .report-editor-group-chevron {
+        transition: transform var(--app-duration-fast) var(--app-ease);
+    }
+}
+
+.report-editor-group-body,
+.report-option-follow {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.report-editor-group-body {
+    gap: 1.25rem;
+    padding-bottom: 1.25rem;
+}
+
+.report-editor-group-body .mb-3 {
+    margin-bottom: 0 !important;
+}
+
+/* Field labels name a setting; switch, radio and checkbox labels are its choices, so they sit one weight lower. */
+.report-editor-group-body .form-check-label {
+    font-weight: 400;
+}
+
+/* A run of switches reads as one list of choices. */
+.report-editor-group-body > div:has(> .form-switch) + div:has(> .form-switch) {
+    margin-top: -0.625rem;
+}
+
+.report-bullet-groups {
+    display: grid;
+    gap: 0.625rem;
+}
+
+.report-bullet-groups:has(> *) {
+    margin-bottom: 0.625rem;
+}
+
+.report-bullet-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+    border-bottom: 1px solid var(--app-line);
+}
+
+.report-bullet-group-name {
+    font-weight: 600;
+    color: var(--app-ink);
+}
+
+.report-bullet-group-body {
+    padding: 0.625rem 0.5rem 0.375rem 0.75rem;
+}
+
+.report-bullet-group-add {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px dashed var(--app-control-border);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-body-bg);
+    color: var(--bs-secondary-color);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.report-bullet-group-add:hover,
+.report-bullet-group-add:focus-visible,
+.report-bullet-group-add[aria-expanded="true"] {
+    border-color: var(--app-accent);
+    color: var(--bs-primary);
+}
+
+.report-bullet-group-add:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: var(--app-ring);
 }
 
 .report-module-editor [data-group] > .form-subsection-header {
@@ -5329,7 +5711,7 @@ a.app-row-link:focus-visible::after {
 }
 
 .report-option-follow {
-    margin: 0 0 1rem calc(2em + 0.5rem);
+    margin: 0.75rem 0 0 calc(2em + 0.5rem);
 }
 
 .report-org-end {
@@ -5376,8 +5758,9 @@ a.app-row-link:focus-visible::after {
     }
 
     .report-builder-workspace {
+        --report-outline-width: 300px;
         flex: 1 1 auto;
-        grid-template-columns: 300px minmax(0, 1fr) 0px;
+        grid-template-columns: var(--report-outline-width) minmax(0, 1fr) 0px;
         grid-template-rows: minmax(0, 1fr);
         gap: 0;
         align-items: stretch;
@@ -5386,13 +5769,121 @@ a.app-row-link:focus-visible::after {
     }
 
     .report-builder-workspace:has(#report-block-drawer.is-open) {
-        grid-template-columns: 300px minmax(0, 1fr) calc(32rem + 0.75rem);
+        grid-template-columns: var(--report-outline-width) minmax(0, 1fr) calc(32rem + 0.75rem);
+    }
+
+    /* slidePaper() jumps the columns to their end widths and animates the canvas with a transform instead. */
+    .report-builder-workspace.is-sliding {
+        transition: none;
+    }
+
+    .report-builder-workspace.is-outline-collapsed {
+        --report-outline-width: 3.5rem;
     }
 
     .report-builder-rail {
+        position: relative;
+        z-index: 3;
+        width: calc(300px - 0.75rem);
         margin-right: 0.75rem;
         margin-bottom: 0;
         overflow: hidden;
+    }
+
+    /* Like the app sidebar: the list keeps its open width and the slim rail only clips it, so rows never rewrap. */
+    .report-builder-rail > * {
+        flex-shrink: 0;
+        width: calc(300px - 0.75rem);
+    }
+
+    .report-outline-pin {
+        display: grid;
+    }
+
+    /* Unpinned: a slim white rail with the ticks centered in it. Hovering it (or tabbing into it) slides the full list out over the canvas. */
+    .is-outline-collapsed .report-builder-rail {
+        width: calc(3.5rem - 0.75rem);
+    }
+
+    .is-outline-collapsed .report-builder-rail.is-peek {
+        width: calc(300px - 0.75rem);
+        box-shadow: var(--app-shadow-pop);
+    }
+
+    /* Header and footer leave the flow so the ticks can center. The header stays focusable (Tab reaches the pin and opens the list). */
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-head, .report-outline-foot) {
+        position: absolute;
+        top: 0;
+        left: 0;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-heading, .report-outline-foot, [data-outline-empty]) {
+        visibility: hidden;
+        opacity: 0;
+    }
+
+    /* Each section is a short tick and the one on screen a longer steel one: the report's length and your place in it. */
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-scroll {
+        flex: none;
+        width: calc(3.5rem - 0.75rem);
+        max-height: 100%;
+        margin-block: auto;
+        padding: 0.75rem 0;
+        overflow: hidden;
+    }
+
+    /* No reserved scrollbar space, or the ticks sit off center. The shared scrollbar rule carries an id, so this needs one to win. */
+    .is-outline-collapsed #report-builder-outline:not(.is-peek) .report-outline-scroll {
+        scrollbar-gutter: auto;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline {
+        gap: 0.5625rem;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-row, .report-outline-insert) {
+        display: none;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-item::before {
+        content: '';
+        display: block;
+        width: 0.875rem;
+        height: 2px;
+        margin-inline: auto;
+        background: var(--app-control-border);
+        border-radius: 1px;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-item.is-in-view::before {
+        width: 1.25rem;
+        height: 3px;
+        background: var(--app-accent);
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-item::after {
+        content: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .report-builder-rail {
+            transition: width var(--app-duration-move) var(--app-ease), box-shadow var(--app-duration-move) var(--app-ease);
+        }
+
+        /* Content fades in once the rail has started opening, and out at once when it closes, like the app sidebar's labels. */
+        .report-builder-rail :is(.report-outline-head, .report-outline-heading, .report-outline-foot, [data-outline-empty]) {
+            transition: opacity var(--app-duration-fast) var(--app-ease) 0.06s, visibility 0s, box-shadow var(--app-duration-fast) var(--app-ease);
+        }
+
+        .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-head, .report-outline-heading, .report-outline-foot, [data-outline-empty]) {
+            transition: opacity var(--app-duration-fast) var(--app-ease), visibility 0s linear var(--app-duration-fast);
+        }
+    }
+
+    .report-builder-canvas {
+        height: 100%;
     }
 
     .report-outline-scroll,
@@ -5495,7 +5986,8 @@ a.app-row-link:focus-visible::after {
         gap: 0.5rem;
     }
 
-    .report-builder-toolbar > .report-save-status {
+    .report-builder-toolbar-start > .report-save-status,
+    .report-viewer {
         display: none;
     }
 

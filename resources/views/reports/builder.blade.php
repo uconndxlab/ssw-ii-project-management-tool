@@ -8,20 +8,48 @@
     <div
         class="report-builder-shell"
         data-report-builder
+        data-page-geometry='@json(\App\Support\Reports\ReportPagePacker::geometry())'
         data-settings-url="{{ route('agreements.report-builder.update', [$agreement, $report]) }}"
-        data-starter-url="{{ route('agreements.report-builder.starter', [$agreement, $report]) }}"
         data-blocks-url="{{ route('agreements.report-builder.blocks.store', [$agreement, $report]) }}"
         data-reorder-url="{{ route('agreements.report-builder.blocks.reorder', [$agreement, $report]) }}"
         data-editor-url-template="{{ route('agreements.report-builder.blocks.edit', [$agreement, $report, '__BLOCK__']) }}"
         data-block-url-template="{{ route('agreements.report-builder.blocks.update', [$agreement, $report, '__BLOCK__']) }}"
     >
         <header class="report-builder-toolbar" data-builder-toolbar>
-            <a class="report-builder-back" href="{{ route('agreements.show', $agreement) }}#reporting" aria-label="Back to {{ $agreement->name }}">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i>
-            </a>
-            <h1 class="report-builder-title" data-builder-title>{{ $report->title }}</h1>
-            <span class="app-tag">Draft</span>
-            <span class="report-save-status" data-builder-status>All changes saved</span>
+            <div class="report-builder-toolbar-start">
+                <a class="report-builder-back" href="{{ route('agreements.show', $agreement) }}#reporting" aria-label="Back to {{ $agreement->name }}">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                </a>
+                <h1 class="report-builder-title" data-builder-title>{{ $report->title }}</h1>
+                <span class="app-status app-status--neutral">Draft</span>
+                <span class="report-save-status" data-builder-status>All changes saved</span>
+            </div>
+            {{-- PDF-viewer controls: type a page and press Enter to jump; Ctrl/Cmd with +, −, 0 or the wheel zooms. --}}
+            <div class="report-viewer" role="group" aria-label="Pages and zoom">
+                {{-- Like Chrome's PDF viewer: "3 / 18", and the number is a borderless field that shows its edge on hover and focus. --}}
+                <label class="report-viewer-page">
+                    <input type="text" class="report-viewer-page-input" inputmode="numeric" autocomplete="off" value="1" data-page-input aria-label="Page number" aria-describedby="report-viewer-page-total">
+                    <span id="report-viewer-page-total"><span aria-hidden="true">/</span><span class="visually-hidden">of</span> <span data-page-total>1</span></span>
+                </label>
+                <span class="report-builder-toolbar-rule" aria-hidden="true"></span>
+                <div class="report-viewer-zoom-group" role="group" aria-label="Zoom">
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-out data-bs-toggle="tooltip" data-bs-title="Zoom out" aria-label="Zoom out" aria-keyshortcuts="Control+Minus Meta+Minus">
+                        <i class="bi bi-dash-lg" aria-hidden="true"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button type="button" class="report-viewer-zoom" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-haspopup="menu" aria-label="Zoom level" data-zoom-label>100%</button>
+                        <div class="dropdown-menu" role="menu" aria-label="Zoom level">
+                            @foreach (['fit', 50, 75, 100, 125, 150, 200] as $level)
+                                <button type="button" @class(['dropdown-item', 'active' => $loop->first]) role="menuitemradio"
+                                        aria-checked="{{ $loop->first ? 'true' : 'false' }}" data-zoom-level="{{ $level }}">{{ $level === 'fit' ? 'Fit width' : $level.'%' }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-in data-bs-toggle="tooltip" data-bs-title="Zoom in" aria-label="Zoom in" aria-keyshortcuts="Control+Equal Meta+Equal">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
             <div class="report-builder-toolbar-actions">
                 <button type="button" class="btn btn-outline-secondary btn-sm report-builder-icon-btn" data-open-settings data-bs-toggle="tooltip" data-bs-title="Report settings" aria-label="Report settings">
                     <i class="bi bi-sliders" aria-hidden="true"></i>
@@ -35,6 +63,7 @@
                 <span class="report-builder-toolbar-rule" aria-hidden="true"></span>
                 <form method="POST" action="{{ route('agreements.report-builder.export', [$agreement, $report]) }}">
                     @csrf
+                    <input type="hidden" name="page_breaks" data-page-breaks value="{}">
                     <button
                         type="submit"
                         class="btn btn-primary btn-sm report-builder-export"
@@ -57,27 +86,40 @@
 
         @include('reports.partials.canvas-styles')
 
-        <div class="report-builder-workspace">
-            <aside class="report-builder-rail" aria-label="Report outline">
+        <div class="report-builder-workspace" data-outline-key="report-builder:outline-collapsed">
+            <script>
+                // Apply the saved pin before the grid's first paint, like the app sidebar.
+                try {
+                    const workspace = document.currentScript.parentElement;
+                    workspace.classList.toggle('is-outline-collapsed', localStorage.getItem(workspace.dataset.outlineKey) === '1');
+                } catch {}
+            </script>
+            {{-- Pinned, the list takes its column. Unpinned, a slim rail shows the pin and one tick per section; hovering or focusing it slides the list out over the canvas. --}}
+            <aside class="report-builder-rail" id="report-builder-outline" aria-label="Report outline">
                 <div class="report-outline-head">
                     <div class="report-outline-heading">
                         <span class="report-outline-title">Sections</span>
-                        <span class="report-outline-count" data-outline-count>{{ count($blocks) }}</span>
+                        <span class="app-count" data-outline-count @if ($blocks === []) hidden @endif>{{ count($blocks) }}</span>
                     </div>
-                    <div class="dropdown report-add-dropdown">
-                        <button type="button" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
-                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                            Add section
-                        </button>
-                        @include('reports.partials.add-section-menu')
-                    </div>
+                    {{-- Placed like the app sidebar's pin: at the end of the header. --}}
+                    <button type="button" class="report-outline-pin" data-outline-pin title="Pin sections open" aria-label="Pin sections open" aria-pressed="true">
+                        <i class="bi bi-pin-angle report-outline-pin-off" aria-hidden="true"></i>
+                        <i class="bi bi-pin-angle-fill report-outline-pin-on" aria-hidden="true"></i>
+                    </button>
                 </div>
                 <div class="report-outline-scroll" data-report-outline>
                     @include('reports.partials.outline', ['blocks' => $blocks])
                 </div>
+                <div class="report-outline-foot">
+                    <button type="button" class="btn btn-outline-primary btn-sm report-outline-add" data-add-toggle data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        Add section
+                    </button>
+                    @include('reports.partials.add-section-menu')
+                </div>
             </aside>
 
-            <div class="report-builder-canvas" data-report-canvas>
+            <div class="report-builder-canvas" data-report-canvas tabindex="0" role="region" aria-label="Report canvas">
                 @include('reports.partials.canvas', ['report' => $report, 'blocks' => $blocks])
             </div>
 
@@ -94,11 +136,11 @@
                 <x-slot:summary>
                     <div class="report-drawer-nav">
                         <button type="button" class="btn btn-outline-secondary report-drawer-nav-btn" data-drawer-prev aria-label="Previous section">
-                            <i class="bi bi-chevron-up" aria-hidden="true"></i>
+                            <i class="bi bi-chevron-left" aria-hidden="true"></i>
                         </button>
                         <select class="form-select form-select-sm" data-drawer-block-select aria-label="Jump to section"></select>
                         <button type="button" class="btn btn-outline-secondary report-drawer-nav-btn" data-drawer-next aria-label="Next section">
-                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
                         </button>
                     </div>
                 </x-slot:summary>
@@ -113,18 +155,13 @@
         </div>
 
         <div class="modal fade" id="report-settings-modal" tabindex="-1" aria-labelledby="report-settings-heading" aria-hidden="true"
-             @if ($setup || $errors->hasAny(['title', 'period_start', 'period_end', 'settings', 'settings.*'])) data-open-on-load @endif>
+             @if ($errors->hasAny(['title', 'period_start', 'period_end', 'settings', 'settings.*'])) data-open-on-load @endif>
             <div class="modal-dialog modal-dialog-centered">
                 <form class="modal-content" id="report-settings-form" data-settings-form>
                     @csrf
                     <input type="hidden" name="version" value="{{ $report->version }}" data-report-version>
                     <div class="modal-header align-items-start">
-                        <div class="min-w-0 me-3">
-                            <h5 class="modal-title" id="report-settings-heading">{{ $setup ? 'Set up this report' : 'Report settings' }}</h5>
-                            @if ($setup)
-                                <div class="small text-muted mt-1" data-setup-note>Check the title and reporting period before adding sections.</div>
-                            @endif
-                        </div>
+                        <h5 class="modal-title" id="report-settings-heading">Report settings</h5>
                         <button type="button" class="btn-close mt-1" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
@@ -148,19 +185,9 @@
                             <x-form-switch name="settings[include_cancelled]" label="Include cancelled activities" :checked="old('settings.include_cancelled', ! $settings['exclude_cancelled'])" />
                             <x-form-switch name="settings[include_not_yet_complete]" label="Include activities that are not yet complete" :checked="old('settings.include_not_yet_complete', ! $settings['exclude_not_yet_complete'])" />
                         </x-form-options>
-                        @if ($starterSections !== [])
-                            @include('reports.modules.editor.partials.checklist', [
-                                'uid' => 'report-settings',
-                                'field' => 'sections',
-                                'label' => 'Add sections',
-                                'allLabel' => 'sections',
-                                'options' => $starterSections,
-                                'name' => 'sections',
-                            ])
-                        @endif
                     </div>
                     <div class="modal-footer">
-                        <button type="submit" class="btn btn-primary">{{ $setup ? 'Start building' : 'Save settings' }}</button>
+                        <button type="submit" class="btn btn-primary">Save settings</button>
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     </div>
                 </form>

@@ -12,13 +12,6 @@
         border-bottom: 2px solid #116E88;
     }
 
-    .report-kicker {
-        margin: 0 0 4px;
-        color: #116E88;
-        font-size: 9pt;
-        font-weight: 600;
-    }
-
     .report-title {
         color: #000E2F;
         font-size: 20pt;
@@ -30,20 +23,6 @@
         margin-top: 4px;
         color: #5D6675;
         font-size: 10pt;
-    }
-
-    .report-page--landscape {
-        page: landscape;
-    }
-
-    .report-page--new {
-        page-break-before: always;
-        break-before: page;
-    }
-
-    .report-keep-together {
-        page-break-inside: avoid;
-        break-inside: avoid;
     }
 
     .report-shared-section {
@@ -59,17 +38,15 @@
         font-weight: 600;
     }
 
-    .section-eyebrow {
-        margin: 0 0 2px;
+    .section-meta {
+        margin: 2px 0 0;
         color: #5D6675;
-        font-size: 9pt;
+        font-size: 9.5pt;
     }
 
-    .section-subtitle {
-        margin-top: 2px;
-        color: #5D6675;
-        font-size: 10pt;
-        font-weight: 400;
+    /* Spacing is &nbsp; in the markup: mPDF ignores padding on inline spans. */
+    .section-meta__sep {
+        color: #8C959F;
     }
 
     .cover-spacer {
@@ -154,13 +131,14 @@
     }
 
     .module-intro {
-        margin: 0 0 14px;
-        padding: 0 0 8px;
+        margin: 0 0 10px;
+        padding: 0 0 5px;
         border-bottom: 1px solid #E1E6ED;
     }
 
     .module-intro .section-header {
-        margin: 6px 0 0;
+        margin: 0;
+        line-height: 1.15;
         padding: 0;
         border-bottom: 0;
     }
@@ -170,6 +148,14 @@
         color: #5D6675;
         font-size: 10pt;
         font-weight: normal;
+    }
+
+    .section-page-count.is-pending {
+        visibility: hidden;
+    }
+
+    template[data-page-continued] {
+        display: none;
     }
 
     .summary-line {
@@ -216,7 +202,7 @@
     }
 
     .summary-bar__rest {
-        background: #ECEFF3;
+        background: #ECEEF2;
     }
 
     .matrix,
@@ -248,7 +234,7 @@
 
     .matrix th,
     .matrix td {
-        padding: 4px 6px;
+        padding: 4px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['matrix'] }}px;
         font-size: 8pt;
         text-align: center;
         vertical-align: middle;
@@ -298,7 +284,7 @@
     }
 
     .matrix tr.matrix-family td {
-        background: #F7F8FA;
+        background: #F0F2F5;
         color: #000E2F;
         font-weight: bold;
     }
@@ -327,7 +313,7 @@
 
     .report-table th,
     .report-table td {
-        padding: 6px 8px;
+        padding: 6px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['report-table'] }}px;
         vertical-align: top;
     }
 
@@ -355,7 +341,7 @@
     }
 
     .matrix-gap td {
-        height: 6pt;
+        height: 14pt;
         padding: 0;
         border: 0;
         background: #ffffff;
@@ -365,7 +351,7 @@
 
     .provider-matrix th,
     .provider-matrix td {
-        padding: 4px 3px;
+        padding: 4px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['provider-matrix'] }}px;
     }
 
     .matrix .column-sublabel {
@@ -379,7 +365,7 @@
     .matrix.cert-matrix th,
     .matrix.cert-matrix td {
         font-size: 7pt;
-        padding: 3px 4px;
+        padding: 3px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['cert-matrix'] }}px;
     }
 
     .matrix .cert-unenrolled {
@@ -408,11 +394,6 @@
         margin: 0 0 3px;
     }
 
-    .report-page-chunk,
-    [data-page-break] {
-        page-break-before: always;
-    }
-
     .detail-card {
         width: 100%;
         margin: 0 0 12px;
@@ -422,7 +403,7 @@
 
     .detail-card th,
     .detail-card td {
-        padding: 6px 8px;
+        padding: 6px {{ \App\Support\Reports\ReportPagePacker::CELL_PADDING_X['detail-card'] }}px;
         border: 0;
         border-bottom: 1px solid #E1E6ED;
         text-align: left;

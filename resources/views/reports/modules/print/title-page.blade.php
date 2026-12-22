@@ -24,23 +24,18 @@
         <th>Reporting period</th>
         <td>{{ $data['period_label'] }}</td>
     </tr>
-    <tr>
-        <th>{{ $data['people_heading'] }}</th>
-        <td>
-            @if ($data['people'] !== [])
+    @if ($data['people'] !== [])
+        <tr>
+            <th>{{ $data['people_heading'] }}</th>
+            <td>
                 <p class="cover-people">
                     @foreach ($data['people'] as $person)
                         {{ $person }}@if (! $loop->last)<br>@endif
                     @endforeach
                 </p>
-            @else
-                <p class="placeholder-note">None listed</p>
-            @endif
-            @if (! ($data['is_pdf'] ?? false) && filled($data['resolved_source_note']))
-                <p class="cover-note">{{ $data['resolved_source_note'] }}</p>
-            @endif
-        </td>
-    </tr>
+            </td>
+        </tr>
+    @endif
     @if ($data['show_program_badges'] && $data['programs']->isNotEmpty())
         <tr>
             <th>Programs</th>

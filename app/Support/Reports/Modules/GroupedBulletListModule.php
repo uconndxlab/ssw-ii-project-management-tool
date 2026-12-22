@@ -4,15 +4,11 @@ namespace App\Support\Reports\Modules;
 
 use App\Models\Agreement;
 use App\Models\Program;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-abstract class GroupedBulletListModule implements ReportModule
+abstract class GroupedBulletListModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
     abstract public function key(): string;
 
     abstract public function label(): string;
@@ -22,26 +18,6 @@ abstract class GroupedBulletListModule implements ReportModule
     abstract public function icon(): string;
 
     abstract public function itemNoun(): string;
-
-    public function allowsMultiple(): bool
-    {
-        return false;
-    }
-
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
-    public function sharesPageByDefault(): bool
-    {
-        return false;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
-    }
 
     public function defaultConfig(ReportContext $context): array
     {
@@ -123,14 +99,9 @@ abstract class GroupedBulletListModule implements ReportModule
         ];
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.grouped-bullets';
-    }
-
-    public function editorView(): string
-    {
-        return 'reports.modules.editor.grouped-bullets';
+        return 'grouped-bullets';
     }
 
     /**

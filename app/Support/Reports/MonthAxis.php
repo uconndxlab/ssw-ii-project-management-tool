@@ -25,7 +25,7 @@ class MonthAxis
     /**
      * @return array{months: list<array{key: string, year: int, month: int, label: string}>, years: list<array{year: int, colspan: int}>, truncated: bool}
      */
-    public static function build(?Carbon $from, ?Carbon $to, int $maxMonths = 24): array
+    public static function build(?Carbon $from, ?Carbon $to, int $maxMonths = 120): array
     {
         if ($from === null || $to === null || $from->gt($to)) {
             return [

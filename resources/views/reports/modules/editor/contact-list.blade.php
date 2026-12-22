@@ -4,9 +4,9 @@
 @endphp
 
 <div class="report-module-editor">
-    @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
+    <x-report-editor-group title="Content" key="content">
+        @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
 
-    <x-form-options>
         <x-form-switch
             name="config[show_model_column]"
             :id="$uid.'-model'"
@@ -19,5 +19,5 @@
             label="Show organizations"
             :checked="$config['show_organizations']"
         />
-    </x-form-options>
+    </x-report-editor-group>
 </div>

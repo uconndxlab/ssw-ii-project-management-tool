@@ -8,21 +8,17 @@ use App\Models\AgreementActivityHistory;
 use App\Models\AgreementDeliverable;
 use App\Models\SubActivity;
 use App\Support\ActivityTypeDuration;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\MonthAxis;
 use App\Support\Reports\ReportContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
  * @phpstan-type Progress array{contracted: ?float, total: float, previous: float, months: array<string, float>}
  */
-class CustomDeliverableModule implements ReportModule
+class CustomDeliverableModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
     public function __construct(private DeliverablePageModule $deliverables = new DeliverablePageModule) {}
 
     public const DEFAULT_HEADING = 'Deliverable Summary';
@@ -57,21 +53,6 @@ class CustomDeliverableModule implements ReportModule
     public function allowsMultiple(): bool
     {
         return true;
-    }
-
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
-    public function sharesPageByDefault(): bool
-    {
-        return false;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -182,7 +163,6 @@ class CustomDeliverableModule implements ReportModule
             'show_previous' => $config['show_previous'],
             'show_previous_column' => $config['show_previous'] && array_sum(array_column($rows, 'previous')) > 0,
             'previous_total' => $totals['previous'],
-            'window_start_label' => $from?->format('M j, Y'),
             'has_uncontracted_rows' => count($topLevel) !== count($counted),
             'completed' => $completed,
             'contracted' => $contracted,
@@ -200,20 +180,12 @@ class CustomDeliverableModule implements ReportModule
 
     public function outlineSubtitle(array $config, ReportContext $context): string
     {
-        $config = $this->sanitizeConfig($config, $context);
-        $count = count($config['activity_family_ids']) + count($config['activity_type_ids']);
-
-        return ucfirst(self::UNITS[$config['measure']]).' · '.($count ?: 'No').' rows';
+        return $this->filledString($config['heading'] ?? null, self::DEFAULT_HEADING);
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.custom-deliverable';
-    }
-
-    public function editorView(): string
-    {
-        return 'reports.modules.editor.custom-deliverable';
+        return 'custom-deliverable';
     }
 
     /**

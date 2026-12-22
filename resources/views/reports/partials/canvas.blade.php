@@ -2,9 +2,8 @@
     <article class="report-paper-sheet report-paper-sheet--empty">
         <div class="report-paper-scope report-paper-empty">
             <h2 class="h4">This report is empty</h2>
-            <p>Start with the standard agreement report, or add one section at a time.</p>
+            <p>Add sections one at a time.</p>
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary" data-apply-starter>Add standard agreement report</button>
                 <div class="dropdown">
                     <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">Add a section</button>
                     @include('reports.partials.add-section-menu')

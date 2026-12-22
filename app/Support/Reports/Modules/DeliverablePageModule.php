@@ -9,17 +9,13 @@ use App\Models\AgreementDeliverable;
 use App\Models\DeliverableContribution;
 use App\Models\SubActivity;
 use App\Support\ActivityTypeDuration;
-use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\MonthAxis;
 use App\Support\Reports\ReportContext;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
-class DeliverablePageModule implements ReportModule
+class DeliverablePageModule extends BaseReportModule
 {
-    use InterpretsReportConfig;
-
     public function key(): string
     {
         return 'deliverable';
@@ -45,19 +41,9 @@ class DeliverablePageModule implements ReportModule
         return true;
     }
 
-    public function orientation(): string
-    {
-        return 'portrait';
-    }
-
     public function sharesPageByDefault(): bool
     {
         return true;
-    }
-
-    public function supports(Model $reportable): bool
-    {
-        return $reportable instanceof Agreement;
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -129,7 +115,7 @@ class DeliverablePageModule implements ReportModule
             'deliverable' => null,
             'heading' => $fallbackTitle,
             'page_title' => $fallbackTitle,
-            'eyebrow' => null,
+            'context' => [],
             'period_label' => $this->rangeLabel($from, $to),
             'unit' => null,
             'unit_label' => null,
@@ -142,7 +128,6 @@ class DeliverablePageModule implements ReportModule
             'grand_total' => 0.0,
             'previous_total' => 0.0,
             'show_previous_column' => false,
-            'window_start_label' => $from?->format('M j, Y'),
             'show_breakdown_rows' => $config['show_breakdown_rows'],
             'agreement_window_hint' => $this->agreementWindowHint($agreement),
         ];
@@ -221,7 +206,7 @@ class DeliverablePageModule implements ReportModule
             'deliverable' => $this->deliverableOption($selected),
             'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportLabel(),
             'page_title' => $pageTitle,
-            'eyebrow' => $selected->reportEyebrow(),
+            'context' => $selected->reportContext(),
             'period_label' => $this->rangeLabel($from, $to),
             'unit' => $unit,
             'unit_label' => $this->unitLabel($unit),
@@ -234,13 +219,15 @@ class DeliverablePageModule implements ReportModule
             'grand_total' => $grand,
             'previous_total' => $previousTotal,
             'show_previous_column' => $config['show_previous'] && $previousTotal > 0,
-            'window_start_label' => $from?->format('M j, Y'),
             'show_breakdown_rows' => $config['show_breakdown_rows'],
             'agreement_window_hint' => $this->agreementWindowHint($agreement),
         ];
     }
 
-    public function outlineSubtitle(array $config, ReportContext $context): ?string
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    public function outlineSubtitle(array $config, ReportContext $context): string
     {
         $config = $this->sanitizeConfig($config, $context);
         if ($config['heading_override'] !== '') {
@@ -257,14 +244,9 @@ class DeliverablePageModule implements ReportModule
             : 'Deliverable Progress';
     }
 
-    public function printView(): string
+    protected function viewName(): string
     {
-        return 'reports.modules.print.deliverable';
-    }
-
-    public function editorView(): string
-    {
-        return 'reports.modules.editor.deliverable';
+        return 'deliverable';
     }
 
     /**

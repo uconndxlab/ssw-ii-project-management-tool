@@ -16,7 +16,7 @@ it('shows agreement sections and reporting downloads to system admins', function
         ->assertSee('action="'.route('agreements.reports.store', $agreement).'"', false)
         ->assertSee('Reports')
         ->assertSee('New report')
-        ->assertSee('Standard sections')
+        ->assertSee('id="report-new-modal"', false)
         ->assertSee('Download CSV');
 });
 
