@@ -226,6 +226,7 @@ export function initOutline({ applyFragments, editor }) {
 
     function updateOutline(payload) {
         const marked = state.inViewId;
+        const markedIds = state.inViewIds;
         if (state.outlineRoot && typeof payload.outline_html === 'string') {
             const top = state.outlineRoot.scrollTop;
             // A save can land while the add menu is open from a row: remember its trigger so focus returns to the redrawn one.
@@ -253,8 +254,9 @@ export function initOutline({ applyFragments, editor }) {
             bindSortable();
             syncAddMenu();
             state.inViewId = null;
+            state.inViewIds = [];
             if (marked) {
-                markInView(marked);
+                markInView(marked, markedIds);
             }
         }
     }

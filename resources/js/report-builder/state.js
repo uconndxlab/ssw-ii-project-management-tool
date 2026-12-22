@@ -36,6 +36,7 @@ export const state = {
     openSequence: 0,
     scrollSpy: null,
     inViewId: null,
+    inViewIds: [],
     scrollTarget: null,
     scrollTimer: null,
     glideFrame: 0,

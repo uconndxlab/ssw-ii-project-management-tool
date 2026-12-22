@@ -284,7 +284,7 @@ export function initEditor({ applyFragments }) {
 
         const sequence = ++state.openSequence;
         if (window.matchMedia('(min-width: 992px)').matches) {
-            // Keep the dot on the chosen section while autosave and the editor request finish.
+            // Keep the in-view marker on the chosen section while autosave and the editor request finish.
             clearTimeout(state.scrollTimer);
             state.scrollTimer = null;
             state.scrollTarget = id;

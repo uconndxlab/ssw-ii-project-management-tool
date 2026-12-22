@@ -16,12 +16,40 @@
         data-block-url-template="{{ route('agreements.report-builder.blocks.update', [$agreement, $report, '__BLOCK__']) }}"
     >
         <header class="report-builder-toolbar" data-builder-toolbar>
-            <a class="report-builder-back" href="{{ route('agreements.show', $agreement) }}#reporting" aria-label="Back to {{ $agreement->name }}">
-                <i class="bi bi-arrow-left" aria-hidden="true"></i>
-            </a>
-            <h1 class="report-builder-title" data-builder-title>{{ $report->title }}</h1>
-            <span class="app-tag">Draft</span>
-            <span class="report-save-status" data-builder-status>All changes saved</span>
+            <div class="report-builder-toolbar-start">
+                <a class="report-builder-back" href="{{ route('agreements.show', $agreement) }}#reporting" aria-label="Back to {{ $agreement->name }}">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                </a>
+                <h1 class="report-builder-title" data-builder-title>{{ $report->title }}</h1>
+                <span class="app-tag">Draft</span>
+                <span class="report-save-status" data-builder-status>All changes saved</span>
+            </div>
+            {{-- PDF-viewer controls: type a page and press Enter to jump; Ctrl/Cmd with +, −, 0 or the wheel zooms. --}}
+            <div class="report-viewer" role="group" aria-label="Pages and zoom">
+                {{-- Like Chrome's PDF viewer: "3 / 18", and the number is a borderless field that shows its edge on hover and focus. --}}
+                <label class="report-viewer-page">
+                    <input type="text" class="report-viewer-page-input" inputmode="numeric" autocomplete="off" value="1" data-page-input aria-label="Page number" aria-describedby="report-viewer-page-total">
+                    <span id="report-viewer-page-total"><span aria-hidden="true">/</span><span class="visually-hidden">of</span> <span data-page-total>1</span></span>
+                </label>
+                <span class="report-builder-toolbar-rule" aria-hidden="true"></span>
+                <div class="report-viewer-zoom-group" role="group" aria-label="Zoom">
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-out data-bs-toggle="tooltip" data-bs-title="Zoom out" aria-label="Zoom out" aria-keyshortcuts="Control+Minus Meta+Minus">
+                        <i class="bi bi-dash-lg" aria-hidden="true"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button type="button" class="report-viewer-zoom" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-haspopup="menu" aria-label="Zoom level" data-zoom-label>100%</button>
+                        <div class="dropdown-menu" role="menu" aria-label="Zoom level">
+                            @foreach (['fit', 50, 75, 100, 125, 150, 200] as $level)
+                                <button type="button" @class(['dropdown-item', 'active' => $loop->first]) role="menuitemradio"
+                                        aria-checked="{{ $loop->first ? 'true' : 'false' }}" data-zoom-level="{{ $level }}">{{ $level === 'fit' ? 'Fit width' : $level.'%' }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-in data-bs-toggle="tooltip" data-bs-title="Zoom in" aria-label="Zoom in" aria-keyshortcuts="Control+Equal Meta+Equal">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
             <div class="report-builder-toolbar-actions">
                 <button type="button" class="btn btn-outline-secondary btn-sm report-builder-icon-btn" data-open-settings data-bs-toggle="tooltip" data-bs-title="Report settings" aria-label="Report settings">
                     <i class="bi bi-sliders" aria-hidden="true"></i>
@@ -58,13 +86,26 @@
 
         @include('reports.partials.canvas-styles')
 
-        <div class="report-builder-workspace">
-            <aside class="report-builder-rail" aria-label="Report outline">
+        <div class="report-builder-workspace" data-outline-key="report-builder:outline-collapsed">
+            <script>
+                // Apply the saved pin before the grid's first paint, like the app sidebar.
+                try {
+                    const workspace = document.currentScript.parentElement;
+                    workspace.classList.toggle('is-outline-collapsed', localStorage.getItem(workspace.dataset.outlineKey) === '1');
+                } catch {}
+            </script>
+            {{-- Pinned, the list takes its column. Unpinned, a slim rail shows the pin and one tick per section; hovering or focusing it slides the list out over the canvas. --}}
+            <aside class="report-builder-rail" id="report-builder-outline" aria-label="Report outline">
                 <div class="report-outline-head">
                     <div class="report-outline-heading">
                         <span class="report-outline-title">Sections</span>
                         <span class="app-count" data-outline-count @if ($blocks === []) hidden @endif>{{ count($blocks) }}</span>
                     </div>
+                    {{-- Placed like the app sidebar's pin: at the end of the header. --}}
+                    <button type="button" class="report-outline-pin" data-outline-pin title="Pin sections open" aria-label="Pin sections open" aria-pressed="true">
+                        <i class="bi bi-pin-angle report-outline-pin-off" aria-hidden="true"></i>
+                        <i class="bi bi-pin-angle-fill report-outline-pin-on" aria-hidden="true"></i>
+                    </button>
                 </div>
                 <div class="report-outline-scroll" data-report-outline>
                     @include('reports.partials.outline', ['blocks' => $blocks])
@@ -78,7 +119,7 @@
                 </div>
             </aside>
 
-            <div class="report-builder-canvas" data-report-canvas>
+            <div class="report-builder-canvas" data-report-canvas tabindex="0" role="region" aria-label="Report canvas">
                 @include('reports.partials.canvas', ['report' => $report, 'blocks' => $blocks])
             </div>
 

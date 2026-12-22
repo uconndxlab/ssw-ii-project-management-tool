@@ -9,6 +9,28 @@ const paperGutter = 24;
 // Section labels sit in a left gutter (matches .has-side-labels padding) unless the canvas is phone-narrow.
 const labelGutter = 120;
 const labelGutterMinWidth = 480;
+const desktop = window.matchMedia('(min-width: 992px)');
+const narrowDesktop = window.matchMedia('(min-width: 992px) and (width < 1400px)');
+const workspace = state.shell?.querySelector('.report-builder-workspace');
+const rail = workspace?.querySelector('.report-builder-rail');
+const pin = workspace?.querySelector('[data-outline-pin]');
+let outlinePinned = !workspace?.classList.contains('is-outline-collapsed');
+let showWhileEditing = false;
+// Same peek rules as the app sidebar (app-shell.js): hover, keyboard focus or an open menu slides the list out.
+const peek = { hover: false, dismissed: false, held: false };
+const zoomOptions = [...(state.shell?.querySelectorAll('[data-zoom-level]') ?? [])];
+const zoomPresets = zoomOptions.map((option) => Number(option.dataset.zoomLevel)).filter(Number.isFinite);
+const zoomLimits = { min: 25, max: 200 };
+const zoomLabel = state.shell?.querySelector('[data-zoom-label]');
+const zoomOut = state.shell?.querySelector('[data-zoom-out]');
+const zoomIn = state.shell?.querySelector('[data-zoom-in]');
+const pageInput = state.shell?.querySelector('[data-page-input]');
+const pageTotal = state.shell?.querySelector('[data-page-total]');
+// 'fit' or a percent.
+let zoomMode = 'fit';
+let zoomPercent = 100;
+let pageFrame = 0;
+let announceTimer;
 
 export function scrollToBlock(id) {
     const block = state.canvasRoot?.querySelector(`[data-canvas-block="${CSS.escape(id)}"]`);
@@ -16,7 +38,7 @@ export function scrollToBlock(id) {
         cancelJump();
         return;
     }
-    if (window.matchMedia('(min-width: 992px)').matches) {
+    if (desktop.matches) {
         if (state.scrollTarget !== id) {
             return;
         }
@@ -84,11 +106,331 @@ export function updatePaperZoom() {
     const sideLabels = state.canvasRoot.clientWidth >= labelGutterMinWidth;
     state.canvasRoot.classList.toggle('has-side-labels', sideLabels);
     const leftGutter = sideLabels ? labelGutter : paperGutter;
-    const zoom = String(Math.min(1, Math.max(0, (state.canvasRoot.clientWidth - leftGutter - paperGutter) / basis)));
+    const fit = Math.min(1, Math.max(0, (state.canvasRoot.clientWidth - leftGutter - paperGutter) / basis));
+    zoomPercent = zoomMode === 'fit' ? fit * 100 : zoomMode;
+    const zoom = String(zoomPercent / 100);
     if (state.canvasRoot.style.getPropertyValue('--report-paper-zoom') !== zoom) {
         state.canvasRoot.style.setProperty('--report-paper-zoom', zoom);
     }
+    zoomLabel.textContent = `${Math.round(zoomPercent)}%`;
+    // Center the sheet on the window. Only when the Sections list or the editor leaves too little room beside
+    // the label gutter does it move off center (positive moves it right, negative left); glides animate the shift.
+    const free = Math.max(0, state.canvasRoot.clientWidth - leftGutter - paperGutter - basis * zoomPercent / 100);
+    const sheetCenter = state.canvasRoot.getBoundingClientRect().left + (leftGutter + state.canvasRoot.clientWidth - paperGutter) / 2;
+    const wanted = desktop.matches ? 2 * (window.innerWidth / 2 - sheetCenter) : 0;
+    state.canvasRoot.style.setProperty('--report-center-shift', `${Math.round(Math.max(-free, Math.min(free, wanted)))}px`);
+    for (const button of [zoomOut, zoomIn]) {
+        const disabled = !zoomStep(button === zoomIn);
+        if (disabled && !button.disabled) {
+            window.bootstrap.Tooltip.getInstance(button)?.hide();
+            if (document.activeElement === button) {
+                zoomLabel.focus({ preventScroll: true });
+            }
+        }
+        button.disabled = disabled;
+    }
     placeSharedLabels();
+    queuePageSync();
+}
+
+function zoomStep(increase) {
+    // Half a percent of slack, so 99.7% after a pinch still steps to 125 rather than 100.
+    return increase
+        ? zoomPresets.find((level) => level > zoomPercent + 0.5)
+        : zoomPresets.findLast((level) => level < zoomPercent - 0.5);
+}
+
+// Below 992px the window scrolls, so the visible area starts under the sticky header when it shows.
+function visibleBand() {
+    if (desktop.matches) {
+        const rect = state.canvasRoot.getBoundingClientRect();
+        return [rect.top, rect.bottom];
+    }
+    const header = document.querySelector('.app-header-sticky.is-visible')?.getBoundingClientRect().bottom ?? 0;
+    return [Math.max(header, state.canvasRoot.getBoundingClientRect().top), window.innerHeight];
+}
+
+// Page gaps and labels don't scale, so keep the point under the pointer (or the top center) on the same spot of its sheet.
+function captureZoomAnchor(point) {
+    const root = state.canvasRoot;
+    const x = point?.x ?? root.getBoundingClientRect().left + root.clientWidth / 2;
+    const y = point?.y ?? visibleBand()[0];
+    const sheet = [...root.querySelectorAll('.report-paper-sheet')].find((page) => page.getBoundingClientRect().bottom > y);
+    const before = sheet?.getBoundingClientRect();
+    if (!before?.width || !before.height) {
+        return;
+    }
+
+    const offset = Math.max(0, y - before.top) / before.height;
+    const horizontal = (x - before.left) / before.width;
+    return () => {
+        if (!sheet.isConnected) {
+            return;
+        }
+        const after = sheet.getBoundingClientRect();
+        const delta = after.top + offset * after.height - (before.top + offset * before.height);
+        root.scrollLeft += after.left + horizontal * after.width - x;
+        if (desktop.matches) {
+            root.scrollTop += delta;
+        } else {
+            window.scrollBy({ top: delta, behavior: 'instant' });
+        }
+    };
+}
+
+function changeZoom(mode, point) {
+    if (mode === undefined) {
+        return;
+    }
+    const next = mode === 'fit' ? 'fit' : Math.min(zoomLimits.max, Math.max(zoomLimits.min, mode));
+    if (next === zoomMode) {
+        return;
+    }
+    const restore = captureZoomAnchor(point);
+    zoomMode = next;
+    updatePaperZoom();
+    restore?.();
+    const text = zoomMode === 'fit' ? `Fit width, ${Math.round(zoomPercent)}%` : `${Math.round(zoomMode)}%`;
+    zoomOptions.forEach((item) => {
+        const current = item.dataset.zoomLevel === String(zoomMode);
+        item.classList.toggle('active', current);
+        item.setAttribute('aria-checked', String(current));
+    });
+    // A pinch changes zoom every frame; announce only where it settles.
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => {
+        document.getElementById('app-live').textContent = `Zoom ${text}`;
+    }, 400);
+    syncVerticalEdges(state.canvasRoot, state.canvasRoot);
+}
+
+function bindZoomControls() {
+    const root = state.canvasRoot;
+    zoomOut.addEventListener('click', () => changeZoom(zoomStep(false)));
+    zoomIn.addEventListener('click', () => changeZoom(zoomStep(true)));
+    zoomOptions.forEach((option) => option.addEventListener('click', () => {
+        changeZoom(option.dataset.zoomLevel === 'fit' ? 'fit' : Number(option.dataset.zoomLevel));
+        zoomLabel.focus({ preventScroll: true });
+    }));
+
+    // Ctrl/Cmd + +, − and 0 zoom the report anywhere in the builder, the way PDF viewers and Docs take them over.
+    document.addEventListener('keydown', (event) => {
+        if (!(event.metaKey || event.ctrlKey) || event.altKey) {
+            return;
+        }
+        const increase = { '=': true, '+': true, '-': false, _: false }[event.key];
+        if (event.key === '0') {
+            event.preventDefault();
+            changeZoom('fit');
+        } else if (increase !== undefined) {
+            event.preventDefault();
+            changeZoom(zoomStep(increase));
+        }
+    });
+
+    // Ctrl/Cmd + wheel, and trackpad pinch (which browsers send as Ctrl + wheel), zoom around the pointer.
+    let factor = 1;
+    let point = null;
+    let frame = 0;
+    root.addEventListener('wheel', (event) => {
+        if (!(event.ctrlKey || event.metaKey)) {
+            return;
+        }
+        event.preventDefault();
+        const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+        factor *= 2 ** (-Math.max(-150, Math.min(150, pixels)) / 300);
+        point = { x: event.clientX, y: event.clientY };
+        frame ||= requestAnimationFrame(() => {
+            frame = 0;
+            changeZoom(zoomPercent * factor, point);
+            factor = 1;
+        });
+    }, { passive: false });
+
+    // Safari sends trackpad pinch as gesture events instead.
+    let gestureStart = 100;
+    root.addEventListener('gesturestart', (event) => {
+        event.preventDefault();
+        gestureStart = zoomPercent;
+    });
+    root.addEventListener('gesturechange', (event) => {
+        event.preventDefault();
+        changeZoom(gestureStart * event.scale, { x: event.clientX, y: event.clientY });
+    });
+}
+
+function queuePageSync() {
+    pageFrame ||= requestAnimationFrame(() => {
+        pageFrame = 0;
+        syncPage();
+    });
+}
+
+// The current page is the one crossing a line 40% down the visible canvas.
+function syncPage() {
+    if (!pageInput || !(state.canvasRoot instanceof HTMLElement)) {
+        return;
+    }
+    const sheets = [...state.canvasRoot.querySelectorAll('.report-paper-sheet')];
+    pageTotal.textContent = String(Math.max(1, sheets.length));
+    // As wide as the largest page number, so the field never clips or floats in empty space.
+    pageInput.style.width = `${pageTotal.textContent.length + 0.5}ch`;
+    if (document.activeElement === pageInput) {
+        return;
+    }
+    const [top, bottom] = visibleBand();
+    const line = top + (bottom - top) * 0.4;
+    const index = sheets.findIndex((sheet) => sheet.getBoundingClientRect().bottom > line);
+    pageInput.value = String(Math.max(1, (index < 0 ? sheets.length - 1 : index) + 1));
+}
+
+function goToPage() {
+    const sheets = [...state.canvasRoot.querySelectorAll('.report-paper-sheet')];
+    const number = Number.parseInt(pageInput.value, 10);
+    if (!Number.isFinite(number) || sheets.length === 0) {
+        pageInput.value = '';
+        pageInput.blur();
+        return;
+    }
+    const page = Math.min(sheets.length, Math.max(1, number));
+    pageInput.value = String(page);
+    cancelJump();
+    glideScroll(sheets[page - 1].getBoundingClientRect().top - visibleBand()[0] - 12);
+    pageInput.select();
+}
+
+// A fixed 280ms ease-out whatever the distance: the browser's smooth scroll takes over a second across a long report.
+function glideScroll(offset) {
+    const scroller = desktop.matches ? state.canvasRoot : document.scrollingElement;
+    if (motion === 'auto' || Math.abs(offset) < 1) {
+        scroller.scrollTop += offset;
+        return;
+    }
+    const from = scroller.scrollTop;
+    const started = performance.now();
+    const step = (now) => {
+        const progress = Math.min(1, (now - started) / 280);
+        scroller.scrollTop = from + offset * (1 - (1 - progress) ** 3);
+        if (progress < 1) {
+            requestAnimationFrame(step);
+        }
+    };
+    requestAnimationFrame(step);
+}
+
+function bindPageControls() {
+    if (!pageInput) {
+        return;
+    }
+    pageInput.addEventListener('focus', () => pageInput.select());
+    pageInput.addEventListener('blur', syncPage);
+    pageInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            goToPage();
+        } else if (event.key === 'Escape') {
+            pageInput.blur();
+        }
+    });
+    state.canvasRoot.addEventListener('scroll', queuePageSync, { passive: true });
+    window.addEventListener('scroll', queuePageSync, { passive: true });
+}
+
+function syncOutline() {
+    const drawerOpen = state.blockDrawer.classList.contains('is-open');
+    const editing = narrowDesktop.matches && drawerOpen;
+    if (!editing) {
+        showWhileEditing = false;
+    }
+    const collapsed = desktop.matches && (!outlinePinned || (editing && !showWhileEditing));
+    workspace.classList.toggle('is-outline-collapsed', collapsed);
+    const keyboard = !peek.dismissed && rail.querySelector(':focus-visible') !== null;
+    rail.classList.toggle('is-peek', collapsed && (peek.held || (!peek.dismissed && (peek.hover || keyboard))));
+    rail.inert = !desktop.matches && drawerOpen;
+    pin.setAttribute('aria-pressed', String(!collapsed));
+}
+
+function bindOutlinePin() {
+    let enterTimer;
+    let leaveTimer;
+
+    pin.addEventListener('click', (event) => {
+        const unpinning = pin.getAttribute('aria-pressed') === 'true';
+        outlinePinned = !unpinning;
+        // Pinning also overrides the fold-away while the editor needs the width, for this edit.
+        showWhileEditing = !unpinning;
+        try {
+            if (outlinePinned) {
+                localStorage.removeItem(workspace.dataset.outlineKey);
+            } else {
+                localStorage.setItem(workspace.dataset.outlineKey, '1');
+            }
+        } catch {
+            // Storage can be unavailable (private mode); the choice then lasts for this page only.
+        }
+        // A mouse unpin leaves the list out over the canvas; it slides away once the pointer leaves it.
+        if (unpinning && event.detail > 0) {
+            clearTimeout(leaveTimer);
+            peek.hover = true;
+            pin.blur();
+        }
+        glidePaper();
+    });
+
+    rail.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'touch') {
+            return;
+        }
+        clearTimeout(leaveTimer);
+        peek.dismissed = false;
+        enterTimer = setTimeout(() => {
+            peek.hover = true;
+            syncOutline();
+        }, 120);
+    });
+    rail.addEventListener('pointerleave', (event) => {
+        if (event.pointerType === 'touch') {
+            return;
+        }
+        clearTimeout(enterTimer);
+        leaveTimer = setTimeout(() => {
+            peek.hover = false;
+            syncOutline();
+        }, 250);
+    });
+    rail.addEventListener('focusin', () => {
+        peek.dismissed = false;
+        syncOutline();
+    });
+    rail.addEventListener('focusout', () => setTimeout(syncOutline, 0));
+    rail.addEventListener('keydown', (event) => {
+        // An open menu takes Escape first.
+        if (event.key === 'Escape' && rail.classList.contains('is-peek') && !peek.held) {
+            peek.hover = false;
+            peek.dismissed = true;
+            syncOutline();
+        }
+    });
+    // An open Add section or actions menu keeps the list out, even when the pointer moves onto the flyout.
+    rail.addEventListener('shown.bs.dropdown', () => {
+        peek.held = true;
+        syncOutline();
+    });
+    rail.addEventListener('hidden.bs.dropdown', () => {
+        peek.held = false;
+        syncOutline();
+    });
+
+    // Shadows under the header and over the footer show there's more of the list to scroll, as on the app's tables.
+    const scroller = rail.querySelector('.report-outline-scroll');
+    const syncEdges = () => syncVerticalEdges(rail, scroller);
+    scroller.addEventListener('scroll', syncEdges, { passive: true });
+    new ResizeObserver(syncEdges).observe(scroller);
+    new MutationObserver(syncEdges).observe(scroller, { childList: true });
+
+    desktop.addEventListener('change', () => glidePaper());
+    narrowDesktop.addEventListener('change', () => glidePaper());
+    syncOutline();
 }
 
 function placeSharedLabels() {
@@ -142,6 +484,12 @@ function moveDuration() {
 
 // onDone runs only if this glide finishes; a newer glide cancels it.
 export function glidePaper(onDone) {
+    const jump = state.scrollTarget;
+    // Replacing a glide that was lining up a jump (the drawer opening) finishes that jump instead of dropping it.
+    onDone ??= jump ? () => state.scrollTarget === jump && scrollToBlock(jump) : null;
+    const scrolled = state.canvasRoot.scrollTop > 0 || state.canvasRoot.scrollLeft > 0;
+    const restore = desktop.matches && !jump && scrolled ? captureZoomAnchor() : null;
+    syncOutline();
     if (state.glideFrame) {
         cancelAnimationFrame(state.glideFrame);
         state.glideFrame = 0;
@@ -151,6 +499,7 @@ export function glidePaper(onDone) {
     const duration = motion === 'auto' ? 0 : moveDuration() + 40;
     const tick = (now) => {
         updatePaperZoom();
+        restore?.();
         if (now - started < duration) {
             state.glideFrame = requestAnimationFrame(tick);
             return;
@@ -733,64 +1082,47 @@ function restoreActiveBlock() {
     });
 }
 
-export function markInView(id) {
-    if (id === state.inViewId) {
+// `ids` lists every section on the page in view (several when they share it); `id` leads them.
+export function markInView(id, ids = id ? [id] : []) {
+    if (id === state.inViewId && ids.join() === state.inViewIds.join()) {
         return;
     }
 
-    const item = id
-        ? state.outlineRoot?.querySelector(`[data-outline-item="${CSS.escape(id)}"]`)
-        : null;
-    if (id && !(item instanceof HTMLElement)) {
+    const items = ids
+        .map((sectionId) => state.outlineRoot?.querySelector(`[data-outline-item="${CSS.escape(sectionId)}"]`))
+        .filter((item) => item instanceof HTMLElement);
+    if (id && items.length === 0) {
         return;
     }
 
     state.inViewId = id;
+    state.inViewIds = ids;
     state.outlineRoot?.querySelectorAll('.is-in-view').forEach((element) => element.classList.remove('is-in-view'));
-    if (item instanceof HTMLElement) {
-        item.classList.add('is-in-view');
-        item.scrollIntoView({ block: 'nearest' });
-    }
+    items.forEach((item) => item.classList.add('is-in-view'));
+    items[0]?.scrollIntoView({ block: 'nearest' });
 }
 
 function pickInView() {
     // shortcut: below 992px the page scrolls, not the canvas, so the spy is off there; add a viewport-based spy if phones need it.
-    if (state.scrollTarget || !(state.canvasRoot instanceof HTMLElement) || window.matchMedia('(max-width: 991.98px)').matches) {
+    if (state.scrollTarget || !(state.canvasRoot instanceof HTMLElement) || !desktop.matches) {
         return;
     }
 
+    // The page with the most on screen wins, with every section on it: its own and any sharing it.
     const root = state.canvasRoot.getBoundingClientRect();
-    const regions = [...state.canvasRoot.querySelectorAll('.report-shared-region[data-open-block]')];
-    let bestId = null;
+    let bestSheet = null;
     let bestArea = 0;
     state.canvasRoot.querySelectorAll('.report-paper-sheet[data-open-block]').forEach((sheet) => {
-        if (!(sheet instanceof HTMLElement)) {
-            return;
-        }
-
-        let area = visibleArea(sheet, root);
-        regions.forEach((region) => {
-            if (sheet.contains(region)) {
-                area -= visibleArea(region, root);
-            }
-        });
+        const area = visibleArea(sheet, root);
         if (area > bestArea) {
             bestArea = area;
-            bestId = sheet.dataset.openBlock || null;
+            bestSheet = sheet;
         }
     });
-    regions.forEach((region) => {
-        if (!(region instanceof HTMLElement)) {
-            return;
-        }
-
-        const area = visibleArea(region, root);
-        if (area > bestArea) {
-            bestArea = area;
-            bestId = region.dataset.openBlock || null;
-        }
-    });
-    markInView(bestId);
+    const ids = bestSheet
+        ? [bestSheet.dataset.openBlock, ...[...bestSheet.querySelectorAll('.report-shared-region[data-open-block]')].map((region) => region.dataset.openBlock)].filter(Boolean)
+        : [];
+    markInView(ids[0] ?? null, ids);
 }
 
 function visibleArea(element, root) {
@@ -888,6 +1220,9 @@ export function initCanvas() {
     state.canvasRoot?.addEventListener('scrollend', finishJump);
     // A manual scroll during an outline jump hands the spy back to what is actually visible.
     ['wheel', 'touchstart', 'keydown'].forEach((type) => state.canvasRoot?.addEventListener(type, cancelJump, { passive: true }));
+    bindOutlinePin();
+    bindZoomControls();
+    bindPageControls();
     bindPaperZoom();
     const generation = ++paginationGeneration;
     finishPagination(generation, state.canvasRoot?.scrollTop ?? 0);
@@ -907,6 +1242,7 @@ function finishPagination(generation, scrollTop) {
         }
         syncVerticalEdges(state.canvasRoot, state.canvasRoot);
         bindScrollSpy();
+        queuePageSync();
     }).catch((error) => {
         console.error(error);
     });
