@@ -354,9 +354,12 @@ class DeliverablePageModule extends BaseReportModule
         };
     }
 
+    /**
+     * Cancelled sessions never count toward progress. "Include cancelled activities" only affects listings.
+     */
     private function contributionCounts(DeliverableContribution $contribution, ReportContext $context, ?Carbon $from, ?Carbon $to): bool
     {
-        if ($context->excludeCancelled && $contribution->cancelled) {
+        if ($contribution->cancelled) {
             return false;
         }
 

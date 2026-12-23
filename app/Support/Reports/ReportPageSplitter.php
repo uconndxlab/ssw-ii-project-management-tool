@@ -112,6 +112,10 @@ class ReportPageSplitter
                 foreach ($item['repeats'] as $repeat) {
                     $shell->appendChild($repeat->cloneNode(true));
                 }
+                $first = $chunk['units'][0]['node'];
+                if ($first->hasAttribute('data-continues')) {
+                    $shell->appendChild($this->continuedRows($document, $first));
+                }
                 foreach ($chunk['units'] as $unit) {
                     $shell->appendChild($unit['node']);
                 }
@@ -376,6 +380,33 @@ class ReportPageSplitter
         while ($slot->firstChild !== null) {
             $parent->appendChild($slot->firstChild);
         }
+    }
+
+    /**
+     * Names the family, and the type when it was split, again on a page that opens partway through. The preview
+     * measures the same rows, so keep this in step with continuedRows() in canvas.js.
+     */
+    private function continuedRows(HTMLDocument $document, HTMLElement $unit): HTMLElement
+    {
+        $body = $this->makeElement($document, 'tbody');
+        foreach (['matrix-family' => 'data-continues', 'matrix-type matrix-open' => 'data-continues-type'] as $className => $attribute) {
+            if (! $unit->hasAttribute($attribute)) {
+                continue;
+            }
+            $note = $this->makeElement($document, 'span');
+            $note->className = 'matrix-continued';
+            $note->textContent = '(continued)';
+            $cell = $this->makeElement($document, 'td');
+            $cell->className = 'matrix-label';
+            $cell->setAttribute('colspan', (string) $unit->querySelectorAll('tr:first-child > td')->length);
+            $cell->append($unit->getAttribute($attribute).' ', $note);
+            $row = $this->makeElement($document, 'tr');
+            $row->className = $className;
+            $row->appendChild($cell);
+            $body->appendChild($row);
+        }
+
+        return $body;
     }
 
     /**

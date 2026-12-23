@@ -36,7 +36,7 @@
             @foreach ($data['rows'] as $row)
                 <tbody>
                     <tr>
-                        <td>{{ $row['date'] }}</td>
+                        <td>{{ $row['date'] }}@if ($row['cancelled'])<br><span class="row-cancelled">&nbsp;Cancelled&nbsp;</span>@endif</td>
                         <td>{{ $row['deliverable'] }}</td>
                         <td>{{ $row['contact'] }}</td>
                         @if ($data['show_organizations'])

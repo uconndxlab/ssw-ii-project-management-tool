@@ -19,5 +19,12 @@
             label="Show organizations"
             :checked="$config['show_organizations']"
         />
+        <x-form-switch
+            name="config[mark_cancelled]"
+            :id="$uid.'-cancelled'"
+            label="Mark cancelled activities"
+            :help="$block['data']['includes_cancelled'] ? null : 'This report leaves out cancelled activities. Include them in Report settings.'"
+            :checked="$config['mark_cancelled']"
+        />
     </x-report-editor-group>
 </div>

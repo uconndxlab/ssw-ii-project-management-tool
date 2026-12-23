@@ -289,26 +289,39 @@
         font-weight: bold;
     }
 
-    .matrix td.matrix-indent {
+    .matrix tr.matrix-type td {
+        padding-top: 3px;
+        padding-bottom: 2px;
+        color: #000E2F;
+    }
+
+    .matrix tr.matrix-type td.matrix-label {
         padding-left: 4mm;
     }
 
-    .contract-table {
-        margin-bottom: 14px;
-    }
-
-    .matrix tr.contract-open td {
-        border-bottom: 0;
-    }
-
-    .matrix tr.contract-item td {
+    .matrix tr.matrix-sub td {
         padding-top: 1px;
+        padding-bottom: 3px;
         color: #5D6675;
         font-size: 7.5pt;
     }
 
-    .matrix tr.contract-item td.matrix-label {
-        padding-left: 4mm;
+    .matrix tr.matrix-sub td.matrix-label {
+        padding-left: 10mm;
+    }
+
+    /* A type and its sub-activities share one closing line. */
+    .matrix tr.matrix-open td {
+        border-bottom: 0;
+    }
+
+    .matrix-continued {
+        color: #5D6675;
+        font-weight: normal;
+    }
+
+    .contract-table {
+        margin-bottom: 14px;
     }
 
     .report-table th,
@@ -323,6 +336,13 @@
 
     .report-table td {
         font-size: 10pt;
+    }
+
+    /* The danger status chip, square for print. One class only: mPDF ignores nested selectors on spans inside table cells. */
+    .row-cancelled {
+        background: #FBE8EA;
+        color: #8E1F2A;
+        font-size: 9pt;
     }
 
     /* Column widths are set in millimetres on every column. A percentage on only the label makes mPDF break month names mid-word. */
