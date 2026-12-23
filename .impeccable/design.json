@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-24T20:49:12Z",
+  "generatedAt": "2026-12-22T17:59:46Z",
   "title": "Design System: TA Tracker",
   "extensions": {
     "colorMeta": {
@@ -498,7 +498,31 @@
       },
       "chip": {
         "displayName": "Chip",
-        "purpose": "Linked-record labels. Status chips and category tags use the smaller size."
+        "purpose": "Linked chips and picker tokens."
+      },
+      "tag": {
+        "displayName": "Tag",
+        "purpose": "Tags and status chips. Count badges share the size at 600."
+      },
+      "print-cover": {
+        "displayName": "Printed cover title",
+        "purpose": "Title page of the printed report only."
+      },
+      "print-heading": {
+        "displayName": "Printed section heading",
+        "purpose": "Section headings in the printed report."
+      },
+      "print-body": {
+        "displayName": "Printed body",
+        "purpose": "Running text in the printed report."
+      },
+      "print-table": {
+        "displayName": "Printed table",
+        "purpose": "Table cells in the printed report; column headings are 9pt."
+      },
+      "print-matrix": {
+        "displayName": "Printed month matrix",
+        "purpose": "Month matrices in the printed report; certification matrices drop to 7pt."
       },
       "subsection": {
         "displayName": "Subsection",
@@ -653,7 +677,7 @@
       "name": "Listing Table",
       "kind": "custom",
       "refersTo": "",
-      "description": "Native links stretch across rows while related links and menus stay independent. Header layer 6 stays above secondary controls and open menus; fixed menus remain usable beyond short table edges.",
+      "description": "Native links stretch across rows while related links and menus stay independent. Header layer 6 stays above secondary controls and below open menus (7); fixed menus remain usable beyond short table edges.",
       "html": "<section data-index-table><div class=\"card app-index-table-card\"><div class=\"app-table-scroll-frame has-more-below\"><div class=\"table-responsive\" tabindex=\"0\" role=\"region\" aria-label=\"Table results\"><table class=\"table table-hover\"><thead><tr><th scope=\"col\">Agreement</th><th scope=\"col\">Status</th></tr></thead><tbody><tr><td><a href=\"#\" class=\"app-row-link\">Indiana FOCUS Implementation</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Connecticut Technical Assistance</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Evaluation Support</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">New England Training</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Regional Consultation</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr><tr><td><a href=\"#\" class=\"app-row-link\">Training and Coaching</a></td><td><span class=\"app-status app-status--success\">Active</span></td></tr></tbody></table></div></div><footer class=\"card-footer\"><div class=\"app-table-pagination\"><form class=\"app-table-page-size\"><label>Show <select class=\"form-select form-select-sm\" aria-label=\"Rows per page\"><option>10</option><option selected>25</option><option>50</option><option>100</option></select> per page</label></form><small class=\"text-muted\">Showing 1–6 of 6</small></div></footer></div></section>",
       "css": ".card { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); background: var(--bs-body-bg, #fff); border: 1px solid transparent; border-radius: var(--bs-border-radius-lg, 0.5rem); box-shadow: var(--app-card-shadow, 0 1px 3px rgb(0 14 47 / 0.1), 0 5px 12px rgb(0 14 47 / 0.05)); }\n.app-index-table-card { width: min(100%, 27.5rem); height: 16.25rem; display: flex; flex-direction: column; overflow: hidden; border: 0; }\n.app-table-scroll-frame { flex: 1 1 auto; --app-table-header-height: 2.5rem; }\n.table-responsive { overflow: auto; overscroll-behavior: none; scrollbar-gutter: stable; scrollbar-color: var(--app-control-border, #8c959f) var(--app-surface-fill, #f0f2f5); }\n.table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }\n.table th, .table td { padding: 0.625rem 0.75rem; text-align: left; border-bottom: 1px solid var(--app-line, #d4dbe3); }\n.table thead { position: sticky; top: 0; z-index: 6; }\n.table > thead > tr > th { font-size: 0.78125rem; font-weight: 600; color: var(--bs-secondary-text-emphasis, #434b59); white-space: nowrap; background-color: var(--app-table-header-bg, #e1e6ed); border-bottom-color: var(--app-line, #d4dbe3); }\n.table-hover tbody tr:hover { background: var(--app-surface-inset, #eef0f4); }\n.card-footer { padding: 0.75rem 1rem; border-top: 1px solid var(--app-line, #d4dbe3); }\n.text-muted { color: var(--app-muted, #5d6675); } small { font-size: 0.8125rem; }\n.app-table-page-size label { display: flex; align-items: center; gap: 0.5rem; }\n.form-control, .form-select { font: 0.875rem/1.5 system-ui; box-sizing: border-box; min-height: 2.25rem; padding: 0.40625rem 0.75rem; border: 1px solid var(--app-control-border, #8c959f); border-radius: var(--bs-border-radius, 0.375rem); background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #232a36); }\n.form-control:focus,\n.form-select:focus { outline: none; border-color: var(--app-accent, #116e88); box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.form-control:disabled,\n.form-select:disabled { background-color: var(--app-surface-fill, #f0f2f5); border-color: var(--app-line-strong, #cfd5dd); }\n.form-select-sm { min-height: 2rem; font-size: 0.8125rem; }\n.app-table-scroll-frame { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }\n.app-table-scroll-frame > .table-responsive { flex: 1 1 auto; min-height: 0; }\n.app-table-scroll-frame::before,\n.app-table-scroll-frame::after { content: ''; position: absolute; top: var(--app-table-header-height, 0px); right: 0; bottom: 0; left: 0; z-index: 3; pointer-events: none; }\n.app-table-scroll-frame::after { content: ''; position: absolute; top: var(--app-table-header-height, 0px); right: 0; bottom: 0; left: 0; z-index: 3; pointer-events: none; }\n.app-table-scroll-frame.has-more-below { --app-scroll-bottom: inset 0 -8px 8px -8px var(--app-scroll-shadow-color, rgb(0 14 47 / 0.32)); }\n.app-table-scroll-frame > .table-responsive:focus-visible { outline: none; }\n.app-table-scroll-frame:has(> .table-responsive:focus-visible)::before { z-index: 4; border: 2px solid var(--app-accent, #116e88); }\n.app-table-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; }\n.app-table-page-size { margin: 0; font-size: 0.8125rem; }\n.app-table-page-size .form-select { width: 4.75rem; }\n.app-status { font-family: system-ui; display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.375rem; padding: 0 0.5rem; font-size: 0.75rem; font-weight: 500; line-height: 1; white-space: nowrap; border-radius: var(--bs-border-radius-sm, 0.25rem); }\n.app-status--success { color: var(--bs-success-text-emphasis, #0f5a36); background-color: var(--bs-success-bg-subtle, #e6f4ec); }\n.app-status--neutral { color: var(--bs-secondary-text-emphasis, #434b59); background-color: var(--bs-secondary-bg-subtle, #eceef2); }\n.app-status--warning { color: var(--bs-warning-text-emphasis, #7a4a06); background-color: var(--bs-warning-bg-subtle, #fdf1d6); }\n.app-status--danger { color: var(--bs-danger-text-emphasis, #8e1f2a); background-color: var(--bs-danger-bg-subtle, #fbe8ea); }\n.app-status--progress { background: var(--bs-success-bg-subtle, #e6f4ec); color: var(--bs-success-text-emphasis, #0f5a36); }\n.app-link, .app-row-link, .app-ledger-name[href] { font-weight: 500; color: var(--app-ink, #000e2f); text-decoration: underline; text-decoration-color: var(--app-control-border, #8c959f); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }\n.app-link:hover, .app-row-link:hover, .app-ledger-name[href]:hover { color: var(--app-accent, #116e88); text-decoration-color: var(--app-accent, #116e88); }\n.table tbody tr:has(a.app-row-link) { position: relative; }\na.app-row-link::after { content: ''; position: absolute; inset: 0; z-index: 1; cursor: pointer; }\na.app-row-link:focus-visible { outline: none; }\na.app-row-link:focus-visible::after { outline: 2px solid var(--app-accent, #116e88); outline-offset: -2px; }\n.table tbody tr :is(a, button):not(.app-row-link), .table tbody .dropdown { position: relative; z-index: 2; }\n.table tbody .dropdown:has(.dropdown-menu.show) { z-index: 5; }"
     },
@@ -704,6 +728,14 @@
       "description": "The row overflow menu uses the popover shadow and a neutral item hover. Delete appears last after a divider and opens a confirmation in the app.",
       "html": "<div class=\"dropdown\"><button class=\"btn btn-sm btn-link app-row-actions-toggle\" type=\"button\" aria-expanded=\"true\" aria-label=\"Agreement actions\"><svg class=\"bi bi-three-dots\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M3 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3m5 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3m5 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3\"/></svg></button><ul class=\"dropdown-menu show\"><li><a href=\"#\" class=\"dropdown-item\">View</a></li><li><a href=\"#\" class=\"dropdown-item\">Edit</a></li><li><a href=\"#\" class=\"dropdown-item\">Duplicate</a></li><li><hr class=\"dropdown-divider\"></li><li><button type=\"button\" class=\"dropdown-item text-danger\">Delete</button></li></ul></div>",
       "css": ".dropdown { font: 0.875rem/1.5 system-ui; color: var(--bs-body-color, #232a36); }\n.btn-link { background: transparent; box-shadow: none; border-radius: var(--bs-border-radius, 0.375rem); cursor: pointer; }\n.app-row-actions-toggle { display: inline-grid; place-items: center; width: 2rem; height: 2rem; padding: 0; color: var(--bs-secondary-color, #5d6675); border: 0; }\n.app-row-actions-toggle:hover,\n.app-row-actions-toggle[aria-expanded=\"true\"] { color: var(--app-ink, #000e2f); /* Raised chip: the hovered row already uses the inset fill. */ background-color: var(--bs-body-bg, #fff); box-shadow: 0 0 0 1px var(--app-line-strong, #cfd5dd), 0 1px 2px rgb(0 14 47 / 0.08); }\n.app-row-actions-toggle:active { background-color: var(--app-press, #e3e7ed); }\n.app-row-actions-toggle:focus-visible, .dropdown-item:focus-visible { outline: none; box-shadow: var(--app-ring, 0 0 0 1px #0a9aa8, 0 0 0 0.25rem rgba(10, 154, 168, 0.3)); }\n.dropdown-menu { min-width: 10rem; margin: 0.25rem 0 0; padding: 0.25rem; list-style: none; background: var(--bs-body-bg, #fff); border: 1px solid var(--app-line, #d4dbe3); border-radius: var(--bs-border-radius-lg, 0.5rem); box-shadow: var(--app-shadow-pop, 0 0.5rem 1.5rem rgb(0 14 47 / 0.12), 0 0.125rem 0.375rem rgb(0 14 47 / 0.06)); }\n.dropdown-item { display: block; width: 100%; box-sizing: border-box; padding: 0.4375rem 1rem; border: 0; border-radius: var(--bs-border-radius-sm, 0.25rem); background: transparent; color: var(--app-ink, #000e2f); text-decoration: none; text-align: left; font: inherit; cursor: pointer; }\n.dropdown-item:hover { background: var(--app-surface-inset, #eef0f4); }\n.dropdown-divider { margin: 0.5rem 0; border: 0; border-top: 1px solid var(--app-line, #d4dbe3); }\n.text-danger { color: var(--bs-danger, #c62d3a); }"
+    },
+    {
+      "name": "Report Section Row",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Report builder only. Steel Mist marks the section being edited; a thin accent outline marks sections on screen. Only color changes, so names never rewrap.",
+      "html": "<ol class=\"ds-outline\"><li class=\"ds-outline-item is-active\"><button type=\"button\" class=\"ds-outline-row\"><span class=\"ds-outline-index\">1</span><span><span class=\"ds-outline-name\">Family trainings</span><span class=\"ds-outline-type\">Deliverable Progress</span></span></button></li><li class=\"ds-outline-item is-in-view\"><button type=\"button\" class=\"ds-outline-row\"><span class=\"ds-outline-index\">2</span><span class=\"ds-outline-name\">Certification Progress</span></button></li><li class=\"ds-outline-item\"><button type=\"button\" class=\"ds-outline-row\"><span class=\"ds-outline-index\">3</span><span class=\"ds-outline-name\">Contact List</span></button></li></ol>",
+      "css": ".ds-outline { display: flex; flex-direction: column; gap: 0.375rem; max-width: 18rem; margin: 0; padding: 0.35rem; list-style: none; font: 0.875rem/1.25rem system-ui; background: var(--bs-body-bg, #fff); }\n.ds-outline-row { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); column-gap: 0.75rem; width: 100%; box-sizing: border-box; padding: 0.5rem 0.375rem; font: inherit; text-align: left; background: transparent; border: 1px solid transparent; border-radius: var(--bs-border-radius, 0.375rem); cursor: pointer; transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1); }\n.ds-outline-row:hover { background: var(--app-surface-inset, #eef0f4); }\n.ds-outline-row:active { background: var(--app-press, #e3e7ed); }\n.ds-outline-row:focus-visible { outline: 2px solid transparent; box-shadow: var(--app-ring-inset, inset 0 0 0 2px #0a9aa8); }\n.ds-outline-index, .ds-outline-type { color: var(--app-muted, #5d6675); font-size: 0.8125rem; }\n.ds-outline-index { text-align: right; font-variant-numeric: tabular-nums; }\n.ds-outline-name, .ds-outline-type { display: block; }\n.ds-outline-name { color: var(--app-muted, #5d6675); font-weight: 500; }\n.ds-outline-item.is-in-view .ds-outline-row { border-color: var(--app-accent-line, #b8d4db); }\n.ds-outline-item.is-in-view .ds-outline-name { color: var(--app-ink, #000e2f); }\n.ds-outline-item.is-active .ds-outline-row { background: var(--app-accent-subtle, #ecf3f5); }\n.ds-outline-item.is-active .ds-outline-name { color: var(--app-accent-ink, #01495e); }\n@media (prefers-reduced-motion: reduce) { .ds-outline-row { transition: none; } }"
     }
   ],
   "narrative": {
@@ -756,6 +788,11 @@
         "name": "The Row Signifier Rule",
         "body": "A row that opens one record has an underlined name stretched across the row, a light trailing chevron (`bi-chevron-right`) and a full-row hover fill; tags and inner links sit above the stretched link. A row that opens nothing is plain body text with no chevron and no hover. A row with several destinations (a candidate and their certificates) keeps separate underlined links and has no row chevron (`multi-link`). The arrow (`bi-arrow-right`) is only for section links such as \"View all activity →\".",
         "section": "components"
+      },
+      {
+        "name": "The Builder Exception Rule",
+        "body": "Hiding the sidebar, replacing the page header with a toolbar, and docking an editor beside the content belong to the report builder alone. Every other page keeps the shell, `x-page-header` and modal drawers.",
+        "section": "components"
       }
     ],
     "dos": [
@@ -774,8 +811,9 @@
       "**Don't** put Active switches, filters or form controls in the page header.",
       "**Don't** mix header-style cards with section-card form sections on the same form.",
       "**Don't** add in-card submit/cancel controls to forms; the header owns them.",
-      "**Don't** introduce a per-page form shell, inline `<style>` blocks or off-palette hex values; add to `app.css` using the tokens.",
-      "**Don't** replace ordinary sentence-case labels with tracked uppercase styling, and don't put a small label (eyebrow) above a heading.",
+      "**Don't** introduce a per-page form shell, inline `<style>` blocks or off-palette hex values; add to `app.css` using the tokens. The printed report's shared stylesheet is the only exception.",
+      "**Don't** copy the report builder's layout (hidden sidebar, toolbar, docked editor) to other pages.",
+      "**Don't** replace ordinary sentence-case labels with tracked uppercase styling, and don't put a small label (eyebrow) above a heading, on screen or in the printed report.",
       "**Don't** give cards, rows, callouts, alerts or form sections a colored or ruled left edge. The only side rule is the staff-group guide rule.",
       "**Don't** use Unicode glyphs (✓, ›, →) or emoji as icons; use Bootstrap Icons. `›` as a text separator in type paths is fine.",
       "**Don't** use hatching, stripes or other texture on surfaces or status.",

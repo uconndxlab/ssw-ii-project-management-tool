@@ -1,0 +1,240 @@
+<?php
+
+namespace App\Support\Reports\Modules;
+
+use App\Models\Activity;
+use App\Models\Agreement;
+use App\Models\AgreementDeliverable;
+use App\Models\Organization;
+use App\Models\Program;
+use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportPagePacker;
+
+class ContactListModule extends BaseReportModule
+{
+    public function key(): string
+    {
+        return 'contact_list';
+    }
+
+    public function label(): string
+    {
+        return 'Contact List';
+    }
+
+    public function description(): string
+    {
+        return 'Chronological table of activities with deliverable, contact type, and optional program model.';
+    }
+
+    public function icon(): string
+    {
+        return 'bi-table';
+    }
+
+    public function defaultConfig(ReportContext $context): array
+    {
+        return [
+            'heading' => '',
+            'show_model_column' => true,
+            'show_organizations' => true,
+            'mark_cancelled' => true,
+        ];
+    }
+
+    public function sanitizeConfig(array $config, ReportContext $context): array
+    {
+        return [
+            'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
+            'show_model_column' => $this->boolValue($config['show_model_column'] ?? true, true),
+            'show_organizations' => $this->boolValue($config['show_organizations'] ?? true, true),
+            'mark_cancelled' => $this->boolValue($config['mark_cancelled'] ?? true, true),
+        ];
+    }
+
+    public function resolveData(array $config, ReportContext $context): array
+    {
+        $config = $this->sanitizeConfig($config, $context);
+        $heading = $this->outlineSubtitle($config, $context);
+        $agreement = $context->agreement();
+        $activities = $context->baseActivitiesQuery()
+            ->with([
+                'activityType.contactFamily',
+                'subActivity',
+                'programs',
+                'organizations',
+                'deliverableContributions.deliverable.activityType',
+                'deliverableContributions.deliverable.subActivity',
+                'deliverableContributions.deliverable.contactFamily',
+                'deliverableContributions.deliverable.program',
+            ])
+            ->orderBy('engagement_date')
+            ->orderBy('id')
+            ->get();
+
+        $showModel = $config['show_model_column'];
+
+        $rows = [];
+        foreach ($activities as $activity) {
+            $rows[] = [
+                'date' => $activity->engagement_date->format('M j, Y'),
+                'cancelled' => $config['mark_cancelled'] && $activity->cancelled,
+                'deliverable' => $this->deliverableText($activity, $agreement),
+                'contact' => $activity->classificationLabel(),
+                'organizations' => $activity->organizations
+                    ->sortBy(fn (Organization $organization): string => mb_strtolower($organization->name))
+                    ->pluck('name')
+                    ->implode(', '),
+                'model' => $activity->programs
+                    ->sortBy(fn (Program $program): string => mb_strtolower($program->name))
+                    ->pluck('name')
+                    ->implode(', '),
+            ];
+        }
+
+        return [
+            'heading' => $heading,
+            'show_model' => $showModel,
+            'show_model_column' => $config['show_model_column'],
+            'show_organizations' => $config['show_organizations'],
+            'includes_cancelled' => ! $context->excludeCancelled,
+            'rows' => $rows,
+            'column_widths' => $this->columnWidths($rows, $config['show_organizations'], $showModel, $context->isLandscape()),
+        ];
+    }
+
+    protected function viewName(): string
+    {
+        return 'contact-list';
+    }
+
+    private function deliverableText(Activity $activity, Agreement $agreement): string
+    {
+        $labels = [];
+        foreach ($activity->deliverableContributions as $contribution) {
+            if ((int) $contribution->agreement_id !== (int) $agreement->id) {
+                continue;
+            }
+
+            $deliverable = $contribution->deliverable;
+            if (! $deliverable instanceof AgreementDeliverable) {
+                continue;
+            }
+
+            $label = $deliverable->reportLabel();
+            if ($label !== '' && ! in_array($label, $labels, true)) {
+                $labels[] = $label;
+            }
+        }
+
+        if ($labels !== []) {
+            return implode(', ', $labels);
+        }
+
+        $family = $activity->activityType?->contactFamily?->name;
+
+        return is_string($family) && $family !== '' ? $family : '—';
+    }
+
+    /**
+     * Outer column widths in millimetres, including cell padding, summing to the content width.
+     *
+     * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
+     * @return array<string, float>
+     */
+    private function columnWidths(array $rows, bool $showOrganizations, bool $showModel, bool $landscape): array
+    {
+        $columns = ['date', 'deliverable', 'contact'];
+        if ($showOrganizations) {
+            $columns[] = 'organizations';
+        }
+        if ($showModel) {
+            $columns[] = 'model';
+        }
+
+        $inner = $this->naturalInnerWidths($rows, $showOrganizations, $showModel, $landscape)
+            ?? $this->columnInnerWidths($showOrganizations, $showModel, $landscape);
+        $padding = ReportPagePacker::px(16);
+        $content = ReportPagePacker::contentWidth($landscape);
+        $innerSum = 0.0;
+        foreach ($columns as $column) {
+            $innerSum += $inner[$column];
+        }
+
+        $scale = $innerSum > 0.0 ? ($content - ($padding * count($columns))) / $innerSum : 1.0;
+        $widths = [];
+        $used = 0.0;
+        $last = count($columns) - 1;
+        foreach ($columns as $index => $column) {
+            if ($index === $last) {
+                $widths[$column] = round($content - $used, 2);
+
+                break;
+            }
+
+            $outer = round(($inner[$column] * $scale) + $padding, 2);
+            $widths[$column] = $outer;
+            $used += $outer;
+        }
+
+        return $widths;
+    }
+
+    /**
+     * Inner text widths when every column's longest cell fits across the page.
+     * Null when the columns would wrap, or when there is no text to measure.
+     *
+     * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
+     * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}|null
+     */
+    private function naturalInnerWidths(array $rows, bool $showOrganizations, bool $showModel, bool $landscape): ?array
+    {
+        $columns = ['date', 'deliverable', 'contact'];
+        if ($showOrganizations) {
+            $columns[] = 'organizations';
+        }
+        if ($showModel) {
+            $columns[] = 'model';
+        }
+
+        $widths = ['date' => 0.0, 'deliverable' => 0.0, 'contact' => 0.0, 'organizations' => 0.0, 'model' => 0.0];
+        foreach ($rows as $row) {
+            foreach ($columns as $column) {
+                $value = $row[$column] !== '' ? $row[$column] : '—';
+                $widths[$column] = max($widths[$column], ReportPagePacker::textWidth($value, 10));
+            }
+        }
+
+        $innerTotal = 0.0;
+        $outerTotal = 0.0;
+        foreach ($columns as $column) {
+            $innerTotal += $widths[$column];
+            $outerTotal += $widths[$column] + ReportPagePacker::px(16);
+        }
+
+        if ($innerTotal <= 0.0) {
+            return null;
+        }
+
+        // 5% slack on top of the already-wide character estimate: an unexpected wrap would overflow the page.
+        return $outerTotal <= ReportPagePacker::contentWidth($landscape) * 0.95 ? $widths : null;
+    }
+
+    /**
+     * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}
+     */
+    private function columnInnerWidths(bool $showOrganizations, bool $showModel, bool $landscape): array
+    {
+        $date = 30.0;
+        $others = 2 + ($showOrganizations ? 1 : 0) + ($showModel ? 1 : 0);
+        $shared = ((ReportPagePacker::contentWidth($landscape) - $date) / $others) - ReportPagePacker::px(16);
+
+        return [
+            'date' => $date - ReportPagePacker::px(16),
+            'deliverable' => $shared,
+            'contact' => $shared,
+            'organizations' => $shared,
+            'model' => $shared,
+        ];
+    }
+}

@@ -5,6 +5,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ActivityTypeController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AgreementController;
+use App\Http\Controllers\AgreementReportBuilderController;
 use App\Http\Controllers\AgreementReportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CertificateController;
@@ -55,6 +56,21 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::post('/agreements/{agreement}/duplicate', [AgreementController::class, 'duplicate'])->name('agreements.duplicate');
     Route::post('/agreements/{agreement}/reports', [AgreementReportController::class, 'store'])->name('agreements.reports.store');
+    Route::get('/agreements/{agreement}/reports/{reportRequest}/download', [AgreementReportBuilderController::class, 'downloadExport'])->name('agreements.reports.download');
+    Route::post('/agreements/{agreement}/reports/{reportRequest}/copy', [AgreementReportBuilderController::class, 'copyExport'])->name('agreements.reports.copy');
+    Route::get('/agreements/{agreement}/report-builder', [AgreementReportBuilderController::class, 'index'])->name('agreements.report-builder.index');
+    Route::post('/agreements/{agreement}/report-builder', [AgreementReportBuilderController::class, 'store'])->name('agreements.report-builder.store');
+    Route::get('/agreements/{agreement}/report-builder/{report}', [AgreementReportBuilderController::class, 'edit'])->name('agreements.report-builder.edit');
+    Route::patch('/agreements/{agreement}/report-builder/{report}', [AgreementReportBuilderController::class, 'update'])->name('agreements.report-builder.update');
+    Route::post('/agreements/{agreement}/report-builder/{report}/blocks', [AgreementReportBuilderController::class, 'addBlock'])->name('agreements.report-builder.blocks.store');
+    Route::post('/agreements/{agreement}/report-builder/{report}/blocks/reorder', [AgreementReportBuilderController::class, 'reorderBlocks'])->name('agreements.report-builder.blocks.reorder');
+    Route::post('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}/duplicate', [AgreementReportBuilderController::class, 'duplicateBlock'])->name('agreements.report-builder.blocks.duplicate');
+    Route::get('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}/editor', [AgreementReportBuilderController::class, 'editBlock'])->name('agreements.report-builder.blocks.edit');
+    Route::put('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}', [AgreementReportBuilderController::class, 'updateBlock'])->name('agreements.report-builder.blocks.update');
+    Route::delete('/agreements/{agreement}/report-builder/{report}/blocks/{block:id}', [AgreementReportBuilderController::class, 'destroyBlock'])->name('agreements.report-builder.blocks.destroy');
+    Route::post('/agreements/{agreement}/report-builder/{report}/duplicate', [AgreementReportBuilderController::class, 'duplicate'])->name('agreements.report-builder.duplicate');
+    Route::delete('/agreements/{agreement}/report-builder/{report}', [AgreementReportBuilderController::class, 'destroy'])->name('agreements.report-builder.destroy');
+    Route::post('/agreements/{agreement}/report-builder/{report}/export', [AgreementReportBuilderController::class, 'export'])->name('agreements.report-builder.export');
     Route::resource('agreements', AgreementController::class);
 
     Route::get('/agreements/{agreement}/attachments/{attachment}/download', [AgreementController::class, 'downloadAttachment'])

@@ -103,6 +103,7 @@ document.addEventListener('submit', async (event) => {
         detailsUrl: button.dataset.confirmDetailsUrl,
         typeToConfirm: button.dataset.confirmType,
         action: button.dataset.confirmAction,
+        icon: button.dataset.confirmIcon,
         tone: button.dataset.confirmTone,
         trigger: button,
     });
