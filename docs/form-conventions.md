@@ -5,7 +5,7 @@ Create/edit forms share one shell and the same components. Do not invent a per-p
 ## Shell
 - `x-form-shell` (a centered column, 68rem max) wraps the form. `x-form-errors` above the `<form>`. `x-page-header` inside the form. `x-section-card` for every section. Save, Cancel, and status live in the sticky page header (`save-label`, `form-id`, `last-saved-at` props) — no in-card submit/cancel and no bottom bar. Once the header scrolls away a light compact bar (same white surface and buttons) takes over.
 - Context the person needs before filling the form goes in one `x-form-note` right under `x-page-header`: a white panel with the toast's info outline and icon at section-card elevation. Give it a short `title` (e.g. "Before you start") and one or two sentences. Never dismissible, at most one per form. Info by default; `tone="warning"` only for a blocking notice such as a read-only record.
-- Section by user job: identity → coverage/scope → people/orgs → rules → related records.
+- Section by user job: identity → coverage/scope → people/orgs → rules/options → related records.
 - Header metadata is optional. Omit entity-type badges; create/edit titles and breadcrumbs already establish the entity. Do not leave an empty metadata row for spacing.
 - Dirty forms guard ordinary same-tab links and Cancel with the shared leave warning: exit icon, record name, Keep editing first, and Discard changes. Keep editing preserves input and restores focus; approved navigation bypasses the native warning once. Modified/new-tab links, downloads, same-document anchors and local controls keep their usual behavior. Save still validates and submits normally. Retain `beforeunload` for refresh, tab close and browser navigation; it cannot be restyled.
 
@@ -18,8 +18,8 @@ Create/edit forms share one shell and the same components. Do not invent a per-p
 - Token picker changes made by a person mark the form as having unsaved changes (the picker fires `token-picker:change` with `detail.user`).
 - Drawers (`x-form-drawer`) are opened and closed by toggling `.is-open`; `form-drawer.js` handles focus, the page lock, the close buttons and Escape. Reduced motion removes the panel slide, and the shared scrollbar gutter prevents the page from shifting when scrolling locks.
 - Help is one `form-text` line under the control, only when the label is not enough. The same goes for radio options: no helper text under one that explains itself. No implementation essays ("inferred and not saved") on every picker — the scope picker already explains that.
-- Booleans: `x-form-switch` (hidden `0` + checkbox `1`), placed by the grouping rules below. Controllers use `$request->boolean('name')`, never `has('name')`.
-- Active belongs in the identity section, never in `x-page-header`, never a Status `<select>`.
+- Booleans: `x-form-switch` (hidden `0` + checkbox `1`) inside `x-form-options` (a subsection titled Options). Controllers use `$request->boolean('name')`, never `has('name')`.
+- Active belongs in the identity section Options, never in `x-page-header`, never a Status `<select>`.
 - Choices with consequences: `x-form-radio-card`.
 - Destructive submits use `data-confirm` with escaped title, record, message and action attributes; the shared confirmation resumes the original form after approval. Form-only cleanup uses `await window.appConfirm(...)` and changes the unsaved form only. Do not use `window.confirm()` or interpolate names into inline JavaScript.
 - Related string lists (plain options): `x-inline-string-list`. Entity + detail rows (e.g. agreement certification candidates) use `x-repeater-rows` with a compact summary and focused display/edit row. Candidate assignments stay directly editable within that row, without another collapse step. Single-person search reuses `x-token-picker` with `single=true`; ordinary program and duty pickers remain multi-select. A plain string list cannot carry an identity reference or assignment fields.
@@ -27,7 +27,6 @@ Create/edit forms share one shell and the same components. Do not invent a per-p
 ## Grouping
 - Group fields by the part of the output they change, and be able to give the reason for every placement. For report settings, check what each field changes on the printed page and mirror that layout.
 - Put a modifier directly under the field it changes: "Include internal staff in attendees" under the attendees field, "Candidates per row" under the candidates checklist.
-- Never make a catch-all "Options" group. Do not add `x-form-options`, which is titled Options; existing forms still use it.
 - Never put a field in a group whose name does not describe it ("Show programs" is not a Title field). Avoid one-field groups.
 - Keep the group headings: `x-form-subsection`, or `x-report-editor-group` in the report builder's section editor.
 

@@ -48,7 +48,7 @@ Desktop-first office work in long sessions with many records. Users move between
 ## Vocabulary
 
 - Agreement targets are **deliverables**, not contracts. "Contracted" is only the report column heading for a deliverable's target.
-- Time is **observed** or **allotted** hours, not logged hours. Activities are still logged.
+- Label time as **observed** or **allotted** hours, not "logged hours". Observed hours are the hours logged on an activity, so describing them that way is correct.
 - Progress reads "6 of 10 completions", never "completions completed".
 
 ## Counting Rules
