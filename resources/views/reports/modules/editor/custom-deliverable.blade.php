@@ -12,17 +12,34 @@
         'allotted_hours' => 'Allotted hours',
         'allotted_days' => 'Allotted days',
     ];
+    $levels = ['Families only', 'Families and activity types'];
+    if ($data['available_sub_activities'] !== []) {
+        $levels[] = 'Families, activity types, and sub-activities';
+    }
 @endphp
 
 <div class="report-module-editor">
     <x-report-editor-group title="Content" key="content">
         @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => \App\Support\Reports\Modules\CustomDeliverableModule::DEFAULT_HEADING])
 
+        @if ($data['available_activity_types'] !== [])
+            {{-- Not saved: it decides which rows are listed below, and only listed rows are saved. --}}
+            <x-form-field group label="Level of detail" data-checklist-detail>
+                @foreach ($levels as $value => $label)
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" id="{{ $uid }}-detail-{{ $value }}" name="row_detail" value="{{ $value }}">
+                        <label class="form-check-label" for="{{ $uid }}-detail-{{ $value }}">{{ $label }}</label>
+                    </div>
+                @endforeach
+            </x-form-field>
+        @endif
+
         @include('reports.modules.editor.partials.checklist', [
             'field' => 'activity_type_ids',
             'label' => 'Rows',
             'options' => $data['available_activity_types'],
             'groups' => $data['activity_families'],
+            'children' => $data['available_sub_activities'],
             'empty' => 'This agreement has no activity types yet.',
         ])
 

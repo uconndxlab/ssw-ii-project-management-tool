@@ -1,4 +1,5 @@
 import { initializeInlineStringList } from '../inline-string-list.js';
+import { syncVerticalEdges } from '../table-scroll.js';
 import { disposeTooltips, initTooltips } from '../tooltips.js';
 import { bindScrollRegion, cancelJump, finishPagination, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
 import { highlight, outlineIds, outlineItems } from './outline.js';
@@ -10,20 +11,61 @@ function syncChecklist(list, changed) {
     const options = [...list.querySelectorAll('.report-checklist-options input[type="checkbox"]')];
     if (all && changed === all) {
         options.forEach((option) => option.checked = all.checked);
+    } else if (changed) {
+        const children = changed.closest('.report-checklist-options fieldset > *, .report-checklist-options > *').nextElementSibling;
+        if (children?.matches('fieldset')) {
+            children.querySelectorAll('input').forEach((option) => option.checked = changed.checked);
+        }
+        let group = changed.checked ? changed.closest('.report-checklist-options fieldset') : null;
+        while (group) {
+            group.previousElementSibling.querySelector('input').checked = true;
+            group = group.parentElement.closest('.report-checklist-options fieldset');
+        }
     }
-    // An activity type needs its family row: ticking a type ticks its family, unticking a family unticks its types.
-    const family = changed?.closest('.report-checklist-group');
-    if (family && !changed.checked) {
-        family.nextElementSibling.querySelectorAll('input').forEach((option) => option.checked = false);
-    } else if (changed?.checked && changed.closest('.report-checklist-options fieldset')) {
-        changed.closest('.report-checklist-options fieldset').previousElementSibling.querySelector('input').checked = true;
-    }
-    const count = options.filter((option) => option.checked).length;
+    const shown = options.filter((option) => !option.matches(':disabled'));
+    const count = shown.filter((option) => option.checked).length;
     if (all) {
-        all.checked = count === options.length;
-        all.indeterminate = count > 0 && count < options.length;
+        all.checked = count === shown.length;
+        all.indeterminate = count > 0 && count < shown.length;
     }
-    list.querySelector('[data-checklist-count]').textContent = `${count} of ${options.length}`;
+    list.querySelector('[data-checklist-count]').textContent = `${count} of ${shown.length}`;
+    list.querySelectorAll('[data-checklist-toggle]').forEach((toggle) => {
+        const group = document.getElementById(toggle.getAttribute('aria-controls'));
+        const rows = shown.filter((option) => group.contains(option));
+        toggle.querySelector('[data-checklist-tally]').textContent = `${rows.filter((row) => row.checked).length} of ${rows.length}`;
+    });
+}
+
+// Rows below the chosen level leave the list, the counts and what gets saved. They keep their ticks for switching back.
+function showChecklistGroups(list) {
+    const level = Number(list.parentElement.querySelector('[data-checklist-detail] input:checked').value);
+    list.querySelectorAll('[data-checklist-toggle]').forEach((toggle) => {
+        const group = document.getElementById(toggle.getAttribute('aria-controls'));
+        group.disabled = Number(group.dataset.level) > level;
+        group.hidden = group.disabled || toggle.getAttribute('aria-expanded') === 'false';
+        toggle.hidden = group.disabled;
+    });
+    const region = list.querySelector('.report-scroll');
+    syncVerticalEdges(region.parentElement, region);
+}
+
+// The level isn't saved. A table opens at the deepest level it prints, and rows below that start out matching their parent.
+// Picks from the same section's previous form win, so hidden rows keep their ticks.
+function initChecklistLevel(list, picks) {
+    const levels = [...list.parentElement.querySelectorAll('[data-checklist-detail] input')];
+    if (levels.length === 0) {
+        return;
+    }
+    const options = [...list.querySelectorAll('[data-depth]')];
+    const ticked = options.filter((option) => option.checked).map((option) => Number(option.dataset.depth));
+    const deepest = ticked.length > 0 ? Math.max(...ticked) : levels.length - 1;
+    levels[deepest].checked = true;
+    options.filter((option) => Number(option.dataset.depth) > deepest).forEach((option) => {
+        option.checked = option.closest('fieldset').previousElementSibling.querySelector('input').checked;
+    });
+    options.forEach((option) => option.checked = picks.get(option.name + option.value) ?? option.checked);
+    levels.filter((level) => picks.get(level.name + level.value)).forEach((level) => level.checked = true);
+    showChecklistGroups(list);
 }
 
 function initNewReportModal() {
@@ -91,11 +133,14 @@ export function initEditor({ applyFragments }) {
         });
     }
 
-    function mountEditor(html) {
+    function mountEditor(html, keepPicks = false) {
         if (!(state.editorForm instanceof HTMLFormElement)) {
             return;
         }
 
+        const picks = new Map(keepPicks
+            ? [...state.editorForm.querySelectorAll('[data-checklist-detail] input, [data-depth]')].map((input) => [input.name + input.value, input.checked])
+            : []);
         disposeTooltips(state.editorForm);
         state.editorForm.innerHTML = html;
         state.editorForm.querySelectorAll('script').forEach((script) => script.remove());
@@ -110,7 +155,11 @@ export function initEditor({ applyFragments }) {
                 syncPeoplePicker(select);
             }
         });
-        state.editorForm.querySelectorAll('[data-checklist-all]').forEach((all) => syncChecklist(all.closest('[data-checklist]')));
+        state.editorForm.querySelectorAll('[data-checklist-all]').forEach((all) => {
+            const list = all.closest('[data-checklist]');
+            initChecklistLevel(list, picks);
+            syncChecklist(list);
+        });
         state.editorForm.querySelectorAll('.report-scroll').forEach(bindScrollRegion);
         state.editorForm.querySelectorAll('[data-default-group]').forEach((group) => syncDefaults(group));
         syncPeriodDisplay();
@@ -494,7 +543,7 @@ export function initEditor({ applyFragments }) {
         // Otherwise the next edit can save the old report dates as section overrides.
         // The returned editor belongs to the section open at submit; never mount it over another one.
         if (payload.editor_html && submittedBlockId === state.currentBlockId && !openWasReplaced(sequence) && !state.editorDirty && !state.autosaveFlight) {
-            mountEditor(payload.editor_html);
+            mountEditor(payload.editor_html, true);
             if (state.editorForm instanceof HTMLFormElement && typeof payload.editor_version === 'number') {
                 state.editorForm.dataset.version = String(payload.editor_version);
             }
@@ -708,6 +757,21 @@ export function initEditor({ applyFragments }) {
         }
     }, true);
 
+    state.editorForm?.addEventListener('click', (event) => {
+        const toggle = event.target.closest('[data-checklist-toggle]');
+        if (toggle) {
+            toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') === 'false'));
+            showChecklistGroups(toggle.closest('[data-checklist]'));
+        }
+        // A label click focuses its checkbox, and the browser scrolls the list to centre it when it's cut off.
+        const label = event.target.closest('.report-checklist-options label');
+        if (label && event.target !== label.control) {
+            event.preventDefault();
+            label.control.focus({ preventScroll: true });
+            label.control.click();
+        }
+    });
+
     state.shell.addEventListener('change', (event) => {
         const target = event.target;
         if (target instanceof HTMLSelectElement && target.matches('[data-drawer-block-select]') && target.value) {
@@ -733,6 +797,11 @@ export function initEditor({ applyFragments }) {
             if (option instanceof HTMLElement) {
                 syncProviderFollow(option);
             }
+        }
+        if (target instanceof HTMLInputElement && target.matches('[data-checklist-detail] input')) {
+            const list = target.closest('[data-checklist-detail]').parentElement.querySelector('[data-checklist]');
+            showChecklistGroups(list);
+            syncChecklist(list);
         }
         if (target instanceof HTMLSelectElement && target.matches('[data-period-display]')) {
             syncPeriodDisplay();

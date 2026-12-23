@@ -10,8 +10,14 @@
     $contractLabel = $tableWidth - 74;
     $colWidth = fn (float|string $width): string => \App\Support\Reports\ReportPagePacker::cellWidth((float) $width, 'matrix');
     $chunks = \App\Support\Reports\MonthAxis::chunks($axis, $landscape ? 12 : 6);
-    $contract = fn (?float $value): string => $value === null ? 'N/A' : $figure($value);
+    $contract = fn (?float $value): string => $value === null ? '—' : $figure($value);
     $rows = $data['rows'];
+    $levels = array_column($rows, 'level');
+    $labelHeading = match (true) {
+        in_array('sub', $levels, true) => 'Family, type, and sub-activity',
+        in_array('type', $levels, true) => 'Family and type',
+        default => 'Family',
+    };
     if ($data['contracted'] !== null) {
         $rows[] = [
             'level' => 'total',
@@ -23,32 +29,26 @@
             'percent' => $data['percent'],
         ];
     }
-    $groups = [];
-    $current = [];
-    foreach ($rows as $index => $row) {
-        $item = ['index' => $index, 'row' => $row];
-        if ($row['level'] === 'total') {
-            if ($current !== []) {
-                $groups[] = $current;
-                $current = [];
-            }
-            $groups[] = [$item];
-
-            continue;
+    // Each row is its own tbody, so a page can end after any row. Kept rows only leave the row above when their group is taller than a page.
+    // A type stays with its sub-activities, and a family with its first type, or with all of them when none has sub-activities.
+    // Rows inside a family also name where they belong, for a page that opens on them.
+    $rowGroups = [];
+    foreach (collect($rows)->chunkWhile(fn (array $row): bool => in_array($row['level'], ['type', 'sub'], true)) as $family) {
+        $hasSubs = $family->contains('level', 'sub');
+        $familyName = $family->first()['label'];
+        $typeName = null;
+        foreach ($family as $index => $row) {
+            $typeName = $row['level'] === 'type' ? $row['label'] : $typeName;
+            $kept = $row['level'] === 'sub' || ($row['level'] === 'type' && (! $hasSubs || $rows[$index - 1]['level'] === 'family'));
+            $rowGroups[$index] = ($kept ? ' data-keep-with-previous' : '')
+                .(in_array($row['level'], ['type', 'sub'], true) ? ' data-continues="'.e($familyName).'"' : '')
+                .($row['level'] === 'sub' ? ' data-continues-type="'.e($typeName).'"' : '');
         }
-
-        $startsGroup = $row['level'] === 'family'
-            || $current === []
-            || ($current[0]['row']['level'] ?? null) !== 'family';
-        if ($startsGroup && $current !== []) {
-            $groups[] = $current;
-            $current = [];
-        }
-        $current[] = $item;
     }
-    if ($current !== []) {
-        $groups[] = $current;
-    }
+    $rowClass = fn (array $row, int $index): array => [
+        'matrix-'.$row['level'],
+        'matrix-open' => ($rows[$index + 1]['level'] ?? null) === 'sub',
+    ];
 @endphp
 
 <div class="report-flow" data-page-flow>
@@ -87,31 +87,20 @@
             </colgroup>
             <thead data-page-repeat>
                 <tr class="matrix-band">
-                    <th class="matrix-label" style="width: {{ $colWidth($contractLabel) }}mm;">Activity</th>
+                    <th class="matrix-label" style="width: {{ $colWidth($contractLabel) }}mm;">{{ $labelHeading }}</th>
                     <th style="width: {{ $colWidth(26) }}mm;">Completed</th>
                     <th style="width: {{ $colWidth(26) }}mm;">Contracted</th>
                     <th style="width: {{ $colWidth(22) }}mm;">Progress</th>
                 </tr>
             </thead>
-            @foreach ($groups as $group)
-                <tbody>
-                    @foreach ($group as $item)
-                        @php
-                            $row = $item['row'];
-                            $index = $item['index'];
-                        @endphp
-                        <tr @class([
-                            'matrix-family' => $row['level'] === 'family',
-                            'contract-item' => $row['level'] === 'type',
-                            'contract-open' => ($rows[$index + 1]['level'] ?? null) === 'type',
-                            'matrix-total' => $row['level'] === 'total',
-                        ])>
-                            <td class="matrix-label">{{ $row['level'] === 'type' ? '• ' : '' }}{{ $row['label'] }}</td>
-                            <td>{{ $figure($row['total']) }}</td>
-                            <td>{{ $contract($row['contracted']) }}</td>
-                            <td>{{ $row['percent'] === null ? '—' : $figure($row['percent']).'%' }}</td>
-                        </tr>
-                    @endforeach
+            @foreach ($rows as $index => $row)
+                <tbody{!! $rowGroups[$index] !!}>
+                    <tr @class($rowClass($row, $index))>
+                        <td class="matrix-label">{{ $row['label'] }}</td>
+                        <td>{{ $figure($row['total']) }}</td>
+                        <td>{{ $contract($row['contracted']) }}</td>
+                        <td>{{ $row['percent'] !== null ? $figure($row['percent']).'%' : ($row['contracted'] === null ? '' : '—') }}</td>
+                    </tr>
                 </tbody>
             @endforeach
         </table>
@@ -144,7 +133,7 @@
                 </colgroup>
                 <thead data-page-repeat>
                     <tr @class(['matrix-band' => $rowspan === 1])>
-                        <th class="matrix-label" rowspan="{{ $rowspan }}" style="width: {{ $colWidth($labelWidth) }}mm;">{{ $loop->first ? 'Activity' : 'Activity (continued)' }}</th>
+                        <th class="matrix-label" rowspan="{{ $rowspan }}" style="width: {{ $colWidth($labelWidth) }}mm;">{{ $labelHeading }}{{ $loop->first ? '' : ' (continued)' }}</th>
                         @if ($showPrevious)
                             <th rowspan="{{ $rowspan }}" style="width: {{ $colWidth($slot) }}mm;">Prev.</th>
                         @endif
@@ -166,33 +155,27 @@
                         </tr>
                     @endif
                 </thead>
-                @foreach ($groups as $group)
-                    <tbody>
-                        @foreach ($group as $item)
-                            @php $row = $item['row']; @endphp
-                            <tr @class(['matrix-total' => $row['level'] === 'total', 'matrix-family' => $row['level'] === 'family'])>
-                                <td @class(['matrix-label', 'matrix-indent' => $row['level'] === 'type'])>{{ $row['label'] }}</td>
-                                @if ($showPrevious)
-                                    <td>{{ $cell($row['previous']) }}</td>
-                                @endif
-                                @foreach ($chunk['months'] as $month)
-                                    <td>{{ $cell($row['months'][$month['key']]) }}</td>
-                                @endforeach
-                                @if ($showTotal)
-                                    <td>{{ $cell($row['total']) }}</td>
-                                @endif
-                                @if ($showContracted)
-                                    <td>{{ $contract($row['contracted']) }}</td>
-                                @endif
-                            </tr>
-                        @endforeach
+                @foreach ($rows as $index => $row)
+                    <tbody{!! $rowGroups[$index] !!}>
+                        <tr @class($rowClass($row, $index))>
+                            <td class="matrix-label">{{ $row['label'] }}</td>
+                            @if ($showPrevious)
+                                <td>{{ $cell($row['previous']) }}</td>
+                            @endif
+                            @foreach ($chunk['months'] as $month)
+                                <td>{{ $cell($row['months'][$month['key']]) }}</td>
+                            @endforeach
+                            @if ($showTotal)
+                                <td>{{ $cell($row['total']) }}</td>
+                            @endif
+                            @if ($showContracted)
+                                <td>{{ $contract($row['contracted']) }}</td>
+                            @endif
+                        </tr>
                     </tbody>
                 @endforeach
             </table>
         @endforeach
-        @if ($data['has_uncontracted_rows'])
-            <p class="matrix-note">Activity families marked N/A have no contract and aren't counted in the total.</p>
-        @endif
     @endif
 
     <template data-page-continued>

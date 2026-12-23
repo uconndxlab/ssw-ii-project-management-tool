@@ -10,6 +10,7 @@ use App\Models\ContactFamily;
 use App\Models\Report;
 use App\Models\ReportBlock;
 use App\Models\ReportRequest;
+use App\Models\SubActivity;
 use App\Support\Reports\ReportPdfRenderer;
 use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Storage;
@@ -479,6 +480,7 @@ it('returns the section editor and stores only sanitized settings', function () 
 
 it('keeps every section setting in its ordered, initially open editor group', function () {
     $report = publicationReport(withContactsAndCertification: true);
+    SubActivity::factory()->for($report->reportable->activities->sole()->activityType)->create();
     $blocks = $report->blocks->keyBy('type');
     $blocks['title_page']->update(['config' => ['custom_people' => ['Alex Smith']]]);
     $organizationId = $report->reportable->organizations->sole()->id;
@@ -511,7 +513,7 @@ it('keeps every section setting in its ordered, initially open editor group', fu
             'period' => $window,
         ] + $layout,
         'custom_deliverable' => [
-            'content' => ['config[heading]', 'config[activity_family_ids][]', 'config[activity_type_ids][]', 'config[measure]'],
+            'content' => ['config[heading]', 'config[activity_family_ids][]', 'config[activity_type_ids][]', 'config[sub_activity_ids][]', 'config[measure]'],
             'period' => $window,
         ] + $layout,
         'contacts_by_provider' => [
@@ -739,7 +741,8 @@ it('returns 404 for a section from another report on the same agreement', functi
 
 it('shows the saved custom deliverable filters, rows, measure and page layout', function () {
     $family = ContactFamily::factory()->create(['name' => 'Coaching']);
-    $ticked = ActivityType::factory()->for($family)->create();
+    $ticked = ActivityType::factory()->for($family)->create(['name' => 'Call']);
+    [$chosen, $other] = SubActivity::factory()->for($ticked)->count(2)->create();
     $unticked = ActivityType::factory()->for($family)->create();
     $single = ActivityType::factory()->for(ContactFamily::factory()->state(['name' => 'Training']))->create();
     Activity::factory()->for($single)->hasAttached($this->agreement)->create();
@@ -750,6 +753,7 @@ it('shows the saved custom deliverable filters, rows, measure and page layout', 
         'type' => 'custom_deliverable',
         'config' => [
             'activity_type_ids' => [$ticked->id],
+            'sub_activity_ids' => [$chosen->id],
             'activity_family_ids' => [$family->id],
             'measure' => 'observed_hours',
         ],
@@ -765,30 +769,66 @@ it('shows the saved custom deliverable filters, rows, measure and page layout', 
         'Coaching activity types',
         'Training activity types',
         'All rows',
-        'aria-live="polite">2 of 5',
+        'aria-live="polite">3 of 7',
         'Include progress from before the start date',
         'name="config[activity_type_ids][]" value="'.$ticked->id.'" checked',
+        'name="config[sub_activity_ids][]" value="'.$chosen->id.'" checked',
+        'name="config[sub_activity_ids][]" value="'.$other->id.'"',
         'name="config[measure]" value="observed_hours" checked',
         'Measure',
         'Page layout',
     )->not->toContain(
         '>Table<',
         'name="config[activity_type_ids][]" value="'.$unticked->id.'" checked',
+        'name="config[sub_activity_ids][]" value="'.$other->id.'" checked',
         'data-editor-notice',
         'data-checklist-group',
         'family total',
         'data-checklist-action',
         '<select',
     );
-    expect(substr_count($editor, 'type="radio"'))->toBe(substr_count($editor, 'name="config[measure]"') + substr_count($editor, 'name="config[orientation]"'));
+    $document = HTMLDocument::createFromString($editor, LIBXML_NOERROR);
+    $nested = $document->querySelector('.report-checklist-group + fieldset > .report-checklist-member + fieldset');
+    expect($nested->querySelector('legend.visually-hidden')->textContent)->toBe('Call sub-activities');
+    expect($nested->querySelectorAll('.report-checklist-submember input'))->toHaveCount(2);
+    expect(substr_count($editor, 'type="radio"'))->toBe(substr_count($editor, 'name="row_detail"') + substr_count($editor, 'name="config[measure]"') + substr_count($editor, 'name="config[orientation]"'));
+    expect(substr_count($editor, 'name="row_detail"'))->toBe(3);
+    foreach (['activity_family_ids' => '0', 'activity_type_ids' => '1', 'sub_activity_ids' => '2'] as $field => $depth) {
+        foreach ($document->querySelectorAll('input[name="config['.$field.'][]"]') as $input) {
+            expect($input->getAttribute('data-depth'))->toBe($depth)
+                ->and($input->closest('fieldset[data-level]')?->getAttribute('data-level') ?? '0')->toBe($depth);
+        }
+    }
+    foreach ($document->querySelectorAll('[data-checklist-toggle]') as $toggle) {
+        $controlled = $document->getElementById($toggle->getAttribute('aria-controls'));
+        expect($controlled->hasAttribute('hidden'))->toBe($toggle->getAttribute('aria-expanded') === 'false');
+    }
 });
+
+it('offers only the levels of detail the agreement has', function (bool $hasType, int $levels) {
+    if ($hasType) {
+        Activity::factory()->for(ActivityType::factory())->hasAttached($this->agreement)->create();
+    }
+    $block = ReportBlock::factory()->for($this->report)->create(['type' => 'custom_deliverable']);
+
+    $editor = $this->actingAs($this->admin)
+        ->getJson(route('agreements.report-builder.blocks.edit', [$this->agreement, $this->report, $block]))
+        ->assertOk()
+        ->json('editor_html');
+
+    expect(substr_count($editor, 'name="row_detail"'))->toBe($levels);
+})->with([
+    'activity types without sub-activities' => [true, 2],
+    'no activity types' => [false, 0],
+]);
 
 it('saves cleared custom deliverable checklists and the previous progress switch', function () {
     $type = ActivityType::factory()->create();
+    $sub = SubActivity::factory()->for($type)->create();
     Activity::factory()->for($type)->hasAttached($this->agreement)->create();
     $block = ReportBlock::factory()->for($this->report)->create([
         'type' => 'custom_deliverable',
-        'config' => ['activity_family_ids' => [$type->contact_family_id], 'activity_type_ids' => [$type->id]],
+        'config' => ['activity_family_ids' => [$type->contact_family_id], 'activity_type_ids' => [$type->id], 'sub_activity_ids' => [$sub->id]],
     ]);
 
     $this->actingAs($this->admin)
@@ -800,6 +840,7 @@ it('saves cleared custom deliverable checklists and the previous progress switch
     expect($block->fresh()->config)->toMatchArray([
         'activity_family_ids' => [],
         'activity_type_ids' => [],
+        'sub_activity_ids' => [],
         'show_previous' => false,
     ]);
 });

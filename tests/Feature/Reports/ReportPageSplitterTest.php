@@ -33,6 +33,50 @@ it('splits a block at the preview breaks and repeats the table header', function
         ->not->toContain('<template');
 });
 
+it('repeats the group name only when a page opens partway through the group', function () {
+    $html = <<<'HTML'
+    <div class="report-flow" data-page-flow>
+        <table data-page-set>
+            <thead data-page-repeat><tr><th>Name</th><th>Total</th></tr></thead>
+            <tbody><tr><td>R&amp;D</td><td>3</td></tr></tbody>
+            <tbody data-continues="R&amp;D"><tr><td>Call</td><td>1</td></tr><tr><td>Plan</td><td>1</td></tr></tbody>
+            <tbody data-continues="R&amp;D"><tr><td>Visit</td><td>2</td></tr></tbody>
+            <tbody><tr><td>Training</td><td>0</td></tr></tbody>
+        </table>
+    </div>
+    HTML;
+    $row = '<tbody><tr class="matrix-family"><td class="matrix-label" colspan="2">R&amp;D <span class="matrix-continued">(continued)</span></td></tr></tbody><tbody data-continues="R&amp;D"><tr><td>Call</td>';
+
+    [$first, $second, $third] = app(ReportPageSplitter::class)->split($html, [1, 3]);
+
+    expect($first)->not->toContain('(continued)');
+    expect($second)->toContain('</thead>'.$row);
+    expect(substr_count($second, '(continued)'))->toBe(1);
+    expect($third)->toContain('Training')->not->toContain('(continued)');
+});
+
+it('repeats the family and the type on their own rows when a page opens partway through a type', function () {
+    $html = <<<'HTML'
+    <div class="report-flow" data-page-flow>
+        <table data-page-set>
+            <tbody><tr><td>Coaching</td></tr></tbody>
+            <tbody data-keep-with-previous data-continues="Coaching"><tr><td>Call</td></tr></tbody>
+            <tbody data-keep-with-previous data-continues="Coaching" data-continues-type="Call"><tr><td>Planning</td></tr></tbody>
+            <tbody data-keep-with-previous data-continues="Coaching" data-continues-type="Call"><tr><td>Debrief</td></tr></tbody>
+        </table>
+    </div>
+    HTML;
+
+    $pages = app(ReportPageSplitter::class)->split($html, [3]);
+
+    expect($pages[0])->toContain('Planning')->not->toContain('(continued)');
+    expect($pages[1])->toContain(
+        '<tr class="matrix-family"><td class="matrix-label" colspan="1">Coaching <span class="matrix-continued">(continued)</span></td></tr>'
+        .'<tr class="matrix-type matrix-open"><td class="matrix-label" colspan="1">Call <span class="matrix-continued">(continued)</span></td></tr>'
+        .'</tbody><tbody data-keep-with-previous="" data-continues="Coaching" data-continues-type="Call"><tr><td>Debrief',
+    );
+});
+
 it('keeps a lead element with the unit that follows it', function () {
     $html = <<<'HTML'
     <div class="report-flow" data-page-flow>

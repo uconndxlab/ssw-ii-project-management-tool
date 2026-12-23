@@ -16,9 +16,10 @@ use App\Services\DeliverableContributionService;
 use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportModuleRegistry;
 use App\Support\Reports\ReportPdfRenderer;
+use Dom\HTMLDocument;
 use Illuminate\Support\Facades\DB;
 
-it('defaults to every available row and saves only selectable families and types', function () {
+it('defaults to every available row and saves only selectable families, types and sub-activities', function () {
     $agreement = Agreement::factory()->create();
     $family = ContactFamily::factory()->create(['name' => 'Training']);
     $type = ActivityType::factory()->for($family)->create(['name' => 'Workshop']);
@@ -26,12 +27,15 @@ it('defaults to every available row and saves only selectable families and types
     Activity::factory()->for($type)->hasAttached($agreement)->create(['engagement_date' => '2026-04-10']);
     AgreementDeliverable::factory()->for($agreement)->for($contractedOnly)->completionByContact()->create();
     $outside = ActivityType::factory()->create();
+    $sub = SubActivity::factory()->for($type)->create(['name' => 'Practice']);
+    $foreign = SubActivity::factory()->for($outside)->create();
     $module = app(ReportModuleRegistry::class)->get('custom_deliverable');
     $context = customDeliverableContext($agreement);
 
     $clean = $module->sanitizeConfig([
         'heading' => ' Deliverable Summary ',
         'activity_type_ids' => [$outside->id, (string) $type->id, $type->id],
+        'sub_activity_ids' => [$foreign->id, (string) $sub->id, $sub->id],
         'activity_family_ids' => [$outside->contact_family_id, (string) $family->id, $family->id],
         'measure' => 'time',
         'window_start' => '2026-05-01',
@@ -43,12 +47,15 @@ it('defaults to every available row and saves only selectable families and types
         'heading' => '',
         'activity_family_ids' => [$contractedOnly->contact_family_id, $family->id],
         'activity_type_ids' => [$contractedOnly->id, $type->id],
+        'sub_activity_ids' => [$sub->id],
         'measure' => 'count',
         'show_previous' => true,
         'window_start' => '',
         'window_end' => '',
     ]);
     expect($clean)->toBe(array_replace($module->defaultConfig($context), ['activity_family_ids' => [$family->id], 'activity_type_ids' => [$type->id]]));
+    expect($module->sanitizeConfig(['sub_activity_ids' => [$sub->id]], $context))->toBe($clean);
+    expect($module->sanitizeConfig(['activity_type_ids' => [$type->id]], $context)['sub_activity_ids'])->toBe([]);
     $data = $module->resolveData($clean, $context);
     expect($data['activity_families'])->toBe([
         ['id' => (string) $contractedOnly->contact_family_id, 'name' => 'Coaching'],
@@ -58,6 +65,7 @@ it('defaults to every available row and saves only selectable families and types
         ['id' => $contractedOnly->id, 'name' => 'Session', 'group' => (string) $contractedOnly->contact_family_id],
         ['id' => $type->id, 'name' => 'Workshop', 'group' => (string) $family->id],
     ]);
+    expect($data['available_sub_activities'])->toBe([['id' => $sub->id, 'name' => 'Practice', 'type' => $type->id]]);
     expect($module->outlineSubtitle(['heading' => 'Workshop totals'], $context))->toBe('Workshop totals');
     expect($module->outlineSubtitle([], $context))->toBe('Deliverable Summary');
 });
@@ -118,7 +126,6 @@ it('uses credited observed hours, allotted hours and allotted days in the select
 
     expect($count['grand_total'])->toBe(0.0);
     expect(array_column($count['rows'], 'contracted'))->toBe([null, null]);
-    expect($count['has_uncontracted_rows'])->toBeTrue();
     expect($count['contracted'])->toBeNull();
     expect($logged['grand_total'])->toBe(3.75);
     expect($logged['contracted'])->toBe(12.0);
@@ -135,12 +142,13 @@ it('uses the broadest matching contract for both the table and the grid', functi
     $family = ContactFamily::factory()->create(['name' => 'Fam']);
     $type = ActivityType::factory()->for($family)->create(['name' => 'TypeA']);
     $sibling = ActivityType::factory()->for($family)->create(['name' => 'TypeB']);
-    $sub = SubActivity::factory()->for($type)->create();
+    $sub = SubActivity::factory()->for($type)->create(['name' => 'Practice']);
     $first = Activity::factory()->for($type)->hasAttached($agreement)->create(['engagement_date' => '2026-05-05']);
     $second = Activity::factory()->for($sibling)->hasAttached($agreement)->create(['engagement_date' => '2026-05-06']);
     $targets = AgreementDeliverable::factory()->for($agreement)->completionByContact();
     $familyTarget = $targets->for($family)->create(['target_quantity' => 24]);
     customDeliverableCredit($familyTarget, $first, ['credited_units' => 1]);
+    $first->update(['sub_activity_id' => $sub->id]);
     customDeliverableCredit($familyTarget, $second, ['credited_units' => 1]);
     $targets->for($family)->for($type)->create(['target_quantity' => 10]);
     $targets->for($family)->for($type)->for($sub)->create(['target_quantity' => 7]);
@@ -150,13 +158,63 @@ it('uses the broadest matching contract for both the table and the grid', functi
     $all = customDeliverableData($agreement);
     $partial = customDeliverableData($agreement, ['activity_type_ids' => [$type->id]]);
 
-    expect(array_column($all['rows'], 'label'))->toBe(['Fam', 'TypeA', 'TypeB']);
-    expect(array_column($all['rows'], 'contracted'))->toBe([24.0, 10.0, null]);
+    expect(array_column($all['rows'], 'label'))->toBe(['Fam', 'TypeA', 'Practice', 'No sub-activity', 'TypeB']);
+    expect(array_column($all['rows'], 'contracted'))->toBe([24.0, 10.0, 7.0, null, null]);
+    expect(array_column($all['rows'], 'total'))->toBe([2.0, 1.0, 0.0, 1.0, 1.0]);
     expect($all['rows'][0])->toMatchArray(['level' => 'family', 'total' => 2.0, 'contracted' => 24.0, 'percent' => 8.3]);
-    expect($all['has_uncontracted_rows'])->toBeFalse();
     expect($all['percent'])->toBe(8.3);
     expect($partial['contracted'])->toBe(24.0);
-    expect(array_column($partial['rows'], 'label'))->toBe(['Fam', 'TypeA']);
+    expect(array_column($partial['rows'], 'label'))->toBe(['Fam', 'TypeA', 'Practice', 'No sub-activity']);
+});
+
+it('uses the broadest credit for each sub-activity and logs only where no contract applies', function () {
+    $agreement = Agreement::factory()->create();
+    $type = ActivityType::factory()->create(['name' => 'Workshop']);
+    [$covered, $open] = SubActivity::factory()->for($type)->count(2)->sequence(['name' => 'Covered'], ['name' => 'Open'])->create();
+    $activities = Activity::factory()->for($type)->hasAttached($agreement);
+    $first = $activities->for($covered)->create(['engagement_date' => '2026-05-01']);
+    $second = $activities->for($open)->create(['engagement_date' => '2026-06-01']);
+    $targets = AgreementDeliverable::factory()->for($agreement)->for($type->contactFamily)->completionByContact();
+    $subTarget = $targets->for($type)->for($covered)->create(['target_quantity' => 10]);
+    customDeliverableCredit($subTarget, $first, ['credited_units' => 2]);
+    customDeliverableHistory($agreement->id, $first, ['completion_units' => 9]);
+    customDeliverableHistory($agreement->id, $second, ['completion_units' => 3]);
+
+    $sub = customDeliverableData($agreement);
+    $hidden = customDeliverableData($agreement, ['sub_activity_ids' => [$covered->id]]);
+    $typeTarget = $targets->for($type)->create(['target_quantity' => 12]);
+    customDeliverableCredit($typeTarget, $first, ['credited_units' => 4, 'agreement_activity_history_id' => null]);
+    $byType = customDeliverableData($agreement);
+    $familyTarget = $targets->create(['target_quantity' => 20]);
+    customDeliverableCredit($familyTarget, $second, ['credited_units' => 6]);
+    $byFamily = customDeliverableData($agreement);
+
+    expect(array_column($sub['rows'], 'level'))->toBe(['family', 'type', 'sub', 'sub']);
+    expect(array_column($sub['rows'], 'total'))->toBe([5.0, 5.0, 2.0, 3.0]);
+    expect($sub['rows'][2])->toMatchArray(['contracted' => 10.0, 'percent' => 20.0, 'months' => ['2026-05' => 2.0, '2026-06' => 0.0]]);
+    expect($sub['contracted'])->toBeNull();
+    expect($sub['completed'])->toBe(0.0);
+    expect(array_column($hidden['rows'], 'total'))->toBe([5.0, 5.0, 2.0]);
+    expect(array_column($byType['rows'], 'total'))->toBe([4.0, 4.0, 4.0, 0.0]);
+    expect(array_column($byFamily['rows'], 'total'))->toBe([6.0, 6.0, 0.0, 6.0]);
+    expect($byFamily['monthly_totals'])->toBe(['2026-05' => 0.0, '2026-06' => 6.0]);
+});
+
+it('shows unmatched progress under no sub-activity only when a sub-activity is printed', function () {
+    $agreement = Agreement::factory()->create();
+    $type = ActivityType::factory()->create(['name' => 'Visit']);
+    SubActivity::factory()->for($type)->create(['name' => 'Planning']);
+    $moved = SubActivity::factory()->create();
+    $activity = Activity::factory()->for($type)->hasAttached($agreement)->create(['engagement_date' => '2026-05-10']);
+    customDeliverableHistory($agreement->id, $activity, ['completion_units' => 2]);
+    customDeliverableHistory($agreement->id, $activity, ['sub_activity_id' => $moved->id, 'completion_units' => 3]);
+
+    $rows = customDeliverableData($agreement)['rows'];
+    $flat = customDeliverableData($agreement, ['sub_activity_ids' => []]);
+
+    expect(array_column($rows, 'total'))->toBe([5.0, 5.0, 0.0, 5.0]);
+    expect($rows[3])->toMatchArray(['level' => 'sub', 'label' => 'No sub-activity', 'contracted' => null]);
+    expect(array_column($flat['rows'], 'total'))->toBe([5.0, 5.0]);
 });
 
 it('shows each contract only on its own row', function () {
@@ -166,15 +224,19 @@ it('shows each contract only on its own row', function () {
     $workshop = ActivityType::factory()->for($training)->create(['name' => 'Workshop']);
     $targets = AgreementDeliverable::factory()->for($agreement)->completionByContact();
     $targets->for($coaching)->for($call)->create(['target_quantity' => 24]);
-    $targets->for($coaching)->for($visit)->for(SubActivity::factory()->for($visit))->create(['target_quantity' => 12]);
+    $site = SubActivity::factory()->for($visit)->create(['name' => 'Site visit']);
+    $targets->for($coaching)->for($visit)->for($site)->create(['target_quantity' => 12]);
+    $activity = Activity::factory()->for($visit)->for($site)->hasAttached($agreement)->create(['engagement_date' => '2026-05-10']);
+    customDeliverableHistory($agreement->id, $activity, ['completion_units' => 9]);
     $targets->for($training)->create(['target_quantity' => 5]);
     $targets->for($training)->for($workshop)->create(['target_quantity' => 3]);
 
     $data = customDeliverableData($agreement);
 
     expect(array_column($data['rows'], 'contracted', 'label'))
-        ->toBe(['Coaching' => null, 'Call' => 24.0, 'Visit' => null, 'Training' => 5.0, 'Workshop' => 3.0]);
+        ->toBe(['Coaching' => null, 'Call' => 24.0, 'Visit' => null, 'Site visit' => 12.0, 'Training' => 5.0, 'Workshop' => 3.0]);
     expect($data['contracted'])->toBe(5.0);
+    expect(array_column($data['rows'], 'total', 'label')['Site visit'])->toBe(0.0);
 });
 
 it('lists every available activity type in the families the agreement uses', function () {
@@ -193,6 +255,31 @@ it('lists every available activity type in the families the agreement uses', fun
     $data = customDeliverableData($agreement);
 
     expect(array_column($data['rows'], 'total', 'label'))->toBe(['Fam' => 1.0, 'Everyone' => 0.0, 'Ours' => 0.0, 'Retired but used' => 1.0]);
+});
+
+it('lists sub-activities in scope or named by the agreement, sorted within each type', function () {
+    $agreement = Agreement::factory()->create();
+    $program = Program::factory()->create();
+    $agreement->programs()->attach($program);
+    $family = ContactFamily::factory()->create();
+    [$visit, $call] = ActivityType::factory()->for($family)->count(2)->sequence(['name' => 'Visit'], ['name' => 'Call'])->create();
+    $subs = SubActivity::factory()->for($visit);
+    $subs->create(['name' => 'Everyone']);
+    $subs->create(['name' => 'assigned', 'sort_order' => 9, 'program_scope_mode' => ProgramScopeMode::Specific])->programs()->attach($program);
+    $subs->create(['name' => 'Other program', 'program_scope_mode' => ProgramScopeMode::Specific])->programs()->attach(Program::factory()->create());
+    $used = $subs->inactive()->create(['name' => 'Used']);
+    $historic = $subs->inactive()->create(['name' => 'Historic']);
+    $activity = Activity::factory()->for($visit)->for($used)->hasAttached($agreement)->create(['engagement_date' => '2026-05-01']);
+    customDeliverableHistory($agreement->id, $activity, ['sub_activity_id' => $historic->id, 'completion_units' => 2]);
+    $targets = AgreementDeliverable::factory()->for($agreement)->for($family)->for($visit)->completionByContact();
+    $targets->for($subs->inactive()->create(['name' => 'Contracted']))->create();
+    $targets->retired()->for($subs->inactive()->create(['name' => 'Retired']))->create();
+    SubActivity::factory()->for($call)->create(['name' => 'Zoom']);
+
+    $data = customDeliverableData($agreement);
+
+    expect(array_column($data['available_sub_activities'], 'name'))->toBe(['Zoom', 'assigned', 'Contracted', 'Everyone', 'Historic', 'Used']);
+    expect(array_column($data['rows'], 'total', 'label')['Historic'])->toBe(2.0);
 });
 
 it('never counts cancelled sessions, even when the report includes them', function () {
@@ -280,6 +367,41 @@ it('leaves out user-based contracts and their progress in every time unit', func
     'allotted days' => ['allotted_days', ['time_basis' => 'allotted', 'allotted_time_unit' => 'days'], ['credited_allotted_days' => 6]],
 ]);
 
+it('credits a sub-activity contract in every time unit', function (string $measure, array $unit, array $credit) {
+    $agreement = Agreement::factory()->create();
+    $type = ActivityType::factory()->create();
+    $sub = SubActivity::factory()->for($type)->create();
+    $activity = Activity::factory()->for($type)->for($sub)->hasAttached($agreement)->create(['engagement_date' => '2026-05-12']);
+    $target = AgreementDeliverable::factory()->for($agreement)->for($type->contactFamily)->for($type)->for($sub)->completionByContact()
+        ->create(['target_quantity' => 12, 'metric_type' => 'time', ...$unit]);
+    customDeliverableCredit($target, $activity, $credit);
+
+    $data = customDeliverableData($agreement, ['measure' => $measure]);
+
+    expect(array_column($data['rows'], 'total'))->toBe([6.0, 6.0, 6.0]);
+    expect(array_column($data['rows'], 'contracted'))->toBe([null, null, 12.0]);
+    expect($data['rows'][2]['percent'])->toBe(50.0);
+})->with([
+    'observed hours' => ['observed_hours', ['time_basis' => 'observed'], ['credited_hours' => 6]],
+    'allotted hours' => ['allotted_hours', ['time_basis' => 'allotted', 'allotted_time_unit' => 'hours'], ['credited_allotted_hours' => 6]],
+    'allotted days' => ['allotted_days', ['time_basis' => 'allotted', 'allotted_time_unit' => 'days'], ['credited_allotted_days' => 6]],
+]);
+
+it('counts a session once when two contracts on the same sub-activity credit it', function () {
+    $agreement = Agreement::factory()->create();
+    $type = ActivityType::factory()->create();
+    $sub = SubActivity::factory()->for($type)->create();
+    $targets = AgreementDeliverable::factory()->for($agreement)->for($type->contactFamily)->for($type)->for($sub)
+        ->completionByContact()->count(2)->create(['target_quantity' => 5]);
+    customDeliverableSession($agreement, $type, [], ['sub_activity_id' => $sub->id]);
+
+    $data = customDeliverableData($agreement);
+
+    expect($targets->sum(fn (AgreementDeliverable $target) => $target->contributions()->count()))->toBe(2);
+    expect(array_column($data['rows'], 'total'))->toBe([1.0, 1.0, 1.0]);
+    expect($data['rows'][2]['contracted'])->toBe(10.0);
+});
+
 it('counts a session once when several contracts on the same row credit it', function () {
     $agreement = Agreement::factory()->create();
     $type = ActivityType::factory()->create();
@@ -335,7 +457,6 @@ it('shows uncontracted family progress but excludes it from every total', functi
     expect($data['rows'][1]['months'])->toBe(['2026-05' => 0.0, '2026-06' => 0.0]);
     expect($data['rows'][3])->toMatchArray(['level' => 'family', 'contracted' => null, 'total' => 6.0, 'percent' => null]);
     expect($data['rows'][4])->toMatchArray(['level' => 'type', 'contracted' => null, 'total' => 6.0]);
-    expect($data['has_uncontracted_rows'])->toBeTrue();
     expect($data['monthly_totals']['2026-05'])->toBe(0.0);
     expect($data['grand_total'])->toBe(0.0);
     expect($data['completed'])->toBe(0.0);
@@ -452,7 +573,8 @@ it('loads credit and raw history in a constant number of queries as rows grow', 
     foreach ([2 => 2, 8 => 6] as $expected => $additional) {
         foreach (ActivityType::factory()->for($family)->count($additional)->create() as $type) {
             $target = AgreementDeliverable::factory()->for($agreement)->for($family)->completionByContact()->create(['target_quantity' => 5]);
-            $activity = Activity::factory()->for($type)->hasAttached($agreement)->create(['engagement_date' => '2026-05-10']);
+            $sub = SubActivity::factory()->for($type)->create();
+            $activity = Activity::factory()->for($type)->for($sub)->hasAttached($agreement)->create(['engagement_date' => '2026-05-10']);
             customDeliverableCredit($target, $activity, ['credited_units' => 1]);
             Activity::factory()->for(ActivityType::factory()->for($family))->hasAttached($agreement)->create();
         }
@@ -468,6 +590,7 @@ it('loads credit and raw history in a constant number of queries as rows grow', 
             DB::flushQueryLog();
         }
         expect($data['completed'])->toEqual($expected);
+        expect($data['available_sub_activities'])->toHaveCount($expected);
     }
 
     expect($counts[1])->toBe($counts[0]);
@@ -551,13 +674,12 @@ it('prints the progress, breakdown and month headers with totals only on the las
 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
 
-    expect($html)->toContain('Training &amp; visits', '50%', '2 of 4 completions<', 'contract-table', 'matrix-family', '• '.e($type->name))
+    expect($html)->toContain('Training &amp; visits', '50%', '2 of 4 completions<', 'contract-table', 'matrix-family', 'Family and type<', e($type->name))
         ->toContain('>May</th>', '>June</th>', '>Nov</th>');
     expect(substr_count($html, 'data-page-flow'))->toBe(1);
-    expect($html)->toMatch('/<tbody>(?:(?!<\/tbody>).)*matrix-family(?:(?!<\/tbody>).)*'.preg_quote(e($type->name), '/').'/s');
     expect(substr_count($html, '>Prev.</th>'))->toBe(1);
     expect($html)->toMatch('/>Total<\/td>\s*<td>1<\/td>\s*<td>1<\/td>/');
-    expect(substr_count($html, 'Activity (continued)'))->toBe($continuations);
+    expect(substr_count($html, 'Family and type (continued)'))->toBe($continuations);
     // One in the contracts table, one in the activity table's last chunk.
     expect(substr_count($html, '>Contracted</th>'))->toBe(2);
     expect(substr_count($html, '>Total</th>'))->toBe(1);
@@ -565,6 +687,68 @@ it('prints the progress, breakdown and month headers with totals only on the las
     'six months per portrait table' => ['portrait', 1],
     'twelve months per landscape table' => ['landscape', 0],
 ]);
+
+it('keeps each type with its sub-activities and only splits families with sub-activities for print', function () {
+    $agreement = Agreement::factory()->create();
+    [$coaching, $training] = ContactFamily::factory()->count(2)->sequence(['name' => 'Coaching'], ['name' => 'Training'])->create();
+    [$call, $visit] = ActivityType::factory()->for($coaching)->count(2)->sequence(['name' => 'Call'], ['name' => 'Visit'])->create();
+    SubActivity::factory()->for($call)->create(['name' => 'Planning']);
+    SubActivity::factory()->for($visit)->create(['name' => 'Observation']);
+    $review = ContactFamily::factory()->create(['name' => 'Review']);
+    ActivityType::factory()->for($review)->create(['name' => 'Assessment']);
+    $meeting = ActivityType::factory()->for($review)->create(['name' => 'Meeting']);
+    SubActivity::factory()->for($meeting)->create(['name' => 'Debrief']);
+    ActivityType::factory()->for($training)->count(2)->sequence(['name' => 'Course'], ['name' => 'Workshop'])->create();
+    foreach ([$coaching, $review, $training] as $family) {
+        AgreementDeliverable::factory()->for($agreement)->for($family)->completionByContact()->create(['target_quantity' => 5]);
+    }
+    $context = customDeliverableContext($agreement);
+    $config = app(ReportModuleRegistry::class)->get('custom_deliverable')->defaultConfig($context);
+    $context->report->blocks()->create(['type' => 'custom_deliverable', 'config' => $config]);
+
+    $html = app(ReportPdfRenderer::class)->renderHtml($context->report);
+    $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+
+    foreach (['contract-table', 'matrix-chunk'] as $table) {
+        $groups = [];
+        $continues = [];
+        foreach ($document->querySelectorAll('.'.$table.' tbody') as $body) {
+            expect($body->querySelectorAll('tr'))->toHaveCount(1);
+            $label = trim($body->querySelector('td.matrix-label')->textContent);
+            if ($body->hasAttribute('data-keep-with-previous')) {
+                $groups[array_key_last($groups)][] = $label;
+            } else {
+                $groups[] = [$label];
+            }
+            $continues[$label] = array_filter([$body->getAttribute('data-continues'), $body->getAttribute('data-continues-type')]);
+        }
+        expect($groups)->toBe([
+            ['Coaching', 'Call', 'Planning'],
+            ['Visit', 'Observation'],
+            ['Review', 'Assessment'],
+            ['Meeting', 'Debrief'],
+            ['Training', 'Course', 'Workshop'],
+            ['Total'],
+        ]);
+        expect($continues)->toBe([
+            'Coaching' => [],
+            'Call' => ['Coaching'],
+            'Planning' => ['Coaching', 'Call'],
+            'Visit' => ['Coaching'],
+            'Observation' => ['Coaching', 'Visit'],
+            'Review' => [],
+            'Assessment' => ['Review'],
+            'Meeting' => ['Review'],
+            'Debrief' => ['Review', 'Meeting'],
+            'Training' => [],
+            'Course' => ['Training'],
+            'Workshop' => ['Training'],
+            'Total' => [],
+        ]);
+        expect($document->querySelectorAll('.'.$table.' tr.matrix-type.matrix-open'))->toHaveCount(3);
+        expect($document->querySelector('.'.$table.' th.matrix-label')->textContent)->toBe('Family, type, and sub-activity');
+    }
+});
 
 it('prints credited amounts so the month cells add up to the printed total', function () {
     $agreement = Agreement::factory()->create();
@@ -593,9 +777,9 @@ it('prints rows without a summary or totals when no contract applies', function 
     $html = app(ReportPdfRenderer::class)->renderHtml($report);
 
     expect(substr_count($html, '>Training</td>'))->toBe(2);
-    expect(substr_count($html, '>N/A</td>'))->toBe(4);
-    expect($html)->toContain('>3</td>', '>—</td>', "Activity families marked N/A have no contract and aren't counted in the total.")
-        ->not->toContain('class="summary-line"', 'class="summary-bar"', '>Total</td>', '• Workshop');
+    expect(substr_count($html, '>—</td>'))->toBe(4);
+    expect($html)->toContain('>3</td>')
+        ->not->toContain('matrix-note"', 'class="summary-line"', 'class="summary-bar"', '>Total</td>', '>N/A</td>');
 });
 
 it('prints an empty summary without a progress bar when nothing matches', function () {

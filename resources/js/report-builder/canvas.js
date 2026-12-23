@@ -909,6 +909,9 @@ function splitFlow({ section, origin, flow, host, container, newPage, priorOccup
 
     const canMoveToFreshPage = () => cursor.placed || !cursor.isFresh;
 
+    // Moving a table off a page that holds only the banner would leave it nearly blank, so the table starts there and splits.
+    const onlyBanner = () => !cursor.placed && !cursor.isFresh && host === origin;
+
     const markOversize = () => {
         keepOneHeading(cursor.container);
         cursor.sheet.dataset.pageOversize = '';
@@ -945,6 +948,20 @@ function splitFlow({ section, origin, flow, host, container, newPage, priorOccup
         noteBreak(unitIndex);
         cursor = pageRecord(measureSheet(sheet), scope);
         pages.push(cursor);
+    };
+
+    // Starts a page and returns a way back, for content that may not fit there either.
+    const tryContinuation = (unitIndex) => {
+        const saved = cursor;
+        const breakCount = breaks.length;
+        beginContinuation(unitIndex);
+
+        return () => {
+            cursor.sheet.remove();
+            pages.pop();
+            breaks.length = breakCount;
+            cursor = saved;
+        };
     };
 
     const placeNodes = (nodes, unitIndex) => {
@@ -989,10 +1006,8 @@ function splitFlow({ section, origin, flow, host, container, newPage, priorOccup
         }
         whole.forEach((node) => node.remove());
 
-        if (canMoveToFreshPage()) {
-            const saved = cursor;
-            const breakCount = breaks.length;
-            beginContinuation(item.units[0].index);
+        if (canMoveToFreshPage() && !onlyBanner()) {
+            const undoPage = tryContinuation(item.units[0].index);
             whole.forEach((node) => cursor.container.append(node));
             if (fits()) {
                 cursor.placed = true;
@@ -1000,10 +1015,7 @@ function splitFlow({ section, origin, flow, host, container, newPage, priorOccup
                 return;
             }
             whole.forEach((node) => node.remove());
-            cursor.sheet.remove();
-            pages.pop();
-            breaks.length = breakCount;
-            cursor = saved;
+            undoPage();
         }
 
         splitSet(item);
@@ -1015,7 +1027,7 @@ function splitFlow({ section, origin, flow, host, container, newPage, priorOccup
         let originalFree = true;
         let leadsParked = item.leads.length === 0;
 
-        const mount = (withLeads) => {
+        const mount = (withLeads, unit) => {
             if (originalFree) {
                 shell = item.element;
                 originalFree = false;
@@ -1023,63 +1035,98 @@ function splitFlow({ section, origin, flow, host, container, newPage, priorOccup
                 shell = item.element.cloneNode(false);
                 item.repeats.forEach((repeat) => shell.append(repeat.cloneNode(true)));
             }
+            if (unit.node.dataset.continues) {
+                shell.append(continuedRows(unit.node));
+            }
             if (withLeads) {
                 item.leads.forEach((node) => cursor.container.append(node));
             }
             cursor.container.append(shell);
         };
 
-        item.units.forEach((unit, index) => {
+        const unmount = () => {
+            shell.remove();
+            if (shell === item.element) {
+                originalFree = true;
+            }
+            shell = null;
+            if (!leadsParked) {
+                item.leads.forEach((node) => node.remove());
+            }
+        };
+
+        // Units marked keep-with-previous move together; a group taller than a page is placed unit by unit instead.
+        const queue = [];
+        item.units.forEach((unit) => {
+            if (queue.length > 0 && unit.node.hasAttribute('data-keep-with-previous')) {
+                queue.at(-1).push(unit);
+            } else {
+                queue.push([unit]);
+            }
+        });
+
+        while (queue.length > 0) {
+            const group = queue.shift();
+            const [unit] = group;
+            const nodes = group.map((member) => member.node);
+            // The first three (family, type, first sub-activity) stay together, so no heading row ends a page alone.
+            const splitGroup = () => {
+                const lead = group.length > 3 ? [group.splice(0, 3)] : [];
+                queue.unshift(...lead, ...group.map((member) => [member]));
+            };
             if (cursor.alone) {
                 beginContinuation(unit.index);
                 shell = null;
             }
             if (!(shell instanceof Element) || !shell.isConnected) {
-                mount(!leadsParked && index === 0);
+                mount(!leadsParked, unit);
             }
-            shell.append(unit.node);
+            shell.append(...nodes);
             if (fits()) {
                 cursor.placed = true;
                 cursor.isFresh = false;
                 leadsParked = true;
-                return;
+                continue;
             }
 
-            unit.node.remove();
+            nodes.forEach((node) => node.remove());
             const stranded = !item.units.some((candidate) => shell.contains(candidate.node));
             if (stranded) {
-                shell.remove();
-                if (shell === item.element) {
-                    originalFree = true;
-                }
-                shell = null;
-                if (!leadsParked) {
-                    item.leads.forEach((node) => node.remove());
+                unmount();
+                if (group.length > 1 && (!canMoveToFreshPage() || (onlyBanner() && group.length > 3))) {
+                    splitGroup();
+                    continue;
                 }
                 if (!canMoveToFreshPage()) {
-                    mount(!leadsParked);
+                    mount(!leadsParked, unit);
                     shell.append(unit.node);
                     markOversize();
                     leadsParked = true;
                     shell = null;
-                    return;
+                    continue;
                 }
             }
 
-            beginContinuation(unit.index);
-            shell = null;
-            mount(!leadsParked);
-            shell.append(unit.node);
-            if (!fits()) {
+            const previousShell = shell;
+            const undoPage = tryContinuation(unit.index);
+            mount(!leadsParked, unit);
+            shell.append(...nodes);
+            if (fits()) {
+                cursor.placed = true;
+                cursor.isFresh = false;
+            } else if (group.length > 1) {
+                nodes.forEach((node) => node.remove());
+                unmount();
+                undoPage();
+                shell = previousShell;
+                splitGroup();
+                continue;
+            } else {
                 markOversize();
                 shell = null;
-                leadsParked = true;
-                return;
             }
-            cursor.placed = true;
-            cursor.isFresh = false;
             leadsParked = true;
-        });
+        }
     };
 
     items.forEach((item) => {
@@ -1118,6 +1165,24 @@ function startedInShare(section, flow, outcome) {
         breaks: outcome.breaks.filter((index) => index !== 0),
         pages: outcome.pages.filter((page) => page.container !== flow && page.container?.isConnected),
     };
+}
+
+// Names the family, and the type when it was split, again on a page that opens partway through. Keep in step with ReportPageSplitter::continuedRows().
+function continuedRows(unit) {
+    const body = document.createElement('tbody');
+    const names = [['matrix-family', unit.dataset.continues], ['matrix-type matrix-open', unit.dataset.continuesType]];
+    names.filter(([, name]) => name).forEach(([className, name]) => {
+        const cell = body.insertRow().insertCell();
+        cell.parentElement.className = className;
+        cell.className = 'matrix-label';
+        cell.colSpan = unit.rows[0].cells.length;
+        const note = document.createElement('span');
+        note.className = 'matrix-continued';
+        note.textContent = '(continued)';
+        cell.append(`${name} `, note);
+    });
+
+    return body;
 }
 
 // The original heading travels with the first unit, so a continuation page must not also repeat it.
