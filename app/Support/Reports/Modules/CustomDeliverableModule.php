@@ -87,6 +87,7 @@ class CustomDeliverableModule extends BaseReportModule
             'sub_activity_ids' => $types->flatMap(fn (ActivityType $type) => $type->subActivities->modelKeys())->all(),
             'measure' => 'count',
             'show_previous' => true,
+            'show_date_range' => true,
             'window_start' => '',
             'window_end' => '',
         ];
@@ -100,7 +101,7 @@ class CustomDeliverableModule extends BaseReportModule
     /**
      * @param  array<string, mixed>  $config
      * @param  EloquentCollection<int, ActivityType>  $types
-     * @return array{heading: string, activity_family_ids: list<int>, activity_type_ids: list<int>, sub_activity_ids: list<int>, measure: string, show_previous: bool, window_start: string, window_end: string}
+     * @return array{heading: string, activity_family_ids: list<int>, activity_type_ids: list<int>, sub_activity_ids: list<int>, measure: string, show_previous: bool, show_date_range: bool, window_start: string, window_end: string}
      */
     private function sanitizeSelection(array $config, ReportContext $context, EloquentCollection $types): array
     {
@@ -121,6 +122,7 @@ class CustomDeliverableModule extends BaseReportModule
             'sub_activity_ids' => $subIds,
             'measure' => in_array($config['measure'] ?? null, array_keys(self::UNITS), true) ? $config['measure'] : 'count',
             'show_previous' => $this->boolValue($config['show_previous'] ?? true, true),
+            'show_date_range' => $this->boolValue($config['show_date_range'] ?? true, true),
             'window_start' => $start === $defaultStart?->toDateString() ? '' : $start,
             'window_end' => $end === $defaultEnd?->toDateString() ? '' : $end,
         ];
@@ -188,7 +190,7 @@ class CustomDeliverableModule extends BaseReportModule
         return [
             'heading' => $config['heading'],
             'page_title' => $this->filledString($config['heading'], self::DEFAULT_HEADING),
-            'period_label' => $this->rangeLabel($from, $to),
+            'period_label' => $config['show_date_range'] ? $this->rangeLabel($from, $to) : '',
             'axis' => $axis,
             'measure' => $config['measure'],
             'unit_label' => self::UNITS[$config['measure']],

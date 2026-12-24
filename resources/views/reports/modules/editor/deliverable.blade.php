@@ -23,6 +23,13 @@
         @include('reports.modules.editor.partials.default-text', ['field' => 'heading_override', 'label' => 'Heading', 'default' => $data['deliverable']['heading'] ?? $block['module']->label()])
 
         <x-form-switch
+            name="config[show_date_range]"
+            :id="$uid.'-date-range'"
+            label="Show date range under the heading"
+            :checked="$config['show_date_range']"
+        />
+
+        <x-form-switch
             name="config[show_breakdown_rows]"
             :id="$uid.'-breakdown'"
             label="Show activity breakdown"

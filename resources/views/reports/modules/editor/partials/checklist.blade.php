@@ -1,5 +1,7 @@
 @php
-    $selected = $config[$field] ?? [];
+    // With 'switches', each option id is its own on/off setting instead of an entry in one saved list.
+    $switches ??= false;
+    $selected = $switches ? array_keys(array_filter(array_intersect_key($config, array_column($options, 'name', 'id')))) : ($config[$field] ?? []);
     $inputName = $name ?? 'config['.$field.']';
     $selectedFamilies = isset($groups) ? $config['activity_family_ids'] : [];
     $selectedChildren = isset($children) ? ($config['sub_activity_ids'] ?? []) : [];
@@ -8,7 +10,7 @@
     $total = count($options) + count($groups ?? []) + count($children ?? []);
 @endphp
 
-<x-form-field group :for="$uid.'-'.$field" :name="$name ?? 'config.'.$field" class="report-checklist" data-checklist>
+<x-form-field group :for="$uid.'-'.$field" :name="$name ?? 'config.'.$field" :help="$help ?? null" class="report-checklist" data-checklist>
     <x-slot:label>
         {{ $label }}
         <span class="small fw-normal text-muted" data-checklist-count aria-live="polite">{{ $count }} of {{ $total }}</span>
@@ -42,7 +44,10 @@
                         @foreach ($members as $option)
                             @if ($group['id'] === null)
                                 <label>
-                                    <input class="form-check-input" type="checkbox" name="{{ $inputName }}[]" value="{{ $option['id'] }}" @checked(in_array($option['id'], $selected, true))>
+                                    @if ($switches)
+                                        <input type="hidden" name="config[{{ $option['id'] }}]" value="0">
+                                    @endif
+                                    <input class="form-check-input" type="checkbox" name="{{ $switches ? 'config['.$option['id'].']' : $inputName.'[]' }}" value="{{ $switches ? '1' : $option['id'] }}" @checked(in_array($option['id'], $selected, true))>
                                     {{ $option['name'] }}
                                 </label>
                                 @continue

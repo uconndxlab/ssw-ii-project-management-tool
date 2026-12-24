@@ -40,6 +40,9 @@ class ContactDetailsModule extends BaseReportModule
 
         return [
             'heading' => '',
+            'show_family' => false,
+            'show_activity_type' => true,
+            'show_sub_activity' => true,
             'attendees_field_id' => $this->matchingFieldId($fields, 'attendee'),
             'summary_field_id' => $this->matchingFieldId($fields, 'summary'),
             'include_internal_staff_in_attendees' => true,
@@ -51,6 +54,9 @@ class ContactDetailsModule extends BaseReportModule
     {
         return [
             'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
+            'show_family' => $this->boolValue($config['show_family'] ?? false, false),
+            'show_activity_type' => $this->boolValue($config['show_activity_type'] ?? true, true),
+            'show_sub_activity' => $this->boolValue($config['show_sub_activity'] ?? true, true),
             'attendees_field_id' => $this->intOrNull($config['attendees_field_id'] ?? null),
             'summary_field_id' => $this->intOrNull($config['summary_field_id'] ?? null),
             'include_internal_staff_in_attendees' => $this->boolValue($config['include_internal_staff_in_attendees'] ?? true, true),
@@ -83,7 +89,6 @@ class ContactDetailsModule extends BaseReportModule
             ->get();
 
         $selectedExtras = $fields->whereInStrict('id', $config['extra_logging_field_ids']);
-        $noExtras = $config['extra_logging_field_ids'] === [] && $fields->isNotEmpty();
         $entries = [];
         foreach ($activities as $activity) {
             $extra = [];
@@ -92,9 +97,17 @@ class ContactDetailsModule extends BaseReportModule
                 $extra[] = ['label' => $field->name, 'value' => $value !== '' ? $value : '—'];
             }
 
+            // The lowest level that prints is the title; the levels above it go underneath.
+            $levels = array_filter([
+                $config['show_family'] ? $activity->activityType?->contactFamily?->name : null,
+                $config['show_activity_type'] ? ($activity->activityType->name ?? 'Activity') : null,
+                $config['show_sub_activity'] ? $activity->subActivity?->name : null,
+            ], filled(...));
+
             $entries[] = [
                 'date' => $activity->engagement_date->format('M j, Y'),
-                'title' => $activity->classificationLabel(),
+                'title' => array_pop($levels) ?? '',
+                'parents' => implode(' › ', $levels),
                 'organizations' => $activity->organizations
                     ->sortBy(fn (Organization $organization): string => mb_strtolower($organization->name))
                     ->pluck('name')
@@ -109,7 +122,6 @@ class ContactDetailsModule extends BaseReportModule
             'heading' => $heading,
             'include_internal_staff_in_attendees' => $config['include_internal_staff_in_attendees'],
             'entries' => $entries,
-            'no_extras' => $noExtras,
             'available_logging_fields' => $fields->map(fn (LoggingField $field): array => [
                 'id' => $field->id,
                 'name' => $field->name,

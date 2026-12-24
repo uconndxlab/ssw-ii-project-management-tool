@@ -7,18 +7,19 @@
     <x-report-editor-group title="Content" key="content">
         @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
 
-        <x-form-switch
-            name="config[show_model_column]"
-            :id="$uid.'-model'"
-            label="Show program model column"
-            :checked="$config['show_model_column']"
-        />
-        <x-form-switch
-            name="config[show_organizations]"
-            :id="$uid.'-organizations'"
-            label="Show organizations"
-            :checked="$config['show_organizations']"
-        />
+        @include('reports.modules.editor.partials.checklist', [
+            'field' => 'columns',
+            'label' => 'Columns',
+            'switches' => true,
+            'options' => [
+                ['id' => 'show_deliverable', 'name' => 'Deliverable'],
+                ['id' => 'show_contact', 'name' => 'Contact'],
+                ['id' => 'show_organizations', 'name' => 'Organizations'],
+                ['id' => 'show_model_column', 'name' => 'Model'],
+            ],
+            'help' => 'The date column always prints.',
+        ])
+
         <x-form-switch
             name="config[mark_cancelled]"
             :id="$uid.'-cancelled'"

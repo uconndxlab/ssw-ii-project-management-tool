@@ -490,7 +490,8 @@ it('keeps every section setting in its ordered, initially open editor group', fu
         'config[share_page]', 'config[show_previous]', 'config[show_program_badges]', 'config[show_breakdown_rows]',
         'config[include_empty_organizations]', 'config[include_cancelled_column]', 'config[show_end_date_column]',
         'config[include_internal_staff_in_attendees]', 'config[show_model_column]', 'config[show_organizations]',
-        'config[mark_cancelled]',
+        'config[mark_cancelled]', 'config[show_deliverable]', 'config[show_contact]', 'config[show_date_range]',
+        'config[show_family]', 'config[show_activity_type]', 'config[show_sub_activity]',
     ];
     $bullets = [
         'content' => [
@@ -509,11 +510,11 @@ it('keeps every section setting in its ordered, initially open editor group', fu
             'period' => ['config[period_start]', 'config[period_end]', 'config[period_display]', 'config[period_label_override]'],
         ],
         'deliverable' => [
-            'content' => ['config[deliverable_id]', 'config[heading_override]', 'config[show_breakdown_rows]'],
+            'content' => ['config[deliverable_id]', 'config[heading_override]', 'config[show_date_range]', 'config[show_breakdown_rows]'],
             'period' => $window,
         ] + $layout,
         'custom_deliverable' => [
-            'content' => ['config[heading]', 'config[activity_family_ids][]', 'config[activity_type_ids][]', 'config[sub_activity_ids][]', 'config[measure]'],
+            'content' => ['config[heading]', 'config[show_date_range]', 'config[activity_family_ids][]', 'config[activity_type_ids][]', 'config[sub_activity_ids][]', 'config[measure]'],
             'period' => $window,
         ] + $layout,
         'contacts_by_provider' => [
@@ -524,10 +525,12 @@ it('keeps every section setting in its ordered, initially open editor group', fu
             ],
         ] + $layout,
         'contact_details' => [
-            'content' => ['config[heading]', 'config[attendees_field_id]', 'config[include_internal_staff_in_attendees]', 'config[summary_field_id]', 'config[extra_logging_field_ids][]'],
+            'content' => ['config[heading]', 'config[show_family]', 'config[show_activity_type]', 'config[show_sub_activity]'],
+            'attendees' => ['config[attendees_field_id]', 'config[include_internal_staff_in_attendees]'],
+            'details' => ['config[summary_field_id]', 'config[extra_logging_field_ids][]'],
         ] + $layout,
         'contact_list' => [
-            'content' => ['config[heading]', 'config[show_model_column]', 'config[show_organizations]', 'config[mark_cancelled]'],
+            'content' => ['config[heading]', 'config[show_deliverable]', 'config[show_contact]', 'config[show_model_column]', 'config[show_organizations]', 'config[mark_cancelled]'],
         ] + $layout,
         'strengths' => $bullets,
         'action_items' => $bullets,

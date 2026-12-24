@@ -346,6 +346,19 @@ it('counts credit from before the window in a Prev. column unless it is switched
     expect($html)->toContain('>Prev.</th>', '<p class="section-meta">')->not->toContain('section-eyebrow');
 });
 
+it('hides the date range under the heading when it is switched off', function () {
+    $agreement = Agreement::factory()->create(['start_date' => '2026-01-01', 'end_date' => '2026-12-31']);
+    AgreementDeliverable::factory()->for($agreement)->completionByContact()->create();
+    $report = reportForAgreement($agreement, ['period_start' => null, 'period_end' => null]);
+    $module = app(ReportModuleRegistry::class)->get('deliverable');
+    $render = fn (array $config): string => view($module->printView(), [
+        'block' => ['data' => $module->resolveData($config, ReportContext::fromReport($report))],
+    ])->render();
+
+    expect($render([]))->toContain('January 1, 2026 – December 31, 2026');
+    expect($render(['show_date_range' => '0']))->not->toContain('January 1, 2026');
+});
+
 it('leaves the deliverable page empty when none are active', function () {
     $report = reportForAgreement(Agreement::factory()->create());
 
