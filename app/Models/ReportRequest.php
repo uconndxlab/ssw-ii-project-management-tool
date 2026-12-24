@@ -9,6 +9,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property ReportType $type
+ * @property ReportFormat $format
+ * @property array<string, mixed>|null $snapshot_json
+ * @property string|null $file_path
+ * @property string|null $original_filename
+ */
 class ReportRequest extends Model
 {
     /** @use HasFactory<ReportRequestFactory> */
@@ -18,6 +25,7 @@ class ReportRequest extends Model
 
     protected $fillable = [
         'agreement_id', 'user_id', 'user_name', 'user_email', 'type', 'format',
+        'report_id', 'title', 'snapshot_json', 'file_path', 'original_filename',
     ];
 
     protected function casts(): array
@@ -25,6 +33,7 @@ class ReportRequest extends Model
         return [
             'type' => ReportType::class,
             'format' => ReportFormat::class,
+            'snapshot_json' => 'array',
         ];
     }
 
@@ -38,5 +47,11 @@ class ReportRequest extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<Report, $this> */
+    public function report(): BelongsTo
+    {
+        return $this->belongsTo(Report::class);
     }
 }

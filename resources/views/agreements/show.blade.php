@@ -204,7 +204,10 @@
     </div>
     @can('create', [\App\Models\ReportRequest::class, $agreement])
         <div id="section-reporting" data-section="reporting" hidden>
-            @include('agreements.partials.reporting-tab', compact('agreement', 'reportRequests', 'reportActivityCount'))
+            <div id="agreement-reports" data-index-table>
+                @include('agreements.partials.reporting-tab', compact('agreement', 'reportExports', 'orphanReportExports', 'reportActivityCount', 'reports', 'reportSort', 'reportDirection'))
+            </div>
+            @include('agreements.partials.report-new-modal', ['agreement' => $agreement])
         </div>
     @endcan
 </x-section-tabs>

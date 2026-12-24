@@ -11,6 +11,7 @@
         "laravel/nightwatch": "^1.30",
         "laravel/tinker": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.35",
+        "mpdf/mpdf": "^8.3",
         "resend/resend-php": "^1.18"
     },
     "require-dev": {
@@ -102,16 +103,6 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
-        },
-        "policy": {
-            "advisories": {
-                "ignore-id": {
-                    "PKSA-88pq-9bwm-q4nh": {
-                        "reason": "laravel/mcp (dev-only, via laravel/boost): every release >=0.8.0 is affected and no fix is released yet. The advisory covers the MCP client's OAuth discovery, which this app never uses (Boost runs a local stdio server). Remove once laravel/mcp ships a fix.",
-                        "on-audit": false
-                    }
-                }
-            }
         }
     },
     "minimum-stability": "stable",
