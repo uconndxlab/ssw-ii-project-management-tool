@@ -17,12 +17,25 @@ Create/edit forms share one shell and the same components. Do not invent a per-p
 - Token pickers are comboboxes: pass `labelled-by` (or `aria-label`) when the picker is not inside an `x-form-field`. Index filters need an `aria-label` on every control. Labels without a `for` are linked to the one control beside them by `form-fields.js`, including rows added by scripts.
 - Token picker changes made by a person mark the form as having unsaved changes (the picker fires `token-picker:change` with `detail.user`).
 - Drawers (`x-form-drawer`) are opened and closed by toggling `.is-open`; `form-drawer.js` handles focus, the page lock, the close buttons and Escape. Reduced motion removes the panel slide, and the shared scrollbar gutter prevents the page from shifting when scrolling locks.
-- Help is one `form-text` line under the control, only when the label is not enough. No implementation essays ("inferred and not saved") on every picker — the scope picker already explains that.
+- Help is one `form-text` line under the control, only when the label is not enough. The same goes for radio options: no helper text under one that explains itself. No implementation essays ("inferred and not saved") on every picker — the scope picker already explains that.
 - Booleans: `x-form-switch` (hidden `0` + checkbox `1`) inside `x-form-options` (a subsection titled Options). Controllers use `$request->boolean('name')`, never `has('name')`.
 - Active belongs in the identity section Options, never in `x-page-header`, never a Status `<select>`.
 - Choices with consequences: `x-form-radio-card`.
 - Destructive submits use `data-confirm` with escaped title, record, message and action attributes; the shared confirmation resumes the original form after approval. Form-only cleanup uses `await window.appConfirm(...)` and changes the unsaved form only. Do not use `window.confirm()` or interpolate names into inline JavaScript.
-- Related string lists (plain options): `x-inline-string-list`. Entity + detail rows (e.g. agreement certification candidates) use `x-repeater-rows` with a compact summary and focused display/edit row. Candidate assignments stay directly editable within that row, without another collapse step. Single-person search reuses `x-token-picker` with `single=true`; ordinary program and duty pickers remain multi-select. A plain string list cannot carry an identity reference or assignment fields. Grouped fields use `x-form-subsection`.
+- Related string lists (plain options): `x-inline-string-list`. Entity + detail rows (e.g. agreement certification candidates) use `x-repeater-rows` with a compact summary and focused display/edit row. Candidate assignments stay directly editable within that row, without another collapse step. Single-person search reuses `x-token-picker` with `single=true`; ordinary program and duty pickers remain multi-select. A plain string list cannot carry an identity reference or assignment fields.
+
+## Grouping
+- Group fields by the part of the output they change, and be able to give the reason for every placement. For report settings, check what each field changes on the printed page and mirror that layout.
+- Put a modifier directly under the field it changes: "Include internal staff in attendees" under the attendees field, "Candidates per row" under the candidates checklist.
+- Never put a field in a group whose name does not describe it ("Show programs" is not a Title field). Avoid one-field groups.
+- Keep the group headings: `x-form-subsection`, or `x-report-editor-group` in the report builder's section editor.
+
+## Selections and defaults
+- A checklist saves exactly what is ticked. Empty means none, never "all".
+- An "All" row only ticks every option listed now. Options added later do not start selected.
+- A text field with a default stays empty and shows the default as a lighter placeholder. Once changed, it shows "Default: … · Reset" underneath. Dates use the same Default and Reset line.
+- In report builder settings, choose what to include with one checklist (`reports/modules/editor/partials/checklist.blade.php`): no include/exclude mode control on top, and related options grouped inside it (activity types under their family) instead of two linked lists.
+- In report builder settings, use radios, not a dropdown, for 2–5 fixed choices where only one applies.
 
 ## Do not
 - Add `<style>` blocks or off-palette hex values to a form; put styles in `resources/css/app.css` and use the tokens.
