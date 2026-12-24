@@ -4579,7 +4579,7 @@ a.app-row-link:focus-visible::after {
     flex-shrink: 0;
     align-items: center;
     gap: 1.5rem;
-    height: 48px;
+    height: 56px;
     min-width: 0;
     margin-bottom: 0.75rem;
     padding-inline: 0.75rem;
@@ -4642,6 +4642,49 @@ a.app-row-link:focus-visible::after {
     min-width: 0;
 }
 
+.report-builder-heading {
+    min-width: 0;
+}
+
+.report-builder-heading-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.report-builder-state {
+    display: flex;
+    margin-top: 1px;
+    color: var(--app-muted);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    white-space: nowrap;
+}
+
+.report-builder-activity {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.report-builder-state .report-save-status {
+    font-size: inherit;
+}
+
+.report-builder-state .report-save-status::before {
+    margin-inline: 0.25rem;
+    color: var(--app-muted);
+    content: '·';
+}
+
+/* Too narrow for both dates; the agreement's Reports tab still shows them. */
+@media (max-width: 1199.98px) {
+    .report-builder-activity,
+    .report-builder-state .report-save-status::before {
+        display: none;
+    }
+}
+
 .report-builder-toolbar-actions {
     display: flex;
     grid-column: 3;
@@ -4676,6 +4719,10 @@ a.app-row-link:focus-visible::after {
 .report-save-status {
     color: var(--app-muted);
     font-size: 0.8125rem;
+}
+
+.report-save-status.is-unsaved {
+    color: var(--bs-danger-text-emphasis);
 }
 
 .report-builder-workspace {
@@ -6063,7 +6110,7 @@ a.app-row-link:focus-visible::after {
         gap: 0.5rem;
     }
 
-    .report-builder-toolbar-start > .report-save-status,
+    .report-builder-toolbar .report-save-status,
     .report-viewer {
         display: none;
     }

@@ -36,6 +36,8 @@ class ContactListModule extends BaseReportModule
     {
         return [
             'heading' => '',
+            'show_deliverable' => true,
+            'show_contact' => true,
             'show_model_column' => true,
             'show_organizations' => true,
             'mark_cancelled' => true,
@@ -46,6 +48,8 @@ class ContactListModule extends BaseReportModule
     {
         return [
             'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
+            'show_deliverable' => $this->boolValue($config['show_deliverable'] ?? true, true),
+            'show_contact' => $this->boolValue($config['show_contact'] ?? true, true),
             'show_model_column' => $this->boolValue($config['show_model_column'] ?? true, true),
             'show_organizations' => $this->boolValue($config['show_organizations'] ?? true, true),
             'mark_cancelled' => $this->boolValue($config['mark_cancelled'] ?? true, true),
@@ -92,14 +96,24 @@ class ContactListModule extends BaseReportModule
             ];
         }
 
+        $columns = array_keys(array_filter([
+            'date' => true,
+            'deliverable' => $config['show_deliverable'],
+            'contact' => $config['show_contact'],
+            'organizations' => $config['show_organizations'],
+            'model' => $showModel,
+        ]));
+
         return [
             'heading' => $heading,
+            'show_deliverable' => $config['show_deliverable'],
+            'show_contact' => $config['show_contact'],
             'show_model' => $showModel,
             'show_model_column' => $config['show_model_column'],
             'show_organizations' => $config['show_organizations'],
             'includes_cancelled' => ! $context->excludeCancelled,
             'rows' => $rows,
-            'column_widths' => $this->columnWidths($rows, $config['show_organizations'], $showModel, $context->isLandscape()),
+            'column_widths' => $this->columnWidths($rows, $columns, $context->isLandscape()),
         ];
     }
 
@@ -140,20 +154,13 @@ class ContactListModule extends BaseReportModule
      * Outer column widths in millimetres, including cell padding, summing to the content width.
      *
      * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
+     * @param  list<'date'|'deliverable'|'contact'|'organizations'|'model'>  $columns
      * @return array<string, float>
      */
-    private function columnWidths(array $rows, bool $showOrganizations, bool $showModel, bool $landscape): array
+    private function columnWidths(array $rows, array $columns, bool $landscape): array
     {
-        $columns = ['date', 'deliverable', 'contact'];
-        if ($showOrganizations) {
-            $columns[] = 'organizations';
-        }
-        if ($showModel) {
-            $columns[] = 'model';
-        }
-
-        $inner = $this->naturalInnerWidths($rows, $showOrganizations, $showModel, $landscape)
-            ?? $this->columnInnerWidths($showOrganizations, $showModel, $landscape);
+        $inner = $this->naturalInnerWidths($rows, $columns, $landscape)
+            ?? $this->columnInnerWidths($columns, $landscape);
         $padding = ReportPagePacker::px(16);
         $content = ReportPagePacker::contentWidth($landscape);
         $innerSum = 0.0;
@@ -185,18 +192,11 @@ class ContactListModule extends BaseReportModule
      * Null when the columns would wrap, or when there is no text to measure.
      *
      * @param  list<array{date: string, deliverable: string, contact: string, organizations: string, model: string}>  $rows
+     * @param  list<'date'|'deliverable'|'contact'|'organizations'|'model'>  $columns
      * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}|null
      */
-    private function naturalInnerWidths(array $rows, bool $showOrganizations, bool $showModel, bool $landscape): ?array
+    private function naturalInnerWidths(array $rows, array $columns, bool $landscape): ?array
     {
-        $columns = ['date', 'deliverable', 'contact'];
-        if ($showOrganizations) {
-            $columns[] = 'organizations';
-        }
-        if ($showModel) {
-            $columns[] = 'model';
-        }
-
         $widths = ['date' => 0.0, 'deliverable' => 0.0, 'contact' => 0.0, 'organizations' => 0.0, 'model' => 0.0];
         foreach ($rows as $row) {
             foreach ($columns as $column) {
@@ -221,12 +221,13 @@ class ContactListModule extends BaseReportModule
     }
 
     /**
+     * @param  list<'date'|'deliverable'|'contact'|'organizations'|'model'>  $columns
      * @return array{date: float, deliverable: float, contact: float, organizations: float, model: float}
      */
-    private function columnInnerWidths(bool $showOrganizations, bool $showModel, bool $landscape): array
+    private function columnInnerWidths(array $columns, bool $landscape): array
     {
         $date = 30.0;
-        $others = 2 + ($showOrganizations ? 1 : 0) + ($showModel ? 1 : 0);
+        $others = max(1, count($columns) - 1);
         $shared = ((ReportPagePacker::contentWidth($landscape) - $date) / $others) - ReportPagePacker::px(16);
 
         return [

@@ -20,9 +20,16 @@
                 <a class="report-builder-back" href="{{ route('agreements.show', $agreement) }}#reporting" aria-label="Back to {{ $agreement->name }}">
                     <i class="bi bi-arrow-left" aria-hidden="true"></i>
                 </a>
-                <h1 class="report-builder-title" data-builder-title>{{ $report->title }}</h1>
-                <span class="app-status app-status--neutral">Draft</span>
-                <span class="report-save-status" data-builder-status>All changes saved</span>
+                <div class="report-builder-heading">
+                    <div class="report-builder-heading-row">
+                        <h1 class="report-builder-title" data-builder-title>{{ $report->title }}</h1>
+                        <span class="app-status app-status--neutral">Draft</span>
+                    </div>
+                    <div class="report-builder-state">
+                        <span class="report-builder-activity" data-builder-activity>{{ $report->activityLabel() }}</span>
+                        <span class="report-save-status" data-builder-status>All changes saved</span>
+                    </div>
+                </div>
             </div>
             {{-- PDF-viewer controls: type a page and press Enter to jump; Ctrl/Cmd with +, −, 0 or the wheel zooms. --}}
             <div class="report-viewer" role="group" aria-label="Pages and zoom">

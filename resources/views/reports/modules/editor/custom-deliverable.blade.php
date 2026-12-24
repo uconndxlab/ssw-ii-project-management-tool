@@ -22,6 +22,13 @@
     <x-report-editor-group title="Content" key="content">
         @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => \App\Support\Reports\Modules\CustomDeliverableModule::DEFAULT_HEADING])
 
+        <x-form-switch
+            name="config[show_date_range]"
+            :id="$uid.'-date-range'"
+            label="Show date range under the heading"
+            :checked="$config['show_date_range']"
+        />
+
         @if ($data['available_activity_types'] !== [])
             {{-- Not saved: it decides which rows are listed below, and only listed rows are saved. --}}
             <x-form-field group label="Level of detail" data-checklist-detail>

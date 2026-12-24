@@ -1,10 +1,12 @@
 @php
     $data = $block['data'];
-    $columns = [
-        'date' => 'Date',
-        'deliverable' => 'Deliverable',
-        'contact' => 'Contact',
-    ];
+    $columns = ['date' => 'Date'];
+    if ($data['show_deliverable']) {
+        $columns['deliverable'] = 'Deliverable';
+    }
+    if ($data['show_contact']) {
+        $columns['contact'] = 'Contact';
+    }
     if ($data['show_organizations']) {
         $columns['organizations'] = 'Organizations';
     }
@@ -37,8 +39,12 @@
                 <tbody>
                     <tr>
                         <td>{{ $row['date'] }}@if ($row['cancelled'])<br><span class="row-cancelled">&nbsp;Cancelled&nbsp;</span>@endif</td>
-                        <td>{{ $row['deliverable'] }}</td>
-                        <td>{{ $row['contact'] }}</td>
+                        @if ($data['show_deliverable'])
+                            <td>{{ $row['deliverable'] }}</td>
+                        @endif
+                        @if ($data['show_contact'])
+                            <td>{{ $row['contact'] }}</td>
+                        @endif
                         @if ($data['show_organizations'])
                             <td>{{ $row['organizations'] !== '' ? $row['organizations'] : '—' }}</td>
                         @endif

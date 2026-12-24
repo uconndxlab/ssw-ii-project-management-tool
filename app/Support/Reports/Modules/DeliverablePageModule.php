@@ -61,6 +61,7 @@ class DeliverablePageModule extends BaseReportModule
             'window_end' => '',
             'show_breakdown_rows' => true,
             'show_previous' => true,
+            'show_date_range' => true,
         ];
     }
 
@@ -83,6 +84,7 @@ class DeliverablePageModule extends BaseReportModule
             'window_end' => $end === $defaultEnd?->toDateString() ? '' : $end,
             'show_breakdown_rows' => $this->boolValue($config['show_breakdown_rows'] ?? true, true),
             'show_previous' => $this->boolValue($config['show_previous'] ?? true, true),
+            'show_date_range' => $this->boolValue($config['show_date_range'] ?? true, true),
         ];
     }
 
@@ -116,7 +118,7 @@ class DeliverablePageModule extends BaseReportModule
             'heading' => $fallbackTitle,
             'page_title' => $fallbackTitle,
             'context' => [],
-            'period_label' => $this->rangeLabel($from, $to),
+            'period_label' => $config['show_date_range'] ? $this->rangeLabel($from, $to) : '',
             'unit' => null,
             'unit_label' => null,
             'target' => 0.0,
@@ -207,7 +209,7 @@ class DeliverablePageModule extends BaseReportModule
             'heading' => $config['heading_override'] !== '' ? $config['heading_override'] : $selected->reportLabel(),
             'page_title' => $pageTitle,
             'context' => $selected->reportContext(),
-            'period_label' => $this->rangeLabel($from, $to),
+            'period_label' => $config['show_date_range'] ? $this->rangeLabel($from, $to) : '',
             'unit' => $unit,
             'unit_label' => $this->unitLabel($unit),
             'target' => $target,

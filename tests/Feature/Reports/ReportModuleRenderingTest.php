@@ -298,7 +298,7 @@ it('renders drawer fields for the certification progress and contact modules', f
         ->toContain('name="config[include_empty_organizations]"')
         ->toContain('name="config[organization_end_dates][');
     expect($html['contact_list'])->toContain('name="config[show_model_column]"')
-        ->toContain('Show program model column')
+        ->toContain('All columns')
         ->toContain('name="config[show_organizations]"');
     expect($html['contact_details'])->toContain('name="config[attendees_field_id]"')
         ->toContain('All additional logging fields')

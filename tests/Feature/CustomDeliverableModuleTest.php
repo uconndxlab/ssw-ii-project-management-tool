@@ -50,6 +50,7 @@ it('defaults to every available row and saves only selectable families, types an
         'sub_activity_ids' => [$sub->id],
         'measure' => 'count',
         'show_previous' => true,
+        'show_date_range' => true,
         'window_start' => '',
         'window_end' => '',
     ]);
@@ -653,6 +654,13 @@ it('keeps a zero family target instead of falling back to a type or dividing by 
     expect($data['contracted'])->toBe(0.0);
     expect($data['percent'])->toBeNull();
     expect($data['show_contracted_column'])->toBeTrue();
+});
+
+it('hides the date range under the heading when it is switched off', function () {
+    $agreement = Agreement::factory()->create();
+
+    expect(customDeliverableData($agreement)['period_label'])->toBe('May 1, 2026 – June 30, 2026');
+    expect(customDeliverableData($agreement, ['show_date_range' => '0'])['period_label'])->toBe('');
 });
 
 it('prints the progress, breakdown and month headers with totals only on the last chunk', function (string $orientation, int $continuations) {

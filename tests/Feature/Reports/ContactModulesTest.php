@@ -204,6 +204,52 @@ it('shows the program model by default and can hide it', function () {
         ->not->toContain('1 of');
 });
 
+it('prints only the contact list columns that are switched on', function (array $config, array $columns, bool $hasActivity) {
+    $agreement = Agreement::factory()->create();
+    if ($hasActivity) {
+        reportActivity($agreement, ActivityType::factory()->create(), '2026-05-04', []);
+    }
+    $module = app(ReportModuleRegistry::class)->get('contact_list');
+
+    $data = $module->resolveData($config, ReportContext::fromReport(reportForAgreement($agreement, annualDefaults: true)));
+    $html = view($module->printView(), ['block' => ['data' => $data]])->render();
+
+    expect(array_keys($data['column_widths']))->toBe($columns);
+    expect(round(array_sum($data['column_widths']), 2))->toEqual(ReportPagePacker::contentWidth());
+    expect(substr_count($html, '<th style'))->toBe($hasActivity ? count($columns) : 0);
+    expect(substr_count($html, '<td>'))->toBe($hasActivity ? count($columns) : 0);
+})->with([
+    'no deliverable' => [['show_deliverable' => '0'], ['date', 'contact', 'organizations', 'model'], true],
+    'no contact' => [['show_contact' => '0'], ['date', 'deliverable', 'organizations', 'model'], true],
+    'date only' => [['show_deliverable' => '0', 'show_contact' => '0', 'show_organizations' => '0', 'show_model_column' => '0'], ['date'], true],
+    'date only without activities' => [['show_deliverable' => '0', 'show_contact' => '0', 'show_organizations' => '0', 'show_model_column' => '0'], ['date'], false],
+]);
+
+it('titles contact detail entries with the lowest ticked level and puts its parents underneath', function (array $config, string $title, string $parents, bool $hasSubActivity = true) {
+    $agreement = Agreement::factory()->create();
+    $family = ContactFamily::factory()->create(['name' => 'Families']);
+    $type = ActivityType::factory()->create(['name' => 'Coaching', 'contact_family_id' => $family->id]);
+    $sub = SubActivity::factory()->create(['name' => 'Home visit', 'activity_type_id' => $type->id]);
+    reportActivity($agreement, $type, '2026-05-04', [], ['sub_activity_id' => $hasSubActivity ? $sub->id : null]);
+
+    $module = app(ReportModuleRegistry::class)->get('contact_details');
+    $data = $module->resolveData($config, ReportContext::fromReport(reportForAgreement($agreement, annualDefaults: true)));
+    $html = view($module->printView(), ['block' => ['data' => $data]])->render();
+
+    expect($data['entries'][0]['title'])->toBe($title);
+    expect($data['entries'][0]['parents'])->toBe($parents);
+    expect($html)->toContain('<table class="detail-card" autosize="1">');
+    expect(str_contains($html, '<span class="detail-parents">'.$parents.'</span>'))->toBe($parents !== '');
+})->with([
+    'saved before the settings existed' => [[], 'Home visit', 'Coaching'],
+    'all levels' => [['show_family' => '1'], 'Home visit', 'Families › Coaching'],
+    'all levels, activity without a sub-activity' => [['show_family' => '1'], 'Coaching', 'Families', false],
+    'no type' => [['show_family' => '1', 'show_activity_type' => '0'], 'Home visit', 'Families'],
+    'no sub-activity' => [['show_family' => '1', 'show_sub_activity' => '0'], 'Coaching', 'Families'],
+    'family only' => [['show_family' => '1', 'show_activity_type' => '0', 'show_sub_activity' => '0'], 'Families', ''],
+    'none' => [['show_activity_type' => '0', 'show_sub_activity' => '0'], '', ''],
+]);
+
 it('marks cancelled activities in the contact list only when the report includes them', function () {
     $agreement = Agreement::factory()->create();
     $type = ActivityType::factory()->create();
@@ -311,7 +357,8 @@ it('matches attendee and summary fields and formats extra logging answers', func
     expect($data['entries'])->toHaveCount(1);
     expect($data['entries'][0])->toMatchArray([
         'date' => 'May 4, 2026',
-        'title' => 'Coaching › Home visit',
+        'title' => 'Home visit',
+        'parents' => 'Coaching',
         'organizations' => 'Harbor Clinic',
         'attendees' => 'Riley Staff, Pat Participant, Guest Coach',
         'summary' => 'Harbor summary line',
@@ -388,7 +435,7 @@ it('reserves space for unanswered logging fields on each contact detail card', f
     expect($none['entries'][0]['extra_fields'])->toBe([]);
     expect($module->sanitizeConfig(['extra_logging_field_ids' => [999999]], $context)['extra_logging_field_ids'])->toBe([]);
     $html = view($module->printView(), ['block' => ['data' => $none]])->render();
-    expect(substr_count($html, 'No additional logging fields selected.'))->toBe(1);
+    expect($html)->not->toContain('No additional logging fields selected.');
 
     expect($data)->not->toHaveKey('pages');
     expect($data['entries'])->toHaveCount(6);

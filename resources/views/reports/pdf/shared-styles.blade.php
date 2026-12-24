@@ -450,3 +450,8 @@
     .detail-card .detail-title {
         font-size: 11pt;
     }
+
+    .detail-parents {
+        font-size: 9pt;
+        font-weight: normal;
+    }
