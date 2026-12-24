@@ -289,6 +289,44 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertDontSee('data-export-button disabled', false);
 });
 
+it('says the report is not exported yet and gives the year of a past edit in the toolbar', function () {
+    $this->report->forceFill(['updated_at' => '2026-12-09 12:00:00'])->saveQuietly();
+    $this->travelTo('2027-01-05 12:00:00');
+
+    $this->actingAs($this->admin)
+        ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]))
+        ->assertOk()
+        ->assertSee('data-builder-activity>Edited Dec 9, 2026 · Not exported yet<', false);
+});
+
+it('shows the latest export date and the new edit date after a section is added', function () {
+    ReportRequest::factory()->for($this->agreement)->for($this->report)->create(['created_at' => '2026-12-01 12:00:00']);
+    ReportRequest::factory()->for($this->agreement)->for($this->report)->create(['created_at' => '2026-12-03 12:00:00']);
+    $this->travelTo('2026-12-09 12:00:00');
+
+    $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), ['type' => 'deliverable'])
+        ->assertOk()
+        ->assertJsonPath('activity_label', 'Edited Dec 9 · Exported Dec 3');
+});
+
+it('returns the new edit date when report settings or a section are saved', function () {
+    $this->travelTo('2026-12-09 12:00:00');
+    $this->actingAs($this->admin);
+
+    $this->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => $this->report->fresh()->version,
+        'title' => 'Texas Summary',
+    ])->assertOk()->assertJsonPath('activity_label', 'Edited Dec 9 · Not exported yet');
+
+    $this->travelTo('2026-12-10 12:00:00');
+
+    $this->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock]), [
+        'version' => $this->titleBlock->fresh()->version,
+        'config' => [],
+    ])->assertOk()->assertJsonPath('activity_label', 'Edited Dec 10 · Not exported yet');
+});
+
 it('offers the custom deliverable table only from the Deliverable Progress flyout', function () {
     ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
     ReportBlock::factory()->for($this->report)->create(['type' => 'custom_deliverable']);

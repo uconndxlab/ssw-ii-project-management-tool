@@ -163,6 +163,7 @@ class AgreementReportBuilderController extends Controller
             'editor_version' => $activeBlock === null ? null : $report->blocks->firstWhere('id', $activeBlock['id'])?->version,
             'outline_html' => $fragments['outline_html'],
             'canvas_html' => $fragments['canvas_html'],
+            'activity_label' => $fragments['activity_label'],
         ], 'Report settings saved');
     }
 
@@ -317,6 +318,7 @@ class AgreementReportBuilderController extends Controller
             'update_url' => $editor['update_url'],
             'outline_html' => $fragments['outline_html'],
             'canvas_html' => $fragments['canvas_html'],
+            'activity_label' => $fragments['activity_label'],
             'editor_html' => $editor['editor_html'],
         ], 'Section saved');
     }
@@ -519,13 +521,14 @@ class AgreementReportBuilderController extends Controller
 
     /**
      * @param  list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}>|null  $resolved
-     * @return array{outline_html: string, canvas_html: string}
+     * @return array{outline_html: string, canvas_html: string, activity_label: string}
      */
     private function fragments(Report $report, ?array $resolved = null): array
     {
         $blocks = $resolved ?? $this->renderer->resolveBlocks($report->load('blocks'));
 
         return [
+            'activity_label' => $report->activityLabel(),
             'outline_html' => view('reports.partials.outline', ['blocks' => $blocks])->render(),
             'canvas_html' => view('reports.partials.canvas', [
                 'report' => $report,

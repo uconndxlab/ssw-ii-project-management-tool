@@ -861,18 +861,30 @@ export function initEditor({ applyFragments }) {
                     exporting.removeAttribute('aria-busy');
                 }, 1000);
             };
+            // A download leaves the page as is, so fill in today's export date here. A failed export reloads the page with the real one.
+            const showExported = () => {
+                if (!(exporting instanceof HTMLButtonElement)) {
+                    return;
+                }
+                const activity = state.shell.querySelector('[data-builder-activity]');
+                // UTC, like the dates the server prints.
+                const today = new Date().toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+                activity.textContent = `${activity.textContent.split(' · ')[0]} · Exported ${today}`;
+            };
             if (state.editorDirty || state.autosaveTimer !== null || state.autosaveFlight) {
                 event.preventDefault();
                 flushPending().then((saved) => {
                     if (saved) {
                         finishPagination();
                         form.submit();
+                        showExported();
                     }
                     releaseExport();
                 });
                 return;
             }
             finishPagination();
+            showExported();
             releaseExport();
         }
     });

@@ -19,6 +19,7 @@ function toast(message, tone) {
 export function setStatus(text) {
     state.shell.querySelectorAll('[data-builder-status]').forEach((element) => {
         element.textContent = state.conflicted ? 'Not saved' : text;
+        element.classList.toggle('is-unsaved', element.textContent === 'Not saved');
     });
 }
 

@@ -1472,6 +1472,10 @@ export function bindScrollRegion(region) {
 }
 
 export function updateCanvas(payload) {
+    if (typeof payload.activity_label === 'string') {
+        state.shell.querySelector('[data-builder-activity]').textContent = payload.activity_label;
+    }
+
     if (state.titleEl && typeof payload.title === 'string') {
         state.titleEl.textContent = payload.title;
         const exportButton = state.shell.querySelector('[data-export-button]');

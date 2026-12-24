@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ReportStatus;
 use App\Support\CarbonDate;
+use Carbon\CarbonInterface;
 use Database\Factories\ReportFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -117,6 +118,17 @@ class Report extends Model
         }
 
         return $start ?? $end ?? 'No reporting period';
+    }
+
+    /**
+     * When the report was last edited and last exported, with the year only for past years. The builder's script rewrites the export half after an export.
+     */
+    public function activityLabel(): string
+    {
+        $format = fn (?CarbonInterface $date): ?string => $date?->format($date->isCurrentYear() ? 'M j' : 'M j, Y');
+        $exported = $format($this->reportRequests()->latest()->first(['created_at'])?->created_at);
+
+        return "Edited {$format($this->updated_at)} · ".($exported === null ? 'Not exported yet' : "Exported {$exported}");
     }
 
     /**
