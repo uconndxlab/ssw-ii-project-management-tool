@@ -10,7 +10,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // CI does not build assets, and some views call @vite directly.
+        // CI only builds assets for the browser tests, and some views call @vite directly.
         $this->withoutVite();
     }
 }
