@@ -5,6 +5,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\UserPrivilege;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 /*
@@ -21,6 +22,15 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// Browser tests load the built assets, even while a Vite dev server is running.
+pest()->extend(TestCase::class)
+    ->use(RefreshDatabase::class)
+    ->beforeEach(function () {
+        $this->withVite();
+        Vite::useHotFile(storage_path('framework/no-vite-dev-server'));
+    })
+    ->in('Browser');
 
 /*
 |--------------------------------------------------------------------------

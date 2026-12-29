@@ -24,6 +24,7 @@
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.6",
         "pestphp/pest": "^5.2",
+        "pestphp/pest-plugin-browser": "^5.3",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpunit/phpunit": "^13.3"
     },
@@ -55,6 +56,9 @@
         "test": [
             "sh -c 'if [ -n \"$LARAVEL_SAIL\" ]; then php artisan config:clear --ansi && php artisan test \"$@\"; else vendor/bin/sail composer test -- \"$@\"; fi' --"
         ],
+        "test:browser": [
+            "sh -c 'if [ -n \"$LARAVEL_SAIL\" ]; then npx playwright install --only-shell chromium && php artisan config:clear --ansi && php artisan test tests/Browser \"$@\"; else npm run build && vendor/bin/sail composer test:browser -- \"$@\"; fi' --"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
@@ -85,7 +89,8 @@
             "@audit",
             "@lint:check",
             "@analyse",
-            "@test"
+            "@test",
+            "@test:browser"
         ]
     },
     "extra": {
