@@ -3,6 +3,12 @@ const settingsModal = document.getElementById('report-settings-modal');
 
 export const state = {
     shell,
+    live: JSON.parse(shell?.dataset.live ?? 'null'),
+    updates: new Map(),
+    merged: new Map(),
+    olderDrafts: new Set(),
+    refreshing: false,
+    typingUntil: 0,
     token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '',
     outlineRoot: shell?.querySelector('[data-report-outline]'),
     menu: shell?.querySelector('.report-builder-rail [data-add-menu]'),

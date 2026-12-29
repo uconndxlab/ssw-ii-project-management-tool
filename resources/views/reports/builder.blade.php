@@ -8,6 +8,7 @@
     <div
         class="report-builder-shell"
         data-report-builder
+        data-live='@json($live)'
         data-page-geometry='@json(\App\Support\Reports\ReportPagePacker::geometry())'
         data-settings-url="{{ route('agreements.report-builder.update', [$agreement, $report]) }}"
         data-preview-url="{{ route('agreements.report-builder.preview', [$agreement, $report]) }}"
@@ -30,6 +31,7 @@
                     <div class="report-builder-state">
                         {{-- What the export check found, as icons and numbers. The script fills them in, with the words as label and tooltip. --}}
                         <button type="button" class="report-builder-checks" data-builder-checks aria-haspopup="dialog" hidden>
+                            <span class="report-issue is-live" data-checks="updates"><i class="bi bi-bell-fill" aria-hidden="true"></i><span></span></span>
                             <span class="report-unsaved" data-checks="unsaved"><span></span></span>
                             <span class="report-issue is-stop" data-checks="errors"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><span></span></span>
                             <span class="report-issue" data-checks="warnings"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span></span></span>
@@ -108,6 +110,11 @@
                         <i class="bi bi-pin-angle-fill report-outline-pin-on" aria-hidden="true"></i>
                     </button>
                 </div>
+                <div class="report-notice" data-list-notice hidden>
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    <div><span></span><small></small></div>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-refresh-list>Refresh</button>
+                </div>
                 <div class="report-outline-scroll" data-report-outline>
                     @include('reports.partials.outline', ['blocks' => $blocks])
                 </div>
@@ -146,6 +153,31 @@
                     </div>
                 </x-slot:summary>
 
+                <div class="report-notices">
+                    <div class="report-notice" data-outdated-notice hidden>
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                        <div><span></span><small></small></div>
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-refresh-section>Refresh section</button>
+                    </div>
+                    <div class="report-notice" data-updated-notice hidden>
+                        <i class="bi bi-bell-fill" aria-hidden="true"></i>
+                        <div>Updated since you last viewed it</div>
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-mark-viewed>Mark as viewed</button>
+                    </div>
+                    <div class="report-notice" data-merge-notice hidden>
+                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                        <div>
+                            Refreshed, with your edits on top<small></small>
+                            <div class="report-notice-theirs report-scroll-frame" data-merge-theirs hidden>
+                                <div class="report-scroll" role="group" aria-label="Their version" tabindex="0">
+                                    <strong>Their version</strong>
+                                    <dl></dl>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-close-merge aria-label="Dismiss refresh notice"></button>
+                    </div>
+                </div>
                 <form id="report-block-editor-form" data-block-editor-form></form>
 
                 <x-slot:footer>

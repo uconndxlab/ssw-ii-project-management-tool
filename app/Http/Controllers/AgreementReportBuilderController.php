@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\ReportStatus;
 use App\Enums\ReportType;
+use App\Models\Activity;
+use App\Models\ActivityActionLog;
 use App\Models\Agreement;
 use App\Models\Report;
 use App\Models\ReportBlock;
@@ -19,13 +21,14 @@ use App\Support\Reports\ReportModuleRegistry;
 use App\Support\Reports\ReportPageLayout;
 use App\Support\Reports\ReportPdfRenderer;
 use App\Support\Reports\ReportPicks;
+use App\Support\Reports\ReportSetup;
 use App\Support\TablePagination;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\Factory as ViewFactory;
 use Illuminate\View\View;
@@ -121,10 +124,21 @@ class AgreementReportBuilderController extends Controller
         $this->scopedReport($agreement, $report);
         $this->authorize('view', $report);
 
+        $log = (int) ActivityActionLog::query()->max('id');
+        $blocks = $this->renderer->resolveBlocks($report);
+        $setup = ReportSetup::fromReport($report);
+        $live = $this->live($setup, $setup, $report, $blocks, $report, $blocks, [], $log);
+        unset($live['outline_html'], $live['export_html']);
+
         return view('reports.builder', [
             'agreement' => $agreement,
             'report' => $report,
-            'blocks' => $this->renderer->resolveBlocks($report),
+            'blocks' => $blocks,
+            'live' => [
+                'user' => $this->actor()->id,
+                'setup' => $setup->encode(),
+                'versions' => $report->blocks->pluck('version', 'id'),
+            ] + $live,
             'modules' => $this->modules->forReportable($agreement),
             'settings' => $report->effectiveSettings(),
             'periodLabel' => $report->periodLabel(),
@@ -158,15 +172,15 @@ class AgreementReportBuilderController extends Controller
             return $this->conflict($request, 'The report settings were changed in another tab or by someone else.');
         }
 
-        $resolved = $this->renderer->resolveBlocks($this->withDrafts($request, $report));
-        $fragments = $this->fragments($report, $resolved);
-        $activeBlock = collect($resolved)->firstWhere('id', '===', $validated['active_block_id'] ?? null);
+        $fragments = $this->fragments($request, $report, ['settings'], $validated['active_block_id'] ?? null);
+        $editor = $fragments['editor'] ?? null;
+        unset($fragments['editor']);
 
         return $this->respond($request, [
             'version' => $report->version,
             'title' => $report->title,
-            'editor_html' => $activeBlock === null ? null : $this->editorHtml($activeBlock, $report),
-            'editor_version' => $activeBlock === null ? null : $report->blocks->firstWhere('id', $activeBlock['id'])?->version,
+            'editor_html' => $editor['editor_html'] ?? null,
+            'editor_version' => $editor['version'] ?? null,
         ] + $fragments, 'Report settings saved');
     }
 
@@ -180,14 +194,14 @@ class AgreementReportBuilderController extends Controller
 
         $validated = $request->validate([
             'active_block_id' => ['sometimes', 'string'],
+            'refresh' => ['sometimes', 'array', 'list'],
+            'refresh.*' => ['string'],
+            'known' => ['sometimes', 'string'],
         ]);
 
-        $resolved = $this->renderer->resolveBlocks($this->withDrafts($request, $report));
-        $active = $report->blocks->firstWhere('id', $validated['active_block_id'] ?? null);
-
-        return response()->json($this->fragments($report, $resolved) + [
-            'editor' => $active === null ? null : $this->editorPayload($agreement, $report, $active, $resolved),
-        ]);
+        return response()->json($this->fragments(
+            $request, $report, $validated['refresh'] ?? [], $validated['active_block_id'] ?? null, $validated['known'] ?? null,
+        ));
     }
 
     public function ignoreWarning(Request $request, Agreement $agreement, Report $report): JsonResponse
@@ -202,14 +216,13 @@ class AgreementReportBuilderController extends Controller
 
         DB::transaction(function () use ($report, $validated): void {
             $this->lockReport($report);
-            $report->refresh();
             $others = array_diff($report->ignored_warnings ?? [], [$validated['key']]);
             $report->ignored_warnings = array_values($validated['ignored'] ? [...$others, $validated['key']] : $others);
             // Ignoring a warning doesn't edit the report, so its "Edited" date stays.
             Report::withoutTimestamps(fn (): bool => $report->save());
         });
 
-        return response()->json($this->fragments($this->withDrafts($request, $report)));
+        return response()->json($this->fragments($request, $report));
     }
 
     public function addBlock(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
@@ -228,16 +241,16 @@ class AgreementReportBuilderController extends Controller
         $afterId = $validated['after_block_id'] ?? null;
 
         /** @var ReportBlock|array{0: string, 1: string} $created */
-        $created = DB::transaction(function () use ($report, $type, $module, $afterId): ReportBlock|array {
-            $this->lockReport($report);
+        $created = DB::transaction(function () use ($request, $report, $type, $module, $afterId): ReportBlock|array {
+            $this->lockList($request, $report);
 
-            if (! $module->allowsMultiple() && $report->blocks()->where('type', $type)->exists()) {
+            if (! $module->allowsMultiple() && $report->blocks->contains('type', $type)) {
                 return ['type', $module->label().' is already on this report.'];
             }
 
             $after = null;
             if (is_string($afterId) && $afterId !== '') {
-                $after = Str::isUuid($afterId) ? $report->blocks()->whereKey($afterId)->first() : null;
+                $after = $report->blocks->find($afterId);
                 if ($after === null) {
                     return ['after_block_id', 'That section is not on this report.'];
                 }
@@ -258,24 +271,26 @@ class AgreementReportBuilderController extends Controller
             return $this->invalid($request, ...$created);
         }
 
-        return $this->respond($request, ['block_id' => $created->id] + $this->fragments($this->withDrafts($request, $report)), 'Section added');
+        return $this->respond($request, ['block_id' => $created->id] + $this->fragments($request, $report, ['list']), 'Section added');
     }
 
-    public function duplicateBlock(Request $request, Agreement $agreement, Report $report, ReportBlock $block): JsonResponse|RedirectResponse
+    public function duplicateBlock(Request $request, Agreement $agreement, Report $report, string $block): JsonResponse|RedirectResponse
     {
         $this->scopedReport($agreement, $report);
         $this->authorize('update', $report);
 
         $copy = DB::transaction(function () use ($request, $agreement, $report, $block): ReportBlock|string {
-            $this->lockReport($report);
-            $source = $report->blocks()->findOrFail($block->id);
+            $setup = $this->lockList($request, $report);
+            $source = $report->blocks->findOrFail($block);
             $module = $this->moduleForAgreement($agreement, $source->type);
             if (! $module->allowsMultiple()) {
                 return $module->label().' is already on this report.';
             }
 
             // The copy matches what's on screen, unsaved edits included.
-            $config = $this->withDrafts($request, $report->refresh())->blocks->findOrFail($source->id)->config;
+            $shown = $setup->forDisplay($report);
+            $this->applyDrafts($shown, $this->drafts($request));
+            $config = $shown->blocks->findOrFail($source->id)->config;
             $refused = $this->backwardsDates($module, $config, ReportContext::fromReport($report));
             if ($refused !== null) {
                 return $refused;
@@ -295,15 +310,18 @@ class AgreementReportBuilderController extends Controller
             return $this->invalid($request, 'type', $copy);
         }
 
-        return $this->respond($request, ['block_id' => $copy->id] + $this->fragments($this->withDrafts($request, $report)), 'Section duplicated');
+        return $this->respond($request, ['block_id' => $copy->id] + $this->fragments($request, $report, ['list']), 'Section duplicated');
     }
 
-    public function editBlock(Agreement $agreement, Report $report, ReportBlock $block): JsonResponse
+    public function editBlock(Request $request, Agreement $agreement, Report $report, string $block): JsonResponse
     {
         $this->scopedReport($agreement, $report);
         $this->authorize('update', $report);
 
-        return response()->json($this->editorPayload($agreement, $report, $block));
+        $setup = ReportSetup::decode($report, $request->input('setup')) ?? ReportSetup::fromReport($report);
+        $shown = $setup->forDisplay($report);
+
+        return response()->json($this->editorPayload($agreement, $shown, $shown->blocks->findOrFail($block)));
     }
 
     public function updateBlock(Request $request, Agreement $agreement, Report $report, ReportBlock $block): JsonResponse|RedirectResponse
@@ -319,7 +337,8 @@ class AgreementReportBuilderController extends Controller
             'config.array' => 'Enter the section settings.',
         ]);
 
-        if (! $this->modules->has($block->type)) {
+        $setup = ReportSetup::decode($report, $request->input('setup'));
+        if (! $this->modules->has($block->type) || $setup?->contains($block->id) === false) {
             abort(404);
         }
 
@@ -335,7 +354,7 @@ class AgreementReportBuilderController extends Controller
             }
 
             // Read under the lock: the report's own dates may have just changed.
-            $context = ReportContext::fromReport($report->refresh());
+            $context = ReportContext::fromReport($report);
             $config = $this->postedConfig($block->refresh(), $validated['config'], $context);
             $refused = $this->backwardsDates($this->modules->get($block->type), $config, $context);
             if ($refused !== null) {
@@ -356,23 +375,11 @@ class AgreementReportBuilderController extends Controller
             return $this->conflict($request, 'This section was changed in another tab or by someone else.');
         }
 
-        $resolved = $this->renderer->resolveBlocks($this->withDrafts($request, $report));
-        $editor = $this->editorPayload($agreement, $report, $block, $resolved);
-        $fragments = $this->fragments($report, $resolved);
+        $fragments = $this->fragments($request, $report, [$block->id], $block->id);
+        $editor = $fragments['editor'];
+        unset($fragments['editor']);
 
-        return $this->respond($request, [
-            'block_id' => $editor['block_id'],
-            'version' => $editor['version'],
-            'label' => $editor['label'],
-            'subtitle' => $editor['subtitle'],
-            'index' => $editor['index'],
-            'total' => $editor['total'],
-            'prev_block_id' => $editor['prev_block_id'],
-            'next_block_id' => $editor['next_block_id'],
-            'nav_items' => $editor['nav_items'],
-            'update_url' => $editor['update_url'],
-            'editor_html' => $editor['editor_html'],
-        ] + $fragments, 'Section saved');
+        return $this->respond($request, $editor + $fragments, 'Section saved');
     }
 
     public function reorderBlocks(Request $request, Agreement $agreement, Report $report): JsonResponse|RedirectResponse
@@ -390,9 +397,9 @@ class AgreementReportBuilderController extends Controller
         /** @var list<string> $incoming */
         $incoming = array_values($validated['block_ids']);
 
-        $matches = DB::transaction(function () use ($report, $incoming): bool {
-            $this->lockReport($report);
-            $existingSorted = $report->blocks()->pluck('id')->all();
+        $matches = DB::transaction(function () use ($request, $report, $incoming): bool {
+            $this->lockList($request, $report);
+            $existingSorted = $report->blocks->modelKeys();
             $incomingSorted = $incoming;
             sort($existingSorted);
             sort($incomingSorted);
@@ -413,23 +420,23 @@ class AgreementReportBuilderController extends Controller
             return $this->invalid($request, 'block_ids', 'The section order does not match this report.');
         }
 
-        return $this->respond($request, $this->fragments($this->withDrafts($request, $report)), 'Sections reordered');
+        return $this->respond($request, $this->fragments($request, $report, ['list']), 'Sections reordered');
     }
 
-    public function destroyBlock(Request $request, Agreement $agreement, Report $report, ReportBlock $block): JsonResponse|RedirectResponse
+    public function destroyBlock(Request $request, Agreement $agreement, Report $report, string $block): JsonResponse|RedirectResponse
     {
         $this->scopedReport($agreement, $report);
         $this->authorize('update', $report);
 
-        DB::transaction(function () use ($report, $block): void {
-            $this->lockReport($report);
-            $block->refresh();
-            $block->delete();
-            $report->blocks()->where('position', '>', $block->position)->decrement('position');
+        DB::transaction(function () use ($request, $report, $block): void {
+            $this->lockList($request, $report);
+            $target = $report->blocks->findOrFail($block);
+            $target->delete();
+            $report->blocks()->where('position', '>', $target->position)->decrement('position');
             $this->touchReport($report);
         });
 
-        return $this->respond($request, $this->fragments($this->withDrafts($request, $report)), 'Section removed');
+        return $this->respond($request, $this->fragments($request, $report, ['list']), 'Section removed');
     }
 
     public function duplicate(Agreement $agreement, Report $report): RedirectResponse
@@ -451,8 +458,9 @@ class AgreementReportBuilderController extends Controller
 
         $report->delete();
 
+        // 303, so a script that follows the redirect opens the agreement instead of repeating the DELETE on it.
         return redirect()
-            ->to(route('agreements.show', $agreement).'#reporting')
+            ->to(route('agreements.show', $agreement).'#reporting', 303)
             ->with('success', 'Draft deleted');
     }
 
@@ -574,7 +582,26 @@ class AgreementReportBuilderController extends Controller
      */
     private function lockReport(Report $report): int
     {
-        return (int) Report::query()->whereKey($report->getKey())->lockForUpdate()->value('version');
+        $locked = Report::query()->whereKey($report->getKey())->lockForUpdate()->firstOrFail();
+        $report->setRawAttributes($locked->getAttributes(), true);
+
+        return $report->version;
+    }
+
+    private function lockList(Request $request, Report $report): ReportSetup
+    {
+        $this->lockReport($report);
+        $saved = ReportSetup::fromReport($report->load('blocks'));
+        $setup = ReportSetup::decode($report, $request->input('setup')) ?? $saved;
+        if (! $setup->sameList($saved)) {
+            abort(response()->json([
+                'message' => 'The section list changed. Refresh it first.',
+                'conflict' => true,
+                'list' => true,
+            ], 409));
+        }
+
+        return $setup;
     }
 
     /**
@@ -608,58 +635,165 @@ class AgreementReportBuilderController extends Controller
         return $issue === null ? null : $issue->title.'.';
     }
 
-    /**
-     * Reloads the sections and lays the author's unsaved edits over them in memory, so every redraw keeps showing them.
-     * `drafts` is JSON: each section's id and its form as a query string.
-     */
-    private function withDrafts(Request $request, Report $report): Report
+    /** @return array<array-key, string> Section ids and their forms as query strings. */
+    private function drafts(Request $request): array
     {
-        $report->load('blocks');
         $json = $request->input('drafts');
         $drafts = is_string($json) ? json_decode($json, true) : null;
-        if (! is_array($drafts)) {
-            return $report;
-        }
+
+        return is_array($drafts) ? array_filter($drafts, is_string(...)) : [];
+    }
+
+    /**
+     * @param  array<array-key, string>  $drafts
+     * @return array<string, ReportBlock> Originals for fingerprints, only where a draft was applied.
+     */
+    private function applyDrafts(Report $report, array $drafts): array
+    {
+        $originals = [];
 
         $context = ReportContext::fromReport($report);
         foreach ($report->blocks as $block) {
             $draft = $drafts[$block->id] ?? null;
-            if (! is_string($draft) || ! $this->modules->has($block->type)) {
+            if ($draft === null || ! $this->modules->has($block->type)) {
                 continue;
             }
 
             parse_str($draft, $fields);
             $config = $fields['config'] ?? null;
+            $originals[$block->id] = clone $block;
             $block->config = $this->postedConfig($block, is_array($config) ? $config : [], $context);
         }
 
-        return $report;
+        return $originals;
     }
 
     private function touchReport(Report $report): void
     {
         $report->updated_by_user_id = $this->actor()->id;
         $report->touch();
+        // Capture our own write before another editor can change the same section or list.
+        $report->load('blocks');
     }
 
     /**
-     * @param  list<ResolvedBlock>|null  $resolved
-     * @return array{outline_html: string, canvas_html: string, export_html: string, activity_label: string}
+     * @param  list<string>  $take
+     * @return array<string, mixed>
      */
-    private function fragments(Report $report, ?array $resolved = null): array
+    private function fragments(Request $request, Report $report, array $take = [], ?string $activeId = null, ?string $known = null): array
     {
-        $blocks = $resolved ?? $this->renderer->resolveBlocks($report);
+        $log = (int) ActivityActionLog::query()->max('id');
+        $saved = ReportSetup::fromReport($report);
+        $viewer = ReportSetup::decode($report, $request->input('setup')) ?? $saved;
+        $setup = $viewer->taking($saved, $take);
+        $shown = $setup->forDisplay($report);
+        $drafts = $this->drafts($request);
+        $originals = $this->applyDrafts($shown, $drafts);
+        $blocks = $this->renderer->resolveBlocks($shown);
 
-        return [
+        $latest = $blocks;
+        if ($shown->revision() !== $report->revision() || $setup->settings !== $saved->settings) {
+            $export = $saved->forDisplay($report);
+            $outdated = array_flip($setup->outdated($saved));
+            $this->applyDrafts($export, array_diff_key($drafts, $outdated));
+            // Settings such as the period change every section. Otherwise only the outdated and added ones differ.
+            $known = $setup->settings === $saved->settings ? array_diff_key(array_column($blocks, null, 'id'), $outdated) : [];
+            $latest = $this->renderer->resolveBlocks($export, known: $known);
+        }
+
+        $live = $this->live($setup, $saved, $shown, $blocks, $report, $latest, $originals, $log);
+        if ($known === $live['stamp']) {
+            return ['unchanged' => true, 'stamp' => $known, 'log' => $log];
+        }
+
+        $active = $activeId === null ? null : $shown->blocks->find($activeId);
+        $agreement = ReportContext::fromReport($shown)->agreement();
+
+        $fragments = $live + [
+            'setup' => $setup->encode(),
+            'changes' => $this->changes($agreement, $request->integer('log', $log), $log),
             'activity_label' => $report->activityLabel(),
-            'outline_html' => view('reports.partials.outline', ['blocks' => $blocks])->render(),
-            'export_html' => view('reports.partials.export-check', ['report' => $report, 'blocks' => $blocks])->render(),
             'canvas_html' => view('reports.partials.canvas', [
-                'report' => $report,
+                'report' => $shown,
                 'blocks' => $blocks,
-                'modules' => $blocks === [] ? $this->modules->forReportable(ReportContext::fromReport($report)->reportable) : [],
+                'modules' => $blocks === [] ? $this->modules->forReportable($agreement) : [],
             ])->render(),
         ];
+        if ($active !== null || $request->routeIs('agreements.report-builder.preview')) {
+            $fragments['editor'] = $active === null ? null : $this->editorPayload($agreement, $shown, $active, $blocks);
+        }
+
+        return $fragments;
+    }
+
+    /**
+     * @param  list<ResolvedBlock>  $blocks
+     * @param  list<ResolvedBlock>  $latest
+     * @param  array<string, ReportBlock>  $originals
+     * @return array<string, mixed>
+     */
+    private function live(ReportSetup $setup, ReportSetup $saved, Report $shown, array $blocks, Report $report, array $latest, array $originals, int $log): array
+    {
+        $fingerprints = [];
+        $canvas = [];
+        foreach ($blocks as $block) {
+            $id = $block['id'];
+            $print = $this->fingerprint($shown, $block);
+            $canvas[] = [$id, $print, $block['orientation'], $block['share_page']];
+            $original = isset($originals[$id]) ? $this->renderer->resolveBlock($shown, $originals[$id]) : null;
+            $fingerprints[$id] = $original === null ? $print : $this->fingerprint($shown, $original);
+        }
+
+        $data = [
+            'outline_html' => view('reports.partials.outline', ['blocks' => $blocks])->render(),
+            'export_html' => view('reports.partials.export-check', ['report' => $report, 'blocks' => $latest])->render(),
+            'settings' => $setup->settings,
+            'waiting' => $setup->waiting($saved, $blocks, $latest),
+            'fingerprints' => (object) $fingerprints,
+        ];
+
+        // The printed sections plus layout, settings and outline cover the canvas without rendering it again on a poll.
+        return $data + ['log' => $log, 'stamp' => hash('sha256', json_encode([$data, $canvas], JSON_THROW_ON_ERROR))];
+    }
+
+    /** @param  ResolvedBlock  $block */
+    private function fingerprint(Report $report, array $block): string
+    {
+        $views = app(ViewFactory::class);
+        $printView = $block['module']->printView();
+        abort_unless($views->exists($printView), 404);
+
+        $html = $views->make($printView, ['block' => $block, 'report' => $report])->render();
+        foreach ($block['issues'] as $issue) {
+            if ($issue->replacesPage) {
+                $html .= "\n".$issue->title."\n".$issue->detail;
+            }
+        }
+
+        return hash('sha256', $html);
+    }
+
+    /** @return list<string> */
+    private function changes(Agreement $agreement, int $since, int $log): array
+    {
+        if ($since >= $log) {
+            return [];
+        }
+
+        $activities = Activity::query()
+            ->whereHas('agreements', fn (Builder $query) => $query->whereKey($agreement->id))
+            ->whereIn('id', ActivityActionLog::query()->select('activity_id')->whereBetween('id', [$since + 1, $log]))
+            ->with(['activityType', 'subActivity'])
+            ->orderBy('id')
+            ->get();
+
+        $changes = [];
+        foreach ($activities as $activity) {
+            $date = $activity->engagement_date;
+            $changes[] = $activity->classificationLabel().', '.$date->format($date->isCurrentYear() ? 'M j' : 'M j, Y').' was updated';
+        }
+
+        return $changes;
     }
 
     /**

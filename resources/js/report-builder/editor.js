@@ -3,12 +3,13 @@ import { syncVerticalEdges } from '../table-scroll.js';
 import { disposeTooltips, initTooltips } from '../tooltips.js';
 import { bindScrollRegion, cancelJump, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
 import { highlight, outlineIds, outlineItems, sectionName } from './outline.js';
-import { captureDraft, draftIds, draftNotSaved, draftSaved, draftSent, draftsJson, dropDraft, getDraft, setSaving, trackSection } from './drafts.js';
+import { applyMerge, captureDraft, draftIds, draftNotSaved, draftSaved, draftSent, draftsJson, dropDraft, getDraft, mergeDraft, setSaving, trackSection } from './drafts.js';
 import { syncExportCheck } from './export-check.js';
 import { syncIssues } from './issues.js';
-import { refreshPreview, sendChange } from './preview.js';
+import { loadEditor, loadPreview, refreshPreview, sendChange } from './preview.js';
 import { announce, blockUrl, editorUrl, request, toast } from './request.js';
 import { state } from './state.js';
+import { outdated, removed } from './viewed.js';
 
 function syncChecklist(list, changed) {
     const all = list.querySelector('[data-checklist-all]');
@@ -34,7 +35,7 @@ function syncChecklist(list, changed) {
     }
     list.querySelector('[data-checklist-count]').textContent = `${count} of ${shown.length}`;
     list.querySelectorAll('[data-checklist-toggle]').forEach((toggle) => {
-        const group = document.getElementById(toggle.getAttribute('aria-controls'));
+        const group = list.querySelector(`#${CSS.escape(toggle.getAttribute('aria-controls'))}`);
         const rows = shown.filter((option) => group.contains(option));
         toggle.querySelector('[data-checklist-tally]').textContent = `${rows.filter((row) => row.checked).length} of ${rows.length}`;
     });
@@ -44,7 +45,7 @@ function syncChecklist(list, changed) {
 function showChecklistGroups(list) {
     const level = Number(list.parentElement.querySelector('[data-checklist-detail] input:checked').value);
     list.querySelectorAll('[data-checklist-toggle]').forEach((toggle) => {
-        const group = document.getElementById(toggle.getAttribute('aria-controls'));
+        const group = list.querySelector(`#${CSS.escape(toggle.getAttribute('aria-controls'))}`);
         group.disabled = Number(group.dataset.level) > level;
         group.hidden = group.disabled || toggle.getAttribute('aria-expanded') === 'false';
         toggle.hidden = group.disabled;
@@ -132,6 +133,15 @@ export function initEditor() {
         });
     }
 
+    function prepareFields(form, picks) {
+        form.querySelectorAll('[data-people-source]').forEach(syncPeoplePicker);
+        form.querySelectorAll('[data-checklist-all]').forEach((all) => {
+            const list = all.closest('[data-checklist]');
+            initChecklistLevel(list, picks);
+            syncChecklist(list);
+        });
+    }
+
     function mountEditor(html, keepPicks = false) {
         if (!(state.editorForm instanceof HTMLFormElement)) {
             return;
@@ -148,16 +158,7 @@ export function initEditor() {
                 group.open = false;
             }
         });
-        state.editorForm.querySelectorAll('[data-people-source]').forEach((select) => {
-            if (select instanceof HTMLSelectElement) {
-                syncPeoplePicker(select);
-            }
-        });
-        state.editorForm.querySelectorAll('[data-checklist-all]').forEach((all) => {
-            const list = all.closest('[data-checklist]');
-            initChecklistLevel(list, picks);
-            syncChecklist(list);
-        });
+        prepareFields(state.editorForm, picks);
         state.editorForm.querySelectorAll('.report-scroll').forEach(bindScrollRegion);
         state.editorForm.querySelectorAll('[data-default-group]').forEach((group) => syncDefaults(group));
         syncPeriodDisplay();
@@ -255,6 +256,9 @@ export function initEditor() {
 
     // Typing waits for a pause before the pages redraw; a click redraws them at once.
     function noteEdit(wait) {
+        if (wait) {
+            state.typingUntil = Date.now() + 400;
+        }
         if (!captureDraft()) {
             return;
         }
@@ -264,27 +268,31 @@ export function initEditor() {
 
     // Saves these sections one by one. One that someone else changed or removed is skipped and named at the end.
     async function saveSections(ids) {
-        if (savingSections || ids.length === 0) {
+        if (savingSections || state.refreshing || ids.length === 0) {
             return;
         }
 
         savingSections = true;
-        setSaving(true);
         // Save turns off once everything is saved; without this the keyboard focus would be lost with it.
         if (document.activeElement?.matches('[data-save-section], [data-save-all]')) {
             (state.currentBlockId ? state.blockDrawer.querySelector('.form-drawer-panel') : state.canvasRoot).focus({ preventScroll: true });
         }
+        setSaving(true);
         const refuse = (id, reason) => {
             const message = `${sectionName(id)} wasn't saved. ${reason}`;
             toast(message, 'danger');
-            announce(message);
         };
         const stale = [];
+        let conflict = false;
         let saved = 0;
         for (const id of ids) {
             const draft = getDraft(id);
             // Undone or removed while an earlier section was saving.
             if (!draft) {
+                continue;
+            }
+            if (outdated(id)) {
+                stale.push({ id, removed: removed(id) });
                 continue;
             }
             // A value the field can't hold, like the year 202: the browser points at it.
@@ -307,7 +315,12 @@ export function initEditor() {
                 break;
             }
             if (payload.stale) {
-                stale.push({ id, name: sectionName(id), removed: payload.stale === 'removed' });
+                conflict = true;
+                if (payload.stale === 'removed') {
+                    stale.push({ id, removed: true });
+                } else {
+                    state.olderDrafts.add(id);
+                }
             } else {
                 refuse(id, payload.invalid);
             }
@@ -318,37 +331,14 @@ export function initEditor() {
         if (saved > 0) {
             announce(saved === 1 ? 'Section saved' : `${saved} sections saved`);
         }
-        if (stale.length > 0) {
-            await resolveStale(stale);
+        if (conflict) {
+            await loadPreview();
         }
-    }
-
-    // Only the sections someone else touched are reloaded; every other unsaved section keeps its edits.
-    async function resolveStale(stale) {
-        const one = stale.length === 1;
-        const refresh = await window.appConfirm({
-            title: one ? 'This section was changed elsewhere' : 'These sections were changed elsewhere',
-            message: `Another tab or person saved ${one ? 'it' : 'them'} first. Refreshing loads the latest version and discards your unsaved changes to ${one ? 'it' : 'them'}.`,
-            details: stale.map(({ name, removed }) => (removed ? `${name} (removed)` : name)),
-            action: one ? 'Refresh this section' : 'Refresh these sections',
-            cancelLabel: 'Keep editing',
-            icon: 'bi-arrow-clockwise',
-            tone: 'warning',
-        });
-        if (!refresh) {
-            return;
-        }
-        const open = stale.find(({ id, removed }) => id === state.currentBlockId && !removed);
-        stale.filter((section) => section !== open).forEach(({ id }) => {
-            dropDraft(id);
-            if (id === state.currentBlockId) {
-                closeEditor();
-            }
-        });
-        if (open) {
-            await restoreSaved(open.id);
-        } else {
-            void refreshPreview();
+        if (stale.length) {
+            const reasons = stale.map(({ id, removed }) => removed
+                ? `${sectionName(id)} was removed. Refresh the section list.`
+                : `${sectionName(id)} is outdated. Refresh before saving.`);
+            toast(reasons.join(' '), 'info');
         }
     }
 
@@ -357,7 +347,7 @@ export function initEditor() {
     async function restoreSaved(id) {
         savingSections = true;
         state.shell.inert = true;
-        const payload = await request(editorUrl(id), 'GET', null, { failure: 'The saved section could not be loaded.' });
+        const payload = await loadEditor(editorUrl(id), 'The saved section could not be loaded.');
         state.shell.inert = false;
         savingSections = false;
         // Escape may have closed the editor.
@@ -394,8 +384,8 @@ export function initEditor() {
     async function loadSection(id, sequence) {
         const failure = 'That section could not be loaded.';
         const payload = getDraft(id)
-            ? (await request(state.shell.dataset.previewUrl, 'POST', new URLSearchParams({ drafts: draftsJson(), active_block_id: id }), { failure }))?.editor
-            : await request(editorUrl(id), 'GET', null, { failure });
+            ? (await loadPreview(new URLSearchParams({ active_block_id: id }), { failure }))?.editor
+            : await loadEditor(editorUrl(id), failure);
         if (openWasReplaced(sequence) || !payload) {
             return false;
         }
@@ -413,6 +403,88 @@ export function initEditor() {
         syncIssues();
         // The list already shows the names of sections with unsaved edits; this response may not.
         syncNavFromOutline();
+    }
+
+    // Stage the new baseline off screen. A failed second preview must leave both the old form and its draft intact.
+    function mergeSection(id) {
+        return {
+            id,
+            async redraw(payload) {
+                // Removed before this refresh: nothing newer to load. Keep the edits on screen and show that it's gone.
+                if (payload.waiting.list?.removed.some((section) => section.id === id)) {
+                    void loadPreview();
+                    return null;
+                }
+                const form = document.createElement('form');
+                form.innerHTML = payload.editor.editor_html;
+                prepareFields(form, new Map());
+                const merged = mergeDraft(id, form, payload.editor.version);
+                const body = new URLSearchParams({
+                    setup: payload.setup,
+                    active_block_id: id,
+                    drafts: draftsJson(id, merged.draft),
+                });
+                const result = merged.draft
+                    ? await request(state.shell.dataset.previewUrl, 'POST', body, { failure: 'The section could not be refreshed.' })
+                    : payload;
+                if (!result?.editor) {
+                    return null;
+                }
+                applyMerge(id, merged);
+
+                return result;
+            },
+        };
+    }
+
+    async function refresh(parts, id = null, confirmed = []) {
+        if (state.refreshing || savingSections) {
+            return false;
+        }
+        const merge = id && getDraft(id) ? mergeSection(id) : null;
+        const active = merge ? id : state.currentBlockId;
+        const body = new URLSearchParams();
+        parts.forEach((part) => body.append('refresh[]', part));
+        if (active) {
+            body.set('active_block_id', active);
+        }
+
+        const focused = document.activeElement;
+        state.refreshing = true;
+        state.openSequence += 1;
+        clearTimeout(previewTimer);
+        state.shell.inert = true;
+        try {
+            const payload = await loadPreview(body, {
+                merge, confirmed, refreshed: id ?? (parts.includes('settings') ? 'settings' : 'list'), exporting: parts.includes('all'),
+            });
+            if (!payload) {
+                return false;
+            }
+            if (active && !outlineIds().includes(active)) {
+                closeEditor();
+            } else if (payload.editor && (merge || active === id || parts.includes('settings') || parts.includes('all'))) {
+                showSection(active, payload.editor);
+                if (merge) {
+                    if (!state.blockDrawer.classList.contains('is-open')) {
+                        slidePaper(() => state.blockDrawer.classList.add('is-open'));
+                    }
+                    highlight(active);
+                    state.editorForm.parentElement.scrollTop = 0;
+                }
+            }
+            if (!parts.includes('all')) {
+                announce(merge && state.merged.has(id) ? `Refreshed, with your edits on top. ${state.blockDrawer.querySelector('[data-merge-notice] small').textContent}`.trim()
+                    : id ? 'Section refreshed' : 'Report refreshed');
+            }
+            return true;
+        } finally {
+            state.shell.inert = false;
+            state.refreshing = false;
+            const panel = state.blockDrawer.querySelector('.form-drawer-panel');
+            const fallback = state.currentBlockId ? panel : state.canvasRoot;
+            (focused?.isConnected && focused.getClientRects().length ? focused : fallback).focus({ preventScroll: true });
+        }
     }
 
     function openWasReplaced(sequence) {
@@ -940,10 +1012,19 @@ export function initEditor() {
         const restoreKey = `report-builder:${window.location.pathname}`;
         window.addEventListener('pagehide', () => {
             const open = state.blockDrawer?.classList.contains('is-open') ? state.currentBlockId : null;
-            sessionStorage.setItem(restoreKey, JSON.stringify({ open, view: state.inViewId }));
+            try {
+                sessionStorage.setItem(restoreKey, JSON.stringify({ open, view: state.inViewId }));
+            } catch {
+                // Restoring the scroll position is optional.
+            }
         });
-        const restore = JSON.parse(sessionStorage.getItem(restoreKey) ?? 'null');
-        sessionStorage.removeItem(restoreKey);
+        let restore;
+        try {
+            restore = JSON.parse(sessionStorage.getItem(restoreKey));
+            sessionStorage.removeItem(restoreKey);
+        } catch {
+            return;
+        }
         if (restore && !state.settingsModal.hasAttribute('data-open-on-load')) {
             if (outlineIds().includes(restore.open)) {
                 openBlock(restore.open);
@@ -955,5 +1036,5 @@ export function initEditor() {
         }
     }
 
-    return { openBlock, showField, saveAll: () => saveSections(draftIds()), closeEditor, handleDrawerClick, openSettings, handleNavigationClick, syncNavFromOutline, restoreSection };
+    return { refresh, openBlock, showField, saveAll: () => saveSections(draftIds()), closeEditor, handleDrawerClick, openSettings, handleNavigationClick, syncNavFromOutline, restoreSection };
 }

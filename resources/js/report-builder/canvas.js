@@ -1,6 +1,7 @@
 import { syncVerticalEdges } from '../table-scroll.js';
 import { syncUnsaved } from './drafts.js';
 import { state } from './state.js';
+import { syncMarks } from './viewed.js';
 
 const geometry = readPageGeometry();
 const pageSafetyMm = 2;
@@ -12,7 +13,7 @@ let records = [];
 const motion = state.shell && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 const paperGutter = 24;
 // Section labels sit in a left gutter (matches .has-side-labels padding) unless the canvas is phone-narrow.
-const labelGutter = 120;
+const labelGutter = 144;
 const labelGutterMinWidth = 480;
 const desktop = window.matchMedia('(min-width: 992px)');
 const narrowDesktop = window.matchMedia('(min-width: 992px) and (width < 1400px)');
@@ -790,7 +791,16 @@ function holdScroll(change) {
     });
     const anchor = visible.find((block) => block.dataset.canvasBlock === state.currentBlockId) ?? visible[0];
     const before = anchor?.getBoundingClientRect().top;
+    const focused = document.activeElement;
+    const label = focused?.closest('[data-paper-label]');
+    const id = label?.dataset.labelFor ?? label?.closest('[data-canvas-block]')?.dataset.canvasBlock;
     change();
+    if (id && !focused.isConnected) {
+        const next = sharedLabel(id) ?? root.querySelector(`[data-canvas-block="${CSS.escape(id)}"] [data-paper-label]`);
+        const index = [...label.querySelectorAll('button')].indexOf(focused);
+        const button = next?.querySelectorAll('button')[index];
+        (button?.getClientRects().length ? button : next?.querySelector('button') ?? root).focus({ preventScroll: true });
+    }
     const after = anchor && root.querySelector(`[data-canvas-block="${CSS.escape(anchor.dataset.canvasBlock)}"]`);
     const shift = after ? after.getBoundingClientRect().top - before : 0;
     // Even an unchanged scrollTop cancels a smooth scroll in progress.
@@ -805,6 +815,7 @@ function finishCanvas() {
     writePageBreaks(Object.fromEntries(records.map((record) => [record.id, record.result])));
     // Before the labels are placed: an "Unsaved" mark changes a label's height.
     syncUnsaved();
+    syncMarks();
     placeSharedLabels();
     restoreActiveBlock();
 }
@@ -1505,6 +1516,7 @@ export function initCanvas() {
         state.outlineRoot,
         ...state.shell.querySelectorAll('[data-add-menu]'),
         state.blockDrawer?.querySelector('.form-drawer-body'),
+        state.blockDrawer?.querySelector('[data-merge-theirs] .report-scroll'),
     ].filter(Boolean).forEach(bindScrollRegion);
     state.canvasRoot?.addEventListener('scrollend', finishJump);
     // A manual scroll during an outline jump hands the spy back to what is actually visible.

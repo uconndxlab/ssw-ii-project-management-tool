@@ -16,6 +16,18 @@
     </div>
 </div>
 
+<section class="report-check-group report-check-group--live" data-check-waiting hidden>
+    <h3 class="report-check-title"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>The PDF will differ from your pages<span></span></h3>
+</section>
+
+<section class="report-check-group report-check-group--live" data-check-updates hidden>
+    <h3 class="report-check-title">
+        <i class="bi bi-bell-fill" aria-hidden="true"></i>Updated, not viewed yet
+        <button type="button" class="btn btn-link btn-sm" data-mark-all>Mark all as viewed</button>
+        <span></span>
+    </h3>
+</section>
+
 <section class="report-check-group report-check-group--fix" data-check-fixes hidden>
     <h3 class="report-check-title"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>Fix before exporting<span data-check-fix-count></span></h3>
     <div class="report-check-row" data-check-unsaved hidden>

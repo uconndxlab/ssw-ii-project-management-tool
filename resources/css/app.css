@@ -4809,6 +4809,97 @@ a.app-row-link:focus-visible::after {
     color: var(--bs-danger);
 }
 
+.report-issue.is-live,
+.report-issue.is-live > .bi,
+.report-check-group--live > .report-check-title > .bi,
+.report-notice > .bi {
+    color: var(--app-accent);
+}
+
+body:has(.report-builder-shell) .app-toasts {
+    inset: auto auto 1.5rem 1rem;
+}
+
+/* The editor covers the page here, so stay clear of its Save and Discard buttons. */
+@media (max-width: 991.98px) {
+    body:has(#report-block-drawer.is-open) .app-toasts {
+        bottom: 5.5rem;
+    }
+}
+
+.report-notices {
+    margin: -1.25rem -1.25rem 1.25rem;
+}
+
+.report-notice:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    color: var(--app-ink);
+    font-size: 0.8125rem;
+    background: var(--app-accent-subtle);
+    border-bottom: 1px solid var(--app-line);
+}
+
+.report-notice > div {
+    flex: 1;
+}
+
+.report-notice small {
+    display: block;
+    color: var(--app-muted);
+    font-size: inherit;
+}
+
+.report-notice .btn:not(:hover, :active) {
+    background: #fff;
+}
+
+.report-notice:has(.report-notice-theirs:not([hidden])) {
+    align-items: flex-start;
+}
+
+.report-notice-theirs {
+    position: relative;
+    margin-top: 0.5rem;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--app-line);
+    border-radius: 6px;
+}
+
+.report-notice-theirs .report-scroll {
+    max-height: 12rem;
+    padding: 0.5rem 0.75rem;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.report-notice-theirs .report-scroll:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: -2px;
+}
+
+.report-notice-theirs strong {
+    font-weight: 600;
+}
+
+.report-notice-theirs dl {
+    margin: 0;
+}
+
+.report-notice-theirs dt {
+    margin-top: 0.375rem;
+    color: var(--app-muted);
+    font-weight: 500;
+}
+
+.report-notice-theirs dd {
+    display: list-item;
+    margin: 0 0 0 1rem;
+}
+
 .report-export-dialog {
     width: min(36rem, calc(100% - 2rem));
 }
@@ -4854,6 +4945,22 @@ a.app-row-link:focus-visible::after {
 .report-check-title > span {
     margin-left: auto;
     font-weight: 400;
+}
+
+.report-check-group--live > .report-check-title {
+    flex-wrap: wrap;
+    background: var(--app-accent-subtle);
+}
+
+.report-check-title .btn-link {
+    margin-left: auto;
+    padding: 0;
+    font-size: 0.8125rem;
+    text-decoration: none;
+}
+
+.report-check-title .btn-link + span {
+    margin-left: 0.75rem;
 }
 
 .report-check-group--fix > .report-check-title {
@@ -5566,7 +5673,7 @@ a.app-row-link:focus-visible::after {
 
 .report-builder-back:focus-visible,
 .report-builder-checks:focus-visible,
-.report-page-note:focus-visible,
+.report-page-note button:focus-visible,
 .report-builder-icon-btn:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--app-ring);
@@ -5652,50 +5759,74 @@ a.app-row-link:focus-visible::after {
     outline-offset: 4px;
 }
 
-/* A problem with the page, beside it with the section's label. Opens the section where it can be fixed. */
-.report-page-note {
-    max-width: 100%;
+/* The status reads as a label. Only its action takes focus. */
+.report-page-note:not([hidden]) {
+    display: inline-flex;
+    flex: none;
+    align-items: stretch;
     margin-top: 0.25rem;
-    padding: 0.25rem 0.5rem;
-    color: var(--bs-warning-text-emphasis);
+    color: var(--app-ink);
     font-size: 0.75rem;
     font-weight: 500;
-    line-height: 1rem;
-    text-align: left;
-    overflow-wrap: anywhere;
+    line-height: 1.375rem;
+    white-space: nowrap;
     background: #fff;
-    border: 1px solid var(--bs-warning-border-subtle);
+    border: 1px solid var(--app-accent-line);
     border-radius: 6px;
 }
 
-.report-page-note > .bi {
+.report-page-note > span {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+    color: inherit;
+    font: inherit;
+}
+
+.report-page-note > span > .bi {
+    color: var(--app-accent);
+    font-size: 0.6875rem;
+    line-height: 1;
+}
+
+.report-page-note.is-warning {
+    border-color: var(--bs-warning-border-subtle);
+}
+
+.report-page-note.is-warning > span > .bi {
     color: var(--bs-warning);
 }
 
 .report-page-note.is-stop {
-    color: var(--bs-danger-text-emphasis);
     border-color: var(--bs-danger-border-subtle);
 }
 
-.report-page-note.is-stop > .bi {
+.report-page-note.is-stop > span > .bi {
     color: var(--bs-danger);
 }
 
-.report-page-note:hover {
-    background: var(--bs-warning-bg-subtle);
+.report-page-note button {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    padding: 0;
+    color: var(--app-accent);
+    font-size: 0.8125rem;
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--app-line);
+    border-radius: 0 5px 5px 0;
 }
 
-.report-page-note.is-stop:hover {
-    background: var(--bs-danger-bg-subtle);
+.report-page-note button:hover {
+    background: var(--app-accent-subtle);
 }
 
 .report-builder-canvas:not(.has-side-labels) .report-paper-label {
     flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-}
-
-.report-builder-canvas:not(.has-side-labels) .report-page-note {
-    flex-basis: 100%;
+    justify-content: flex-start;
+    gap: 0.25rem 0.5rem;
 }
 
 /* Takes the place of a page that can't print. It is app chrome, so it doesn't zoom with the paper. */
@@ -5757,7 +5888,7 @@ li.report-missing-pick {
 /* Labels sit in a left gutter so nothing reads as printed content; shared labels get their top from JS. */
 .report-builder-canvas.has-side-labels {
     /* Reserve the full label gutter even when the sheet overflows. */
-    padding-left: calc(120px + max(0px, var(--report-center-shift, 0px)));
+    padding-left: calc(144px + max(0px, var(--report-center-shift, 0px)));
 }
 
 .has-side-labels .report-sheet > .report-paper-label {
@@ -5767,14 +5898,14 @@ li.report-missing-pick {
     flex-direction: column;
     align-items: flex-end;
     gap: 0.125rem;
-    width: 6.5rem;
+    width: 8rem;
     margin: 0;
     text-align: right;
 }
 
-/* Phone-narrow canvas: no gutter, and the gap between shared sections is too small for a label. */
+/* Without a gutter, shared labels follow the sheet, outside the printed page. */
 .report-builder-canvas:not(.has-side-labels) .report-paper-label--shared {
-    display: none;
+    margin-top: 0.5rem;
 }
 
 .has-side-labels .report-sheet.is-active > .report-paper-label:not(.report-paper-label--shared) {
@@ -6246,6 +6377,19 @@ li.report-missing-pick {
         flex-shrink: 0;
     }
 
+    body:has(.report-builder-shell) .app-toasts {
+        left: calc(300px + 2rem);
+    }
+
+    body:has(.report-builder-workspace.is-outline-collapsed) .app-toasts {
+        left: 5.5rem;
+    }
+
+    /* A section's menu opens over the messages. The list sits at 3, so its menu can't rise above that by itself. */
+    body:has(.report-builder-rail .dropdown-menu.show) .app-toasts {
+        z-index: 2;
+    }
+
     .report-builder-workspace {
         --report-outline-width: 300px;
         flex: 1 1 auto;
@@ -6332,7 +6476,16 @@ li.report-missing-pick {
         gap: 0.5625rem;
     }
 
-    .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-row, .report-outline-insert) {
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-notice {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-row {
+        display: contents;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-row > :not(.report-outline-marks), .report-outline-insert, .report-notice > :not(.bi)) {
         display: none;
     }
 
@@ -6356,32 +6509,25 @@ li.report-missing-pick {
         content: none;
     }
 
-    /* The row and its marks are hidden here, so one sits beside the tick: the issue, or else the unsaved dot. */
-    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-item:not(:has([data-issue-mark])):has([data-unsaved-mark]:not([hidden]))::after {
-        position: absolute;
-        inset: 50% 0.1875rem auto auto;
-        width: 0.375rem;
-        height: 0.375rem;
-        margin-top: -0.1875rem;
-        background: var(--bs-warning);
-        border: 0;
-        border-radius: 50%;
-        content: '';
-    }
-
-    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-item:has([data-issue-mark])::after {
+    /* Keep only the last visible mark: issue, then live change, then unsaved. */
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-marks {
         position: absolute;
         inset: 50% 0.09375rem auto auto;
-        margin-top: -0.28125rem;
-        color: var(--bs-warning);
-        font: 0.5625rem/1 bootstrap-icons;
-        border: 0;
-        content: "\f33a" / "";
+        transform: translateY(-50%);
     }
 
-    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-item:has([data-issue-mark].is-stop)::after {
-        color: var(--bs-danger);
-        content: "\f336" / "";
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-marks > :has(~ :not([hidden])) {
+        display: none;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-issue {
+        font-size: 0.5625rem;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-unsaved::before {
+        width: 0.375rem;
+        height: 0.375rem;
+        margin-right: 0.09375rem;
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -6490,6 +6636,19 @@ li.report-missing-pick {
     #report-block-drawer.form-drawer--dock .form-drawer-panel {
         transform: none;
         transition: opacity var(--app-duration-fast) var(--app-ease);
+    }
+}
+
+/* At phone width the counts need their own row clear of Save all. */
+@media (max-width: 479.98px) {
+    .report-builder-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+        padding-block: 0.5rem;
+    }
+
+    .report-builder-toolbar-actions {
+        grid-column: 1;
     }
 }
 

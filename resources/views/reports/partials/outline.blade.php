@@ -22,8 +22,11 @@
                     </button>
                     <span class="report-outline-marks" id="{{ $block['id'] }}-marks">
                         <span class="report-unsaved" data-unsaved-mark="{{ $block['id'] }}" title="Unsaved changes" hidden><span class="visually-hidden">Unsaved changes.</span></span>
+                        <span class="report-issue is-live" data-live-mark hidden>
+                            <i class="bi" aria-hidden="true"></i><span class="visually-hidden"></span>
+                        </span>
                         @if ($issues !== [])
-                            <span @class(['report-issue', 'is-stop' => $stops]) data-issue-mark title="{{ implode("\n", array_column($issues, 'title')) }}">
+                            <span @class(['report-issue', 'is-stop' => $stops]) data-issue-mark title="{{ implode("\n", array_map(fn ($issue) => trim($issue['title'].'. '.$issue['detail']), $issues)) }}">
                                 <i class="bi {{ $stops ? 'bi-exclamation-octagon-fill' : 'bi-exclamation-triangle-fill' }}" aria-hidden="true"></i>
                                 <span class="visually-hidden">{{ $stops ? 'Stops the export: ' : 'Warning: ' }}{{ implode('. ', array_column($issues, 'title')) }}.</span>
                             </span>

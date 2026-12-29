@@ -79,6 +79,7 @@ it('refuses report builder routes to a program admin', function (string $method,
     ['POST', 'agreements.report-builder.blocks.store'],
     ['POST', 'agreements.report-builder.blocks.duplicate'],
     ['GET', 'agreements.report-builder.blocks.edit'],
+    ['POST', 'agreements.report-builder.blocks.edit'],
     ['PUT', 'agreements.report-builder.blocks.update'],
     ['POST', 'agreements.report-builder.blocks.reorder'],
     ['DELETE', 'agreements.report-builder.blocks.destroy'],
@@ -807,6 +808,7 @@ it('returns 404 for a section from another report on the same agreement', functi
     expect($block->fresh()->config)->toBe([]);
 })->with([
     ['GET', 'edit'],
+    ['POST', 'edit'],
     ['POST', 'duplicate'],
     ['PUT', 'update'],
     ['DELETE', 'destroy'],
@@ -1043,6 +1045,7 @@ it('duplicates a draft onto a new editable copy', function () {
 it('deletes a draft and returns to the reporting tab', function () {
     $this->actingAs($this->admin)
         ->delete(route('agreements.report-builder.destroy', [$this->agreement, $this->report]))
+        ->assertStatus(303)
         ->assertRedirect(route('agreements.show', $this->agreement).'#reporting')
         ->assertSessionHas('success', 'Draft deleted');
 

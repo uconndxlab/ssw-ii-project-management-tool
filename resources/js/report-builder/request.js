@@ -39,10 +39,16 @@ export function editorUrl(id) {
 // Failures are announced here and return null. With `reportStale`, a section someone else changed or removed
 // comes back as { stale: 'changed' | 'removed' } for the caller to handle. With `reportInvalid`, input the server
 // refused comes back as { invalid: message }.
-export async function request(url, method, body, { reportStale = false, reportInvalid = false, failure = 'The report could not be saved.' } = {}) {
+export async function request(url, method, body, { silent = false, reportStale = false, reportInvalid = false, failure = 'The report could not be saved.' } = {}) {
+    if (!body.has('setup')) {
+        body.set('setup', state.live.setup);
+    }
+    body.set('log', state.live.log);
     const fail = (message) => {
+        if (silent) {
+            return null;
+        }
         toast(message, 'danger');
-        announce(message);
         return null;
     };
     let response;
@@ -60,10 +66,21 @@ export async function request(url, method, body, { reportStale = false, reportIn
         return fail(`${failure} Check your connection and try again.`);
     }
 
-    // Every endpoint answers with JSON, so an unreadable body (e.g. a dropped connection) is a failure.
+    // Every endpoint answers with JSON, so a redirect can only be the login page.
+    if (response.redirected) {
+        return silent ? { failed: 401 } : fail(`${failure} You were signed out. Sign in again to continue.`);
+    }
+    // An unreadable body (e.g. a dropped connection) is a failure.
     const payload = await response.json().catch(() => null);
     if (response.ok && payload !== null) {
         return payload;
+    }
+    if (silent) {
+        return { failed: response.status };
+    }
+    if (response.status === 409 && payload?.list) {
+        toast(payload.message, 'info');
+        return { stale: 'list' };
     }
     if (reportStale && (response.status === 404 || response.status === 409)) {
         return { stale: response.status === 404 ? 'removed' : 'changed' };

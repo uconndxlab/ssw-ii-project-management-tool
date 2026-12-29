@@ -1,8 +1,8 @@
 import { syncVerticalEdges } from '../table-scroll.js';
 import { markInView } from './canvas.js';
 import { dropDraft, setSaving } from './drafts.js';
-import { sendChange } from './preview.js';
-import { announce, blockUrl } from './request.js';
+import { refreshPreview, sendChange } from './preview.js';
+import { announce, blockUrl, toast } from './request.js';
 import { state } from './state.js';
 
 // --app-ease, for the rows the script animates itself.
@@ -198,6 +198,15 @@ export function initOutline({ editor }) {
     window.addEventListener('click', anchorMenu, true);
     window.addEventListener('keydown', anchorMenu, true);
 
+    function listChanged() {
+        if (!state.live.waiting.list) {
+            return false;
+        }
+        toast('The section list changed. Refresh it first.', 'info');
+        state.shell.querySelector('[data-refresh-list]').focus({ preventScroll: true });
+        return true;
+    }
+
     function bindSortable() {
         const list = state.outlineRoot?.querySelector('[data-outline-list]');
         if (!(list instanceof HTMLElement) || !window.Sortable) {
@@ -226,6 +235,11 @@ export function initOutline({ editor }) {
                         state.ignoreRowClick = false;
                     }, 50);
                 }
+                if (state.live.waiting.list) {
+                    state.dragIds.forEach((id) => list.append(outlineItem(id)));
+                    listChanged();
+                    return;
+                }
                 const ids = outlineIds();
                 if (ids.join('\n') === state.dragIds.join('\n')) {
                     return;
@@ -246,7 +260,8 @@ export function initOutline({ editor }) {
                 ? toggle.closest('[data-outline-item]')?.dataset.outlineItem
                 : null;
             // After a keyboard move, focus stays on the moved row.
-            const refocus = state.outlineRoot.contains(document.activeElement) ? document.activeElement.dataset.outlineJump : null;
+            const focus = document.activeElement;
+            const refocus = state.outlineRoot.contains(focus) ? focus.closest('[data-outline-item]')?.dataset.outlineItem : null;
             releaseMenu();
             menuHome.append(menu);
             state.outlineRoot.querySelectorAll('.report-outline-more [data-bs-toggle="dropdown"]').forEach((rowToggle) => {
@@ -259,7 +274,8 @@ export function initOutline({ editor }) {
                 state.outlineRoot.querySelector(`[data-outline-item="${CSS.escape(reopen)}"] .report-outline-insert`)?.focus({ preventScroll: true });
             }
             if (refocus) {
-                state.outlineRoot.querySelector(`[data-outline-jump="${CSS.escape(refocus)}"]`)?.focus({ preventScroll: true });
+                const selector = focus.closest('.report-outline-more') ? '.app-row-actions-toggle' : '[data-outline-jump]';
+                (outlineItem(refocus)?.querySelector(selector) ?? state.shell.querySelector('[data-outline-pin]')).focus({ preventScroll: true });
             }
             state.outlineRoot.scrollTop = top;
             bindSortable();
@@ -281,14 +297,16 @@ export function initOutline({ editor }) {
         const payload = await sendChange(state.shell.dataset.reorderUrl, 'POST', body, { settled });
         setSaving(false);
         if (!payload) {
-            state.reloading = true;
-            window.location.reload();
+            await refreshPreview();
             return;
         }
         announce('Section order saved');
     }
 
     function move(id, direction) {
+        if (listChanged()) {
+            return;
+        }
         const ids = outlineIds();
         const index = ids.indexOf(id || '');
         const swap = index + direction;
@@ -411,6 +429,14 @@ export function initOutline({ editor }) {
 
         if (target.closest('[data-outline-item]') && state.ignoreRowClick) {
             state.ignoreRowClick = false;
+            return;
+        }
+
+        if (target.closest('[data-add-toggle], [data-add-block-type], [data-duplicate-block], [data-remove-block]') && listChanged()) {
+            const toggle = target.closest('[data-add-toggle]');
+            if (toggle) {
+                window.bootstrap.Dropdown.getInstance(toggle)?.hide();
+            }
             return;
         }
 

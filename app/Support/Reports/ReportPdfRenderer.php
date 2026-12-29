@@ -21,15 +21,16 @@ class ReportPdfRenderer
     ) {}
 
     /**
+     * @param  array<string, ResolvedBlock>  $known  Sections already resolved with the same config and settings, by id.
      * @return list<ResolvedBlock>
      */
-    public function resolveBlocks(Report $report, bool $isPdf = false): array
+    public function resolveBlocks(Report $report, bool $isPdf = false, array $known = []): array
     {
         $context = ReportContext::fromReport($report, $isPdf);
         $resolved = [];
 
         foreach ($report->blocks as $block) {
-            $entry = $this->resolveBlockEntry($block, $context);
+            $entry = $known[$block->id] ?? $this->resolveBlockEntry($block, $context);
             if ($entry === null) {
                 continue;
             }

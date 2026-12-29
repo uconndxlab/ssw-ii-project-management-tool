@@ -133,7 +133,7 @@ class ContactListModule extends BaseReportModule
     private function deliverableText(Activity $activity, Agreement $agreement): string
     {
         $labels = [];
-        foreach ($activity->deliverableContributions as $contribution) {
+        foreach ($activity->deliverableContributions->sortBy('id') as $contribution) {
             if ((int) $contribution->agreement_id !== (int) $agreement->id) {
                 continue;
             }
