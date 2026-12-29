@@ -12,6 +12,7 @@ use App\Services\PrivateFileService;
 use App\Support\Reports\AgreementReportListing;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportExportCheck;
 use App\Support\Reports\ReportExportService;
 use App\Support\Reports\ReportIssue;
 use App\Support\Reports\ReportModuleRegistry;
@@ -465,7 +466,8 @@ class AgreementReportBuilderController extends Controller
             return $this->invalid($request, 'blocks', 'Add at least one section before exporting.');
         }
 
-        $blocker = $this->modules->exportBlockers($report)[0] ?? null;
+        $blocks = $this->renderer->resolveBlocks($report, true);
+        $blocker = ReportExportCheck::rows($report, $blocks)['fix'][0]['issue'] ?? null;
         if ($blocker !== null) {
             return $this->invalid($request, 'blocks', $blocker->title.'. '.$blocker->detail);
         }
@@ -484,6 +486,7 @@ class AgreementReportBuilderController extends Controller
                 $report,
                 $this->actor(),
                 $this->decodedPageBreaks($validated['page_breaks'] ?? null),
+                $blocks,
             ));
         } catch (MpdfException|RuntimeException $exception) {
             report($exception);

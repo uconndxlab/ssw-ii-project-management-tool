@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
 
+/**
+ * @phpstan-import-type ResolvedBlock from ReportPdfRenderer
+ */
 class ReportExportService
 {
     public function __construct(
@@ -24,11 +27,12 @@ class ReportExportService
 
     /**
      * @param  array<array-key, mixed>  $pageBreaks
+     * @param  list<ResolvedBlock>|null  $blocks
      */
-    public function export(Report $report, User $actor, array $pageBreaks = []): ReportRequest
+    public function export(Report $report, User $actor, array $pageBreaks = [], ?array $blocks = null): ReportRequest
     {
         $agreement = ReportContext::fromReport($report)->agreement();
-        $binary = $this->pdf->renderPdfBinary($report, $pageBreaks);
+        $binary = $this->pdf->renderPdfBinary($report, $pageBreaks, $blocks);
         $directory = config('reports.storage_directory', 'agreement-reports');
         $path = $this->files->storeContents($binary, is_string($directory) ? $directory : 'agreement-reports', 'pdf');
         $filename = Str::slug($report->title ?: $agreement->name).'-'.now()->format('Y-m-d').'.pdf';

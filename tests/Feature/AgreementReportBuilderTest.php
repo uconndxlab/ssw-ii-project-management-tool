@@ -11,10 +11,13 @@ use App\Models\Report;
 use App\Models\ReportBlock;
 use App\Models\ReportRequest;
 use App\Models\SubActivity;
+use App\Support\Reports\ReportModuleRegistry;
+use App\Support\Reports\ReportPageSplitter;
 use App\Support\Reports\ReportPdfRenderer;
 use Dom\HTMLDocument;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Mockery\MockInterface;
 use Mpdf\MpdfException;
 
 beforeEach(function () {
@@ -1095,9 +1098,9 @@ it('holds the place of a removed deliverable and refuses the export until anothe
 
 it('shows a friendly error when the pdf cannot be created', function () {
     Storage::fake();
-    $this->partialMock(ReportPdfRenderer::class, function (MockInterface $renderer): void {
-        $renderer->shouldReceive('renderPdfBinary')->andThrow(new MpdfException('Unable to render'));
-    });
+    $renderer = Mockery::mock(ReportPdfRenderer::class, [app(ReportModuleRegistry::class), app(ReportPageSplitter::class)])->makePartial();
+    $renderer->shouldReceive('renderPdfBinary')->andThrow(new MpdfException('Unable to render'));
+    $this->instance(ReportPdfRenderer::class, $renderer);
     $countBefore = ReportRequest::query()->count();
 
     $this->actingAs($this->admin)
@@ -1106,6 +1109,25 @@ it('shows a friendly error when the pdf cannot be created', function () {
         ->assertSessionHas('error', "The PDF couldn't be created. Try exporting again.");
 
     expect(ReportRequest::query()->count())->toBe($countBefore);
+});
+
+it('works out each section once for an export', function () {
+    Storage::fake();
+    ReportBlock::factory()->for($this->report)->create(['type' => 'contact_list', 'config' => []]);
+    $activityQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$activityQueries): void {
+        $activityQueries += str_contains($query->sql, 'engagement_date') ? 1 : 0;
+    });
+    app(ReportPdfRenderer::class)->resolveBlocks($this->report->fresh(), true);
+    $once = $activityQueries;
+    $activityQueries = 0;
+
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.export', [$this->agreement, $this->report]))
+        ->assertDownload();
+
+    expect($once)->toBeGreaterThan(0)
+        ->and($activityQueries)->toBe($once);
 });
 
 it('exports a pdf when the preview sends page breaks', function () {

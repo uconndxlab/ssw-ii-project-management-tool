@@ -64,8 +64,9 @@ class ReportPdfRenderer
 
     /**
      * @param  array<array-key, mixed>  $pageBreaks
+     * @param  list<ResolvedBlock>|null  $blocks  Sections already resolved for the PDF, so they aren't worked out twice.
      */
-    public function renderPdfBinary(Report $report, array $pageBreaks = []): string
+    public function renderPdfBinary(Report $report, array $pageBreaks = [], ?array $blocks = null): string
     {
         $tempDir = storage_path('framework/cache/mpdf');
         File::ensureDirectoryExists($tempDir);
@@ -88,7 +89,7 @@ class ReportPdfRenderer
             ."\n".view('reports.pdf.shared-styles')->render();
         $mpdf->WriteHTML($css, HTMLParserMode::HEADER_CSS);
 
-        foreach ($this->pages($report, $pageBreaks) as $page) {
+        foreach ($this->pages($report, $pageBreaks, $blocks) as $page) {
             if ($page['new_sheet']) {
                 $mpdf->AddPage($page['orientation']);
                 // A later AddPage() with no orientation falls back to this default.
@@ -109,11 +110,12 @@ class ReportPdfRenderer
 
     /**
      * @param  array<array-key, mixed>  $pageBreaks
+     * @param  list<ResolvedBlock>|null  $blocks
      * @return list<array{html: string, new_sheet: bool, orientation: string, footer: bool}>
      */
-    private function pages(Report $report, array $pageBreaks): array
+    private function pages(Report $report, array $pageBreaks, ?array $blocks = null): array
     {
-        $blocks = $this->resolveBlocks($report, true);
+        $blocks ??= $this->resolveBlocks($report, true);
         $pages = [];
         foreach ($blocks === [] ? [null] : $blocks as $index => $block) {
             array_push($pages, ...$this->blockPages($report, $block, $index === 0, $pageBreaks));
