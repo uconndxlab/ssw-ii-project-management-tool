@@ -7,17 +7,28 @@
                 $label = $block['module']->label();
                 $name = filled($block['subtitle']) && $block['subtitle'] !== $label ? $block['subtitle'] : null;
                 $accessibleName = $name ? $label.', '.$name : $label;
+                $stops = array_any($block['issues'], fn ($issue) => $issue->stops);
+                $issues = array_map(fn ($issue) => ['field' => $issue->field, 'title' => $issue->title, 'detail' => $issue->detail, 'stops' => $issue->stops, 'noted' => $issue->replacesPage || $issue->picks !== []],$block['issues']);
             @endphp
-            <li class="report-outline-item" data-outline-item="{{ $block['id'] }}" data-block-type="{{ $block['type'] }}" data-block-label="{{ $label }}" data-block-subtitle="{{ $name }}">
+            <li class="report-outline-item" data-outline-item="{{ $block['id'] }}" data-block-type="{{ $block['type'] }}" data-block-label="{{ $label }}" data-block-subtitle="{{ $name }}" data-issues="{{ json_encode($issues) }}">
                 <div class="report-outline-row">
                     <span class="report-outline-grip" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
                     <span class="report-outline-index">{{ $loop->iteration }}</span>
-                    <button type="button" class="report-outline-jump" data-outline-jump="{{ $block['id'] }}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">
+                    <button type="button" class="report-outline-jump" data-outline-jump="{{ $block['id'] }}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-describedby="{{ $block['id'] }}-marks">
                         <span class="report-outline-name">{{ $name ?? $label }}</span>
                         @if ($name)
                             <span class="report-outline-type">{{ $label }}</span>
                         @endif
                     </button>
+                    <span class="report-outline-marks" id="{{ $block['id'] }}-marks">
+                        <span class="report-unsaved" data-unsaved-mark="{{ $block['id'] }}" title="Unsaved changes" hidden><span class="visually-hidden">Unsaved changes.</span></span>
+                        @if ($issues !== [])
+                            <span @class(['report-issue', 'is-stop' => $stops]) data-issue-mark title="{{ implode("\n", array_column($issues, 'title')) }}">
+                                <i class="bi {{ $stops ? 'bi-exclamation-octagon-fill' : 'bi-exclamation-triangle-fill' }}" aria-hidden="true"></i>
+                                <span class="visually-hidden">{{ $stops ? 'Stops the export: ' : 'Warning: ' }}{{ implode('. ', array_column($issues, 'title')) }}.</span>
+                            </span>
+                        @endif
+                    </span>
                     <div class="dropend report-outline-more">
                         <button type="button" class="btn btn-sm btn-link app-row-actions-toggle" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Section actions for {{ $accessibleName }}">
                             <i class="bi bi-three-dots" aria-hidden="true"></i>

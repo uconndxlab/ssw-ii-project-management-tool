@@ -119,7 +119,7 @@ it('cross-tabulates provider contacts, cancellations, end dates, and totals', fu
     $html = view($module->printView(), ['block' => ['data' => $data], 'report' => $report])->render();
 
     expect($html)->toContain('Called off', 'Aug 15, 2026', 'No longer coaching', 'Alpha Clinic');
-    $editor = view($module->editorView(), ['block' => ['id' => 'providers', 'module' => $module, 'config' => $config, 'data' => $data]])->render();
+    $editor = view($module->editorView(), ['block' => ['id' => 'providers', 'module' => $module, 'config' => $config, 'data' => $data, 'issues' => []]])->render();
     expect($editor)->toContain('type="date" name="config[organization_end_dates]['.$beta->id.']" value="2026-08-15"')
         ->toContain('2 of 4');
     expect($module->orientation())->toBe('portrait');

@@ -7,10 +7,12 @@ use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\AgreementActivityHistory;
 use App\Models\AgreementDeliverable;
+use App\Models\ContactFamily;
 use App\Models\SubActivity;
 use App\Support\ActivityTypeDuration;
 use App\Support\Reports\MonthAxis;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use App\Support\TextSort;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -74,6 +76,29 @@ class CustomDeliverableModule extends BaseReportModule
     public function allowsMultiple(): bool
     {
         return true;
+    }
+
+    public function pickFields(): array
+    {
+        // One list in the editor holds all three.
+        return [
+            'activity_family_ids' => ['noun' => 'row', 'model' => ContactFamily::class, 'list' => 'activity_type_ids'],
+            'activity_type_ids' => ['noun' => 'row', 'model' => ActivityType::class],
+            'sub_activity_ids' => ['noun' => 'row', 'model' => SubActivity::class, 'list' => 'activity_type_ids'],
+        ];
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        $issues = [
+            ...parent::issues($saved, $config, $data, $context),
+            ...$this->periodIssues($config['window_start'], $config['window_end'], ...$this->reportingWindow([], $context)),
+        ];
+        if ($data['rows'] === [] && ! $this->hasMissingPicks($issues)) {
+            $issues[] = new ReportIssue('activity_type_ids', 'No rows selected', 'Only that message will print.');
+        }
+
+        return $issues;
     }
 
     public function defaultConfig(ReportContext $context): array

@@ -7,7 +7,6 @@
     $reportStart = $report->period_start?->toDateString() ?? '';
     $reportEnd = $report->period_end?->toDateString() ?? '';
     $reportRange = collect([$report->period_start?->format('M j, Y'), $report->period_end?->format('M j, Y')])->filter()->implode(' – ');
-    $periodInvalid = (bool) ($data['period_range_invalid'] ?? false);
     $customPeriod = ($config['period_display'] ?? 'full') === 'custom';
     $nameRows = collect($config['custom_people'])->map(fn (string $name, int $index) => ['row_key' => 'row-'.$index, 'value' => $name])->all();
 @endphp
@@ -26,18 +25,17 @@
                     <option
                         value="{{ $value }}"
                         data-default-heading="{{ $heading }}"
-                        @if (in_array($value, $data['empty_sources'], true)) data-people-warning="No {{ strtolower($heading) }} found for this report. Add names below, or the title page leaves this row off." @endif
                         @selected($config['people_source'] === $value)
                     >{{ $value === 'custom' ? 'Choose people' : ucfirst(strtolower($heading)) }}</option>
                 @endforeach
             </select>
-            <div class="form-text text-warning-emphasis" data-people-warning-text hidden><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><span></span></div>
         </x-form-field>
 
         @include('reports.modules.editor.partials.default-text', ['field' => 'people_heading', 'label' => 'Heading', 'default' => $data['default_people_heading']])
 
         <div data-people-picker @if (! $customPeople) hidden @endif>
             <x-form-field label="People" group :for="$uid.'-people'" name="config.selected_user_ids">
+                @include('reports.modules.editor.partials.missing-picks', ['field' => 'selected_user_ids'])
                 <div @class(['report-check-list', 'report-check-list--scroll' => $data['available_users']->count() > 8])>
                     @forelse ($data['available_users'] as $user)
                         <div class="form-check">
@@ -78,21 +76,18 @@
     </x-report-editor-group>
 
     <x-report-editor-group title="Period" key="period" data-period-editor data-default-group>
-        <div>
+        <div data-field-name="config.period">
             <div class="row g-2">
                 <div class="col-6">
                     <x-form-field label="Start" :for="$uid.'-period-start'" name="config.period_start" class="mb-0">
-                        <input id="{{ $uid }}-period-start" class="form-control @if ($periodInvalid) is-invalid @endif" type="date" name="config[period_start]" value="{{ $config['period_start'] ?: $reportStart }}" data-default-value="{{ $reportStart }}" aria-describedby="{{ $uid }}-period-help" data-period-start>
+                        <input id="{{ $uid }}-period-start" class="form-control" type="date" name="config[period_start]" value="{{ $config['period_start'] ?: $reportStart }}" data-default-value="{{ $reportStart }}" aria-describedby="{{ $uid }}-period-help" data-period-start>
                     </x-form-field>
                 </div>
                 <div class="col-6">
                     <x-form-field label="End" :for="$uid.'-period-end'" name="config.period_end" class="mb-0">
-                        <input id="{{ $uid }}-period-end" class="form-control @if ($periodInvalid) is-invalid @endif" type="date" name="config[period_end]" value="{{ $config['period_end'] ?: $reportEnd }}" data-default-value="{{ $reportEnd }}" aria-describedby="{{ $uid }}-period-help" data-period-end>
+                        <input id="{{ $uid }}-period-end" class="form-control" type="date" name="config[period_end]" value="{{ $config['period_end'] ?: $reportEnd }}" data-default-value="{{ $reportEnd }}" aria-describedby="{{ $uid }}-period-help" data-period-end>
                     </x-form-field>
                 </div>
-            </div>
-            <div id="{{ $uid }}-period-feedback" class="invalid-feedback d-block" data-period-feedback @unless ($periodInvalid) hidden @endunless>
-                End is before start, so the title page uses the report dates.
             </div>
             <div class="form-text" id="{{ $uid }}-period-help">
                 {{ $reportRange !== '' ? 'Report dates: '.$reportRange : 'Report dates not set' }}

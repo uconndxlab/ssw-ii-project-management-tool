@@ -13,6 +13,7 @@ use App\Models\CertificateRequirement;
 use App\Models\CertificationCandidate;
 use App\Services\CertificateProgressService;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -37,6 +38,29 @@ class CertificationProgressModule extends BaseReportModule
     public function icon(): string
     {
         return 'bi-award';
+    }
+
+    public function pickFields(): array
+    {
+        return [
+            'certificate_ids' => ['noun' => 'certificate', 'model' => Certificate::class],
+            'candidate_ids' => ['noun' => 'candidate', 'model' => CertificationCandidate::class],
+        ];
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        $issues = parent::issues($saved, $config, $data, $context);
+        if ($data['candidate_bands'] === [] && ! $this->hasMissingPicks($issues)) {
+            $field = match ([]) {
+                $config['candidate_ids'] => 'candidate_ids',
+                $config['certificate_ids'] => 'certificate_ids',
+                default => '',
+            };
+            $issues[] = new ReportIssue($field, rtrim($data['empty_message'], '.'), 'Only that message will print.');
+        }
+
+        return $issues;
     }
 
     public function defaultConfig(ReportContext $context): array

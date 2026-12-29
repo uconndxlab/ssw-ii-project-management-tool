@@ -1,4 +1,5 @@
 import { syncVerticalEdges } from '../table-scroll.js';
+import { syncUnsaved } from './drafts.js';
 import { state } from './state.js';
 
 const geometry = readPageGeometry();
@@ -439,10 +440,11 @@ function bindOutlinePin() {
     syncOutline();
 }
 
-function placeSharedLabels() {
+export function placeSharedLabels() {
     if (!(state.canvasRoot instanceof HTMLElement)) {
         return;
     }
+    const above = new Map();
 
     state.canvasRoot.querySelectorAll('.report-paper-label--shared').forEach((label) => {
         const region = state.canvasRoot.querySelector(`.report-shared-region[data-canvas-block="${CSS.escape(label.dataset.labelFor || '')}"]`);
@@ -451,7 +453,11 @@ function placeSharedLabels() {
             return;
         }
 
-        label.style.top = `${region.getBoundingClientRect().top - section.getBoundingClientRect().top}px`;
+        // Notes can make a label taller than its section, so the next label starts below it.
+        const previous = above.get(section) ?? section.querySelector(':scope > [data-paper-label]');
+        const top = region.getBoundingClientRect().top - section.getBoundingClientRect().top;
+        label.style.top = `${Math.max(top, previous.offsetTop + previous.offsetHeight + 12)}px`;
+        above.set(section, label);
     });
 }
 
@@ -797,6 +803,8 @@ function finishCanvas() {
     updatePaperZoom();
     numberPages(state.canvasRoot);
     writePageBreaks(Object.fromEntries(records.map((record) => [record.id, record.result])));
+    // Before the labels are placed: an "Unsaved" mark changes a label's height.
+    syncUnsaved();
     placeSharedLabels();
     restoreActiveBlock();
 }
@@ -1397,7 +1405,7 @@ function pickInView() {
     const root = state.canvasRoot.getBoundingClientRect();
     let bestSheet = null;
     let bestArea = 0;
-    state.canvasRoot.querySelectorAll('.report-paper-sheet[data-open-block]').forEach((sheet) => {
+    state.canvasRoot.querySelectorAll('.report-sheet > [data-open-block]').forEach((sheet) => {
         const area = visibleArea(sheet, root);
         if (area > bestArea) {
             bestArea = area;
@@ -1445,7 +1453,7 @@ function bindScrollSpy() {
         return;
     }
 
-    const watched = [...state.canvasRoot.querySelectorAll('.report-paper-sheet[data-open-block], .report-shared-region[data-open-block]')];
+    const watched = [...state.canvasRoot.querySelectorAll('[data-open-block]')];
     state.scrollSpy = new IntersectionObserver(() => {
         pickInView();
     }, {
@@ -1478,10 +1486,6 @@ export function updateCanvas(payload) {
 
     if (state.titleEl && typeof payload.title === 'string') {
         state.titleEl.textContent = payload.title;
-        const exportButton = state.shell.querySelector('[data-export-button]');
-        if (exportButton instanceof HTMLElement) {
-            exportButton.dataset.confirmRecord = payload.title;
-        }
     }
 
     if (state.canvasRoot && typeof payload.canvas_html === 'string') {

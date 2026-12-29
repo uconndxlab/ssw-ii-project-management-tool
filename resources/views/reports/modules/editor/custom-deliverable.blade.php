@@ -61,7 +61,7 @@
     </x-report-editor-group>
 
     <x-report-editor-group title="Period" key="period" data-default-group>
-        <div>
+        <div data-field-name="config.period">
             <div class="row g-2">
                 <div class="col-6">
                     <x-form-field label="Start" :for="$uid.'-start'" name="config.window_start" class="mb-0">

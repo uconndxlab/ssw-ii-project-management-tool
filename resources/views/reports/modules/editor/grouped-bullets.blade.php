@@ -15,7 +15,7 @@
     <x-report-editor-group title="Content" key="content">
         @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
 
-        <div>
+        <div data-groups-field data-field-name="config.groups">
             <div class="form-label" id="{{ $uid }}-groups-label">{{ $nounLabel }} by program</div>
             <div class="report-bullet-groups" data-groups data-next-index="{{ count($groups) }}" role="group" aria-labelledby="{{ $uid }}-groups-label">
                 @foreach ($groups as $index => $group)

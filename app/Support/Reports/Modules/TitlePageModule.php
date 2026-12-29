@@ -9,6 +9,7 @@ use App\Models\Agreement;
 use App\Models\Program;
 use App\Models\User;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -49,6 +50,30 @@ class TitlePageModule extends BaseReportModule
         return 'bi-file-earmark-richtext';
     }
 
+    public function pickFields(): array
+    {
+        return ['selected_user_ids' => ['noun' => 'person', 'model' => User::class]];
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        $custom = $config['people_source'] === 'custom';
+        // Chosen people only print with "Choose people", and the dates only without custom text.
+        $issues = $custom ? parent::issues($saved, $config, $data, $context) : [];
+        if ($config['period_display'] !== 'custom' || $config['period_label_override'] === '') {
+            $issues = [...$issues, ...$this->periodIssues($config['period_start'], $config['period_end'], $this->carbonDate($context->periodStart), $this->carbonDate($context->periodEnd))];
+        }
+        if ($data['people'] === [] && ! $this->hasMissingPicks($issues)) {
+            $issues[] = new ReportIssue(
+                'people_source',
+                $custom ? 'Nobody is chosen' : 'No '.mb_strtolower(self::SOURCE_HEADINGS[$config['people_source']]).' found for this report',
+                'Add names, or the title page leaves this row off.',
+            );
+        }
+
+        return $issues;
+    }
+
     public function defaultConfig(ReportContext $context): array
     {
         return [
@@ -79,6 +104,8 @@ class TitlePageModule extends BaseReportModule
             $display = $override !== '' ? 'custom' : 'full';
         }
 
+        $userIds = $this->intList($config['selected_user_ids'] ?? []);
+
         return [
             'agreement_title' => $this->textOverride($config['agreement_title'] ?? null, $context->agreement()->name),
             'subtitle' => $this->textOverride($config['subtitle'] ?? null, self::SUBTITLE),
@@ -88,7 +115,7 @@ class TitlePageModule extends BaseReportModule
             'period_label_override' => $override,
             'people_heading' => $this->textOverride($config['people_heading'] ?? null, self::SOURCE_HEADINGS[$source]),
             'people_source' => $source,
-            'selected_user_ids' => $this->intList($config['selected_user_ids'] ?? []),
+            'selected_user_ids' => $userIds === [] ? [] : $this->selectionIds($userIds, $this->selectablePeople($context->agreement())->pluck('id')->all()),
             'custom_people' => $this->appendNames([], $this->cleanLines($config['custom_people'] ?? [])),
             'show_program_badges' => $this->boolValue($config['show_program_badges'] ?? true, true),
         ];
@@ -133,8 +160,26 @@ class TitlePageModule extends BaseReportModule
             'programs' => $this->involvedPrograms($agreement, $context),
             'show_program_badges' => $config['show_program_badges'],
             'is_pdf' => $context->isPdf,
-            'available_users' => $this->sortUsers($staff->concat($coaches)->concat($deliverers)->concat($investigators)),
+            'available_users' => $this->selectablePeople($agreement),
         ];
+    }
+
+    /**
+     * Everyone who can be chosen: on the agreement now, or on any of its activities whatever the report's dates.
+     *
+     * @return Collection<int, User>
+     */
+    private function selectablePeople(Agreement $agreement): Collection
+    {
+        $onActivities = User::query()
+            ->whereIn('id', $agreement->activities()->select('activities.user_id'))
+            ->orWhereHas('activities.agreements', fn (Builder $query) => $query->whereKey($agreement->id))
+            ->get();
+
+        return $this->sortUsers($agreement->allUsers()
+            ->concat($this->assignedCoaches($agreement))
+            ->concat($agreement->principalInvestigators)
+            ->concat($onActivities));
     }
 
     /**

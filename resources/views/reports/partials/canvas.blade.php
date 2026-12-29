@@ -17,15 +17,34 @@
             <div class="report-paper-label" data-paper-label>
                 <span>{{ $loop->iteration }} · {{ $block['module']->label() }}</span>
                 <button type="button" class="btn btn-link btn-sm" data-edit-block="{{ $block['id'] }}">Edit</button>
+                <span class="report-unsaved" data-unsaved-mark="{{ $block['id'] }}" hidden>Unsaved</span>
+                @foreach (array_filter($block['issues'], fn ($issue) => ! $issue->replacesPage) as $issue)
+                    <button type="button" @class(['report-page-note', 'is-stop' => $issue->stops]) data-edit-block="{{ $block['id'] }}" data-edit-field="{{ $issue->field }}" title="{{ $issue->detail }}">
+                        <i class="bi {{ $issue->stops ? 'bi-exclamation-octagon-fill' : 'bi-exclamation-triangle-fill' }}" aria-hidden="true"></i>
+                        <span class="visually-hidden">{{ $issue->stops ? 'Stops the export:' : 'Warning:' }}</span>
+                        {{ $issue->title }}
+                    </button>
+                @endforeach
             </div>
-            <article class="report-paper-sheet" data-open-block="{{ $block['id'] }}">
-                <div class="report-paper-scope">
-                    @if ($loop->first && $block['type'] !== 'title_page')
-                        @include('reports.pdf.banner', ['report' => $report])
-                    @endif
-                    @include($block['module']->printView(), ['block' => $block, 'report' => $report])
+            @foreach (array_filter($block['issues'], fn ($issue) => $issue->replacesPage) as $missing)
+                <div class="report-missing-card app-callout app-callout--danger" data-open-block="{{ $block['id'] }}">
+                    <i class="bi bi-exclamation-octagon-fill app-callout-icon" aria-hidden="true"></i>
+                    <div class="app-callout-body">
+                        <div class="app-callout-title">{{ $missing->title }}</div>
+                        {{ $missing->detail }}
+                    </div>
                 </div>
-            </article>
+            @endforeach
+            @unless (array_any($block['issues'], fn ($issue) => $issue->replacesPage))
+                <article class="report-paper-sheet" data-open-block="{{ $block['id'] }}">
+                    <div class="report-paper-scope">
+                        @if ($loop->first && $block['type'] !== 'title_page')
+                            @include('reports.pdf.banner', ['report' => $report])
+                        @endif
+                        @include($block['module']->printView(), ['block' => $block, 'report' => $report])
+                    </div>
+                </article>
+            @endunless
         </section>
     @endforeach
 @endif

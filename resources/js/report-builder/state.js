@@ -24,12 +24,10 @@ export const state = {
     currentBlockId: null,
     nextBlockId: null,
     prevBlockId: null,
-    editorDirty: false,
-    conflicted: false,
-    removedBlockId: null,
-    conflictDialogOpen: false,
-    autosaveTimer: null,
-    autosaveFlight: null,
+    // The section in the editor: { id, version, baseline }, with its form as last saved.
+    openSection: null,
+    // Set before the page reloads itself, so the browser doesn't ask about unsaved changes.
+    reloading: false,
     dragIds: [],
     dragPoint: null,
     ignoreRowClick: false,
@@ -43,15 +41,3 @@ export const state = {
     paperSlide: null,
     scrollFrame: 0,
 };
-
-export function cancelAutosaveTimer() {
-    if (state.autosaveTimer !== null) {
-        clearTimeout(state.autosaveTimer);
-        state.autosaveTimer = null;
-    }
-}
-
-export function discardPending() {
-    state.editorDirty = false;
-    cancelAutosaveTimer();
-}

@@ -1,10 +1,14 @@
 import { initializeInlineStringList } from '../inline-string-list.js';
 import { syncVerticalEdges } from '../table-scroll.js';
 import { disposeTooltips, initTooltips } from '../tooltips.js';
-import { bindScrollRegion, cancelJump, finishPagination, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
-import { highlight, outlineIds, outlineItems } from './outline.js';
-import { editorUrl, markSaved, request, setStatus, showConflict } from './request.js';
-import { cancelAutosaveTimer, discardPending, state } from './state.js';
+import { bindScrollRegion, cancelJump, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
+import { highlight, outlineIds, outlineItems, sectionName } from './outline.js';
+import { captureDraft, draftIds, draftNotSaved, draftSaved, draftSent, draftsJson, dropDraft, getDraft, setSaving, trackSection } from './drafts.js';
+import { syncExportCheck } from './export-check.js';
+import { syncIssues } from './issues.js';
+import { refreshPreview, sendChange } from './preview.js';
+import { announce, blockUrl, editorUrl, request, toast } from './request.js';
+import { state } from './state.js';
 
 function syncChecklist(list, changed) {
     const all = list.querySelector('[data-checklist-all]');
@@ -89,7 +93,7 @@ function initNewReportModal() {
 
 initNewReportModal();
 
-export function initEditor({ applyFragments }) {
+export function initEditor() {
     const collapsedGroupsKey = 'report-builder:collapsed-groups';
     const collapsedGroups = new Set();
     try {
@@ -100,6 +104,8 @@ export function initEditor({ applyFragments }) {
     } catch {
         // Storage may be blocked or contain invalid JSON.
     }
+    let previewTimer = null;
+    let savingSections = false;
     // Groups opened by code (to show an error), so their toggle event isn't saved as the user's choice.
     const revealedGroups = new WeakSet();
 
@@ -112,13 +118,6 @@ export function initEditor({ applyFragments }) {
     }
 
     function syncPeoplePicker(select) {
-        const warning = select.parentElement?.querySelector('[data-people-warning-text]');
-        if (warning instanceof HTMLElement) {
-            const message = select.selectedOptions[0]?.dataset.peopleWarning ?? '';
-            warning.hidden = message === '';
-            warning.querySelector('span').textContent = message;
-        }
-
         const picker = select.closest('.report-module-editor')?.querySelector('[data-people-picker]');
         if (!(picker instanceof HTMLElement)) {
             return;
@@ -149,7 +148,6 @@ export function initEditor({ applyFragments }) {
                 group.open = false;
             }
         });
-        state.editorDirty = false;
         state.editorForm.querySelectorAll('[data-people-source]').forEach((select) => {
             if (select instanceof HTMLSelectElement) {
                 syncPeoplePicker(select);
@@ -214,12 +212,6 @@ export function initEditor({ applyFragments }) {
         } else if (state.drawerSelect instanceof HTMLSelectElement) {
             state.drawerSelect.value = payload.block_id || state.drawerSelect.value;
         }
-        if (state.editorForm instanceof HTMLFormElement && typeof payload.update_url === 'string') {
-            state.editorForm.dataset.updateUrl = payload.update_url;
-            if (typeof payload.version === 'number') {
-                state.editorForm.dataset.version = String(payload.version);
-            }
-        }
     }
 
     function syncNavFromOutline() {
@@ -261,93 +253,166 @@ export function initEditor({ applyFragments }) {
             && ['text', 'search', 'email', 'url', 'tel', 'number', 'password'].includes(target.type);
     }
 
-    async function runAutosave() {
-        // A 409 for an earlier section can land while this loop is already saving the next one.
-        while (state.editorDirty && !state.conflicted) {
-            state.editorDirty = false;
-            setStatus('Saving…');
-            const ok = await saveEditor();
-            if (!ok) {
-                state.editorDirty = true;
-                return false;
+    // Typing waits for a pause before the pages redraw; a click redraws them at once.
+    function noteEdit(wait) {
+        if (!captureDraft()) {
+            return;
+        }
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(refreshPreview, wait ? 400 : 0);
+    }
+
+    // Saves these sections one by one. One that someone else changed or removed is skipped and named at the end.
+    async function saveSections(ids) {
+        if (savingSections || ids.length === 0) {
+            return;
+        }
+
+        savingSections = true;
+        setSaving(true);
+        // Save turns off once everything is saved; without this the keyboard focus would be lost with it.
+        if (document.activeElement?.matches('[data-save-section], [data-save-all]')) {
+            (state.currentBlockId ? state.blockDrawer.querySelector('.form-drawer-panel') : state.canvasRoot).focus({ preventScroll: true });
+        }
+        const refuse = (id, reason) => {
+            const message = `${sectionName(id)} wasn't saved. ${reason}`;
+            toast(message, 'danger');
+            announce(message);
+        };
+        const stale = [];
+        let saved = 0;
+        for (const id of ids) {
+            const draft = getDraft(id);
+            // Undone or removed while an earlier section was saving.
+            if (!draft) {
+                continue;
+            }
+            // A value the field can't hold, like the year 202: the browser points at it.
+            if (id === state.openSection?.id && !state.editorForm.reportValidity()) {
+                refuse(id, 'Check the highlighted field.');
+                continue;
+            }
+            const { fields, version } = draft;
+            const body = new URLSearchParams(fields);
+            body.set('version', version);
+            draftSent(id);
+            const payload = await sendChange(blockUrl(id), 'PUT', body, { reportStale: true, reportInvalid: true, failure: 'The section could not be saved.' });
+            if (payload?.canvas_html) {
+                draftSaved(id, fields, payload.version);
+                saved += 1;
+                continue;
+            }
+            draftNotSaved(id);
+            if (!payload) {
+                break;
+            }
+            if (payload.stale) {
+                stale.push({ id, name: sectionName(id), removed: payload.stale === 'removed' });
+            } else {
+                refuse(id, payload.invalid);
             }
         }
-        if (state.conflicted) {
+        savingSections = false;
+        setSaving(false);
+        syncExportCheck();
+        if (saved > 0) {
+            announce(saved === 1 ? 'Section saved' : `${saved} sections saved`);
+        }
+        if (stale.length > 0) {
+            await resolveStale(stale);
+        }
+    }
+
+    // Only the sections someone else touched are reloaded; every other unsaved section keeps its edits.
+    async function resolveStale(stale) {
+        const one = stale.length === 1;
+        const refresh = await window.appConfirm({
+            title: one ? 'This section was changed elsewhere' : 'These sections were changed elsewhere',
+            message: `Another tab or person saved ${one ? 'it' : 'them'} first. Refreshing loads the latest version and discards your unsaved changes to ${one ? 'it' : 'them'}.`,
+            details: stale.map(({ name, removed }) => (removed ? `${name} (removed)` : name)),
+            action: one ? 'Refresh this section' : 'Refresh these sections',
+            cancelLabel: 'Keep editing',
+            icon: 'bi-arrow-clockwise',
+            tone: 'warning',
+        });
+        if (!refresh) {
+            return;
+        }
+        const open = stale.find(({ id, removed }) => id === state.currentBlockId && !removed);
+        stale.filter((section) => section !== open).forEach(({ id }) => {
+            dropDraft(id);
+            if (id === state.currentBlockId) {
+                closeEditor();
+            }
+        });
+        if (open) {
+            await restoreSaved(open.id);
+        } else {
+            void refreshPreview();
+        }
+    }
+
+    // Swaps the open form for the saved section. The edits are only let go once that has loaded, and nothing can be
+    // typed or saved meanwhile.
+    async function restoreSaved(id) {
+        savingSections = true;
+        state.shell.inert = true;
+        const payload = await request(editorUrl(id), 'GET', null, { failure: 'The saved section could not be loaded.' });
+        state.shell.inert = false;
+        savingSections = false;
+        // Escape may have closed the editor.
+        const open = id === state.currentBlockId;
+        if (payload) {
+            dropDraft(id);
+            if (open) {
+                showSection(id, payload);
+            }
+            void refreshPreview();
+        }
+        if (open) {
+            state.blockDrawer.querySelector('.form-drawer-panel').focus({ preventScroll: true });
+        }
+    }
+
+    async function discardSection() {
+        const id = state.currentBlockId;
+        const confirmed = await window.appConfirm({
+            title: 'Discard changes?',
+            record: sectionName(id),
+            message: 'Your unsaved changes to this section will be lost.',
+            action: 'Discard changes',
+            cancelLabel: 'Keep editing',
+            icon: 'bi-arrow-counterclockwise',
+        });
+        if (!confirmed || id !== state.currentBlockId) {
+            return;
+        }
+        await restoreSaved(id);
+    }
+
+    // Fills the editor from the saved section, or from its unsaved edits when it has some.
+    async function loadSection(id, sequence) {
+        const failure = 'That section could not be loaded.';
+        const payload = getDraft(id)
+            ? (await request(state.shell.dataset.previewUrl, 'POST', new URLSearchParams({ drafts: draftsJson(), active_block_id: id }), { failure }))?.editor
+            : await request(editorUrl(id), 'GET', null, { failure });
+        if (openWasReplaced(sequence) || !payload) {
             return false;
         }
 
-        setStatus('All changes saved');
+        showSection(id, payload);
+
         return true;
     }
 
-    function startAutosave() {
-        if (state.conflicted) {
-            return Promise.resolve(false);
-        }
-
-        if (state.autosaveFlight) {
-            return state.autosaveFlight;
-        }
-
-        if (!state.editorDirty) {
-            return Promise.resolve(true);
-        }
-
-        const run = runAutosave();
-        state.autosaveFlight = run.finally(() => {
-            state.autosaveFlight = null;
-        });
-        void run.then((ok) => {
-            if (ok && state.editorDirty) {
-                startAutosave();
-            }
-        });
-
-        return state.autosaveFlight;
-    }
-
-    function scheduleAutosave(immediate) {
-        state.editorDirty = true;
-        cancelAutosaveTimer();
-
-        if (immediate || state.conflicted) {
-            return startAutosave();
-        }
-
-        state.autosaveTimer = setTimeout(() => {
-            state.autosaveTimer = null;
-            startAutosave();
-        }, 700);
-
-        return Promise.resolve(true);
-    }
-
-    async function flushPending() {
-        cancelAutosaveTimer();
-
-        let guard = 0;
-        while ((state.editorDirty || state.autosaveFlight) && guard < 8) {
-            guard += 1;
-            const ok = await startAutosave();
-            if (!ok) {
-                return false;
-            }
-        }
-
-        return !state.editorDirty;
-    }
-
-    async function confirmLeave() {
-        if (typeof window.appConfirm !== 'function') {
-            return false;
-        }
-
-        return window.appConfirm({
-            title: 'Leave this section?',
-            message: 'The latest changes were not saved.',
-            action: 'Leave section',
-            tone: 'warning',
-        });
+    function showSection(id, payload) {
+        state.openSection = null;
+        setNav(payload);
+        mountEditor(payload.editor_html);
+        trackSection(id, payload.version);
+        syncIssues();
+        // The list already shows the names of sections with unsaved edits; this response may not.
+        syncNavFromOutline();
     }
 
     function openWasReplaced(sequence) {
@@ -361,7 +426,7 @@ export function initEditor({ applyFragments }) {
 
         const sequence = ++state.openSequence;
         if (window.matchMedia('(min-width: 992px)').matches) {
-            // Keep the in-view marker on the chosen section while autosave and the editor request finish.
+            // Keep the in-view marker on the chosen section while the editor request finishes.
             clearTimeout(state.scrollTimer);
             state.scrollTimer = null;
             state.scrollTarget = id;
@@ -378,36 +443,11 @@ export function initEditor({ applyFragments }) {
             return;
         }
 
-        if (state.blockDrawer?.classList.contains('is-open') && state.currentBlockId && state.currentBlockId !== id) {
-            const saved = await flushPending();
-            if (openWasReplaced(sequence)) {
-                return;
-            }
-            if (!saved) {
-                const leave = await confirmLeave();
-                if (openWasReplaced(sequence)) {
-                    return;
-                }
-                if (!leave) {
-                    cancelJump();
-                    if (state.drawerSelect instanceof HTMLSelectElement && state.currentBlockId) {
-                        state.drawerSelect.value = state.currentBlockId;
-                    }
-                    return;
-                }
-                discardPending();
-            }
-        }
-
+        const loaded = await loadSection(id, sequence);
         if (openWasReplaced(sequence)) {
             return;
         }
-
-        const payload = await request(editorUrl(id), 'GET');
-        if (openWasReplaced(sequence)) {
-            return;
-        }
-        if (!payload || payload.missing) {
+        if (!loaded) {
             cancelJump();
             if (state.drawerSelect instanceof HTMLSelectElement && state.currentBlockId) {
                 state.drawerSelect.value = state.currentBlockId;
@@ -415,11 +455,6 @@ export function initEditor({ applyFragments }) {
             return;
         }
 
-        endRemovedConflict();
-        setNav(payload);
-        if (typeof payload.editor_html === 'string') {
-            mountEditor(payload.editor_html);
-        }
         if (!state.blockDrawer?.classList.contains('is-open')) {
             // The sheets take their final size at once, so the jump below already lines the section up.
             slidePaper(() => state.blockDrawer?.classList.add('is-open'));
@@ -431,75 +466,29 @@ export function initEditor({ applyFragments }) {
         }
     }
 
-    // Only a removed section's conflict ends when the user leaves it; a 409 still needs a reload.
-    function endRemovedConflict() {
-        if (state.removedBlockId !== null) {
-            state.removedBlockId = null;
-            state.conflicted = false;
+    // Opens a section at one field, or at the top when the issue is about the whole section.
+    async function showField(id, name) {
+        await openBlock(id);
+        const field = name ? state.editorForm.querySelector(`[data-field-name="config.${CSS.escape(name)}"]`) : null;
+        if (id !== state.currentBlockId || !field) {
+            focusFirstField();
+            return;
         }
+        revealGroup(field);
+        field.scrollIntoView({ block: 'center' });
+        // Not an icon button: focusing one opens its tooltip.
+        field.querySelector('button:not([data-bs-toggle="tooltip"]), input:not([type="hidden"]), select, textarea')?.focus({ preventScroll: true });
     }
 
-    async function closeEditor() {
-        const saved = await flushPending();
-        if (!saved) {
-            const leave = await confirmLeave();
-            if (!leave) {
-                return;
-            }
-            discardPending();
-        }
-
-        endRemovedConflict();
+    // Unsaved edits stay with the section, so closing never asks.
+    function closeEditor() {
         // A section still loading must not reopen the editor after it was closed.
         state.openSequence += 1;
         cancelJump();
         state.currentBlockId = null;
+        state.openSection = null;
         highlight(null);
         slidePaper(() => state.blockDrawer?.classList.remove('is-open'));
-    }
-
-    async function saveEditor() {
-        if (!(state.editorForm instanceof HTMLFormElement)) {
-            return false;
-        }
-
-        const savedId = state.currentBlockId;
-        const updateUrl = state.editorForm.dataset.updateUrl || '';
-        if (!savedId || updateUrl === '') {
-            return true;
-        }
-
-        const body = new URLSearchParams(new FormData(state.editorForm));
-        body.set('version', state.editorForm.dataset.version || '');
-        const payload = await request(updateUrl, 'PUT', body, { ignoreMissing: true });
-        if (payload?.missing) {
-            if (state.currentBlockId !== savedId) {
-                // Removed from this tab while the save was in flight.
-                return true;
-            }
-            // Removed elsewhere: stop saving and keep the form as typed; leaving this section ends the conflict.
-            state.conflicted = true;
-            state.removedBlockId = savedId;
-            cancelAutosaveTimer();
-            setStatus('Not saved');
-            void showConflict('Another user removed this section while you were editing it.', 'Section removed');
-            return false;
-        }
-
-        if (!payload) {
-            return state.currentBlockId !== savedId;
-        }
-
-        applyFragments(payload);
-        if (state.currentBlockId !== savedId) {
-            return true;
-        }
-
-        if (Array.isArray(payload.nav_items)) {
-            setNav(payload);
-        }
-
-        return true;
     }
 
     async function saveSettings(form) {
@@ -512,7 +501,6 @@ export function initEditor({ applyFragments }) {
         if (submittedBlockId) {
             body.set('active_block_id', submittedBlockId);
         }
-        setStatus('Saving…');
         const buttons = form.querySelectorAll('[type="submit"], [data-bs-dismiss="modal"]');
         state.settingsModal.setAttribute('aria-busy', 'true');
         buttons.forEach((button) => button.disabled = true);
@@ -520,13 +508,28 @@ export function initEditor({ applyFragments }) {
         form.inert = true;
         let payload;
         try {
-            payload = await request(state.shell.dataset.settingsUrl, 'PATCH', body);
+            payload = await sendChange(state.shell.dataset.settingsUrl, 'PATCH', body, { reportStale: true, failure: 'The settings could not be saved.' });
         } finally {
             state.settingsModal.removeAttribute('aria-busy');
             buttons.forEach((button) => button.disabled = false);
             form.inert = false;
         }
         if (!payload) {
+            return;
+        }
+        if (payload.stale) {
+            const reload = await window.appConfirm({
+                title: 'The report settings were changed elsewhere',
+                message: 'Another tab or person saved them first. Reloading shows the latest settings and discards the changes you just made to them.',
+                action: 'Reload',
+                cancelLabel: 'Keep editing',
+                icon: 'bi-arrow-clockwise',
+                tone: 'warning',
+            });
+            if (reload) {
+                state.reloading = true;
+                window.location.reload();
+            }
             return;
         }
         const version = form.querySelector('[data-report-version]');
@@ -539,16 +542,15 @@ export function initEditor({ applyFragments }) {
             }
         }
         state.settingsDialog.hide();
-        applyFragments(payload);
-        // Otherwise the next edit can save the old report dates as section overrides.
+        // The open form shows the report's dates as its defaults, so it needs the new ones.
         // The returned editor belongs to the section open at submit; never mount it over another one.
-        if (payload.editor_html && submittedBlockId === state.currentBlockId && !openWasReplaced(sequence) && !state.editorDirty && !state.autosaveFlight) {
+        if (payload.editor_html && submittedBlockId === state.currentBlockId && !openWasReplaced(sequence)) {
+            state.openSection = null;
             mountEditor(payload.editor_html, true);
-            if (state.editorForm instanceof HTMLFormElement && typeof payload.editor_version === 'number') {
-                state.editorForm.dataset.version = String(payload.editor_version);
-            }
+            trackSection(submittedBlockId, payload.editor_version);
+            syncIssues();
         }
-        markSaved('Report settings saved');
+        announce('Report settings saved');
     }
 
     function syncDefaults(group, reset = false) {
@@ -600,8 +602,7 @@ export function initEditor({ applyFragments }) {
     function syncPeriodFeedback(root) {
         const start = root.querySelector('[data-period-start]');
         const end = root.querySelector('[data-period-end]');
-        const feedback = root.querySelector('[data-period-feedback]');
-        if (!(start instanceof HTMLInputElement) || !(end instanceof HTMLInputElement) || !(feedback instanceof HTMLElement)) {
+        if (!(start instanceof HTMLInputElement) || !(end instanceof HTMLInputElement)) {
             return;
         }
 
@@ -616,13 +617,6 @@ export function initEditor({ applyFragments }) {
         const format = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
         const range = dates.filter(Boolean).map((date) => format.format(new Date(date))).join(' – ');
         updateTextDefault('period_label_override', range || 'Reporting period not set');
-        feedback.hidden = !invalid;
-        if (invalid) {
-            revealGroup(start);
-        }
-        [start, end].forEach((input) => input.classList.toggle('is-invalid', invalid));
-        const help = start.getAttribute('aria-describedby');
-        end.setAttribute('aria-describedby', invalid ? `${help} ${feedback.id}` : help);
     }
 
     function handleEditorClick(target) {
@@ -675,6 +669,18 @@ export function initEditor({ applyFragments }) {
             return true;
         }
 
+        const removeMissing = target.closest('[data-remove-missing]');
+        if (removeMissing) {
+            const note = removeMissing.closest('[data-missing-picks]');
+            const all = removeMissing.dataset.removeMissing === 'all';
+            (all ? note.querySelectorAll('[data-missing-pick]') : [removeMissing.closest('[data-missing-pick]')]).forEach((row) => row.remove());
+            const left = note.querySelectorAll('[data-missing-pick]').length;
+            note.hidden = left === 0;
+            note.querySelector('[data-remove-missing="all"]')?.toggleAttribute('hidden', left < 2);
+            (note.querySelector('[data-missing-pick] button') ?? note.closest('[data-form-field]').querySelector('input:not([type="hidden"])'))?.focus();
+            return true;
+        }
+
         const reset = target.closest('[data-reset-default]');
         if (reset) {
             syncDefaults(reset.closest('[data-default-group]'), true);
@@ -685,13 +691,28 @@ export function initEditor({ applyFragments }) {
     }
 
     function handleDrawerClick(target) {
-        if (target.closest('[data-editor-done], #report-block-drawer [data-form-drawer-close]')) {
+        if (target.closest('#report-block-drawer [data-form-drawer-close]')) {
             closeEditor();
             return true;
         }
 
+        if (target.closest('[data-save-section]')) {
+            void saveSections([state.currentBlockId]);
+            return true;
+        }
+
+        if (target.closest('[data-discard-section]')) {
+            void discardSection();
+            return true;
+        }
+
+        if (target.closest('[data-save-all]')) {
+            void saveSections(draftIds());
+            return true;
+        }
+
         if (target.closest('[data-block-editor-form]') && handleEditorClick(target)) {
-            scheduleAutosave(true);
+            noteEdit(false);
             return true;
         }
 
@@ -701,11 +722,7 @@ export function initEditor({ applyFragments }) {
     function openSettings() {
         const tooltip = window.bootstrap?.Tooltip?.getInstance(state.settingsButton);
         tooltip?.hide();
-        flushPending().then((saved) => {
-            if (saved) {
-                state.settingsDialog.show();
-            }
-        });
+        state.settingsDialog.show();
     }
 
     function handleNavigationClick(target) {
@@ -750,10 +767,10 @@ export function initEditor({ applyFragments }) {
 
     state.editorForm?.addEventListener('invalid', ({ target }) => revealGroup(target), true);
 
-    // x-inline-string-list removes its row itself, so save once its own click handler has run.
+    // x-inline-string-list removes its row itself, so look at the form once its own click handler has run.
     state.editorForm?.addEventListener('click', (event) => {
         if (event.target instanceof Element && event.target.closest('[data-inline-string-remove]')) {
-            setTimeout(() => scheduleAutosave(true));
+            setTimeout(() => noteEdit(false));
         }
     }, true);
 
@@ -787,6 +804,10 @@ export function initEditor({ applyFragments }) {
         }
         if (target instanceof HTMLSelectElement && target.matches('[data-deliverable-source]')) {
             updateTextDefault('heading_override', target.selectedOptions[0].dataset.defaultHeading);
+            const missing = target.parentElement.querySelector('[data-missing-choice]');
+            if (missing) {
+                missing.hidden = target.value !== missing.dataset.missingChoice;
+            }
         }
         if (target instanceof HTMLInputElement && target.type === 'checkbox') {
             const list = target.closest('[data-checklist]');
@@ -807,10 +828,7 @@ export function initEditor({ applyFragments }) {
             syncPeriodDisplay();
         }
         if (target instanceof Element && target.closest('[data-block-editor-form]')) {
-            if (isTypedField(target) && !state.editorDirty && state.autosaveTimer === null) {
-                return;
-            }
-            scheduleAutosave(true);
+            noteEdit(false);
         }
     });
 
@@ -824,7 +842,7 @@ export function initEditor({ applyFragments }) {
             syncDefaults(target.closest('[data-default-group]'));
         }
         if (isTypedField(target)) {
-            scheduleAutosave(false);
+            noteEdit(true);
         }
     });
 
@@ -842,58 +860,15 @@ export function initEditor({ applyFragments }) {
 
         if (form.matches('[data-block-editor-form]')) {
             event.preventDefault();
-            flushPending();
-            return;
-        }
-
-        if (form.closest('[data-builder-toolbar]')) {
-            const exporting = form.querySelector('[data-export-button]');
-            // Export returns a download, so the confirm dialog's disabled state would otherwise stick.
-            const releaseExport = () => {
-                if (!(exporting instanceof HTMLButtonElement)) {
-                    return;
-                }
-                window.setTimeout(() => {
-                    if (!exporting.isConnected) {
-                        return;
-                    }
-                    exporting.disabled = outlineItems().length === 0;
-                    exporting.removeAttribute('aria-busy');
-                }, 1000);
-            };
-            // A download leaves the page as is, so fill in today's export date here. A failed export reloads the page with the real one.
-            const showExported = () => {
-                if (!(exporting instanceof HTMLButtonElement)) {
-                    return;
-                }
-                const activity = state.shell.querySelector('[data-builder-activity]');
-                // UTC, like the dates the server prints.
-                const today = new Date().toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
-                activity.textContent = `${activity.textContent.split(' · ')[0]} · Exported ${today}`;
-            };
-            if (state.editorDirty || state.autosaveTimer !== null || state.autosaveFlight) {
-                event.preventDefault();
-                flushPending().then((saved) => {
-                    if (saved) {
-                        finishPagination();
-                        form.submit();
-                        showExported();
-                    }
-                    releaseExport();
-                });
-                return;
-            }
-            finishPagination();
-            showExported();
-            releaseExport();
+            void saveSections(getDraft(state.currentBlockId) ? [state.currentBlockId] : []);
         }
     });
 
     document.addEventListener('keydown', (event) => {
-        // Cmd/Ctrl+S saves now; the browser's "Save page" dialog is never wanted here.
+        // Cmd/Ctrl+S saves everything; the browser's "Save page" dialog is never wanted here.
         if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
             event.preventDefault();
-            void flushPending();
+            void saveSections(draftIds());
             return;
         }
 
@@ -910,7 +885,7 @@ export function initEditor({ applyFragments }) {
     });
 
     window.addEventListener('beforeunload', (event) => {
-        if (!state.editorDirty && state.autosaveTimer === null && state.autosaveFlight === null) {
+        if (draftIds().length === 0 || state.reloading) {
             return;
         }
 
@@ -922,6 +897,29 @@ export function initEditor({ applyFragments }) {
     state.settingsModal.addEventListener('hide.bs.modal', (event) => {
         if (state.settingsModal.hasAttribute('aria-busy')) {
             event.preventDefault();
+            return;
+        }
+        const form = state.settingsModal.querySelector('form');
+        const edited = [...form.elements].some((field) => {
+            return field.type === 'checkbox' ? field.checked !== field.defaultChecked : field.value !== (field.defaultValue ?? field.value);
+        });
+        if (edited) {
+            event.preventDefault();
+            // Opened during the Escape press that got here, the dialog would be closed by that same press.
+            setTimeout(async () => {
+                const confirmed = await window.appConfirm({
+                    title: 'Discard changes?',
+                    record: 'Report settings',
+                    message: 'Your unsaved changes to the report settings will be lost.',
+                    action: 'Discard changes',
+                    cancelLabel: 'Keep editing',
+                    icon: 'bi-arrow-counterclockwise',
+                });
+                if (confirmed) {
+                    form.reset();
+                    state.settingsDialog.hide();
+                }
+            });
             return;
         }
         if (state.settingsModal.contains(document.activeElement)) {
@@ -957,5 +955,5 @@ export function initEditor({ applyFragments }) {
         }
     }
 
-    return { openBlock, flushPending, handleDrawerClick, openSettings, handleNavigationClick, syncNavFromOutline, restoreSection };
+    return { openBlock, showField, saveAll: () => saveSections(draftIds()), closeEditor, handleDrawerClick, openSettings, handleNavigationClick, syncNavFromOutline, restoreSection };
 }

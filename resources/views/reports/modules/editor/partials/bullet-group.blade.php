@@ -3,7 +3,7 @@
     $rows = collect($group['items'])->map(fn (string $item, int $row) => ['row_key' => 'row-'.$row, 'value' => $item])->all();
 @endphp
 
-<div class="repeater repeater-row-card report-bullet-group" data-group="{{ $group['key'] }}">
+<div class="repeater repeater-row-card report-bullet-group" data-group="{{ $group['key'] }}" data-field-name="config.groups.{{ $group['key'] }}">
     <div class="report-bullet-group-header">
         <span class="report-bullet-group-name">{{ $group['label'] }}</span>
         <button

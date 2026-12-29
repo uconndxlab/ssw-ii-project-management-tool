@@ -2,6 +2,8 @@
 
 namespace App\Support\Reports;
 
+use App\Models\Report;
+use App\Models\ReportBlock;
 use App\Support\Reports\Contracts\ReportModule;
 use App\Support\Reports\Modules\CertificationProgressModule;
 use App\Support\Reports\Modules\ContactsByProviderModule;
@@ -48,6 +50,27 @@ class ReportModuleRegistry
     }
 
     /**
+     * What has to be fixed before the report can be exported.
+     *
+     * @return list<ReportIssue>
+     */
+    public function exportBlockers(Report $report): array
+    {
+        $context = ReportContext::fromReport($report);
+
+        return array_values($report->blocks
+            ->filter(fn (ReportBlock $block): bool => $this->has($block->type))
+            ->flatMap(function (ReportBlock $block) use ($context): array {
+                $module = $this->get($block->type);
+                $config = $module->sanitizeConfig($block->config, $context);
+
+                return $module->issues($block->config, $config, $module->resolveData($config, $context), $context);
+            })
+            ->filter(fn (ReportIssue $issue): bool => $issue->stops)
+            ->all());
+    }
+
+    /**
      * @param  array<string, mixed>  $overrides
      * @return array{type: string, config: array<string, mixed>}
      */
@@ -57,7 +80,7 @@ class ReportModuleRegistry
 
         return [
             'type' => $module->key(),
-            'config' => $module->sanitizeConfig(array_replace($module->defaultConfig($context), $overrides), $context),
+            'config' => ReportPicks::keep($module, $module->sanitizeConfig(array_replace($module->defaultConfig($context), $overrides), $context)),
         ];
     }
 

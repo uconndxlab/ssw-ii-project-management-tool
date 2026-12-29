@@ -129,7 +129,6 @@ it('renders drawer fields for the title page, deliverable and grouped bullet mod
 
     expect($html['title_page'])->toContain('name="config[agreement_title]" value="" placeholder="Harbor Agreement"')
         ->toContain('name="config[people_heading]" value="" placeholder="National Coaches"')
-        ->toContain('data-people-warning="No national coaches found for this report.')
         ->toContain('name="config[subtitle]" value="" placeholder="Technical Assistance &amp; Training Report"')
         ->toContain('name="config[people_source]"')
         ->toContain('data-inline-string-list')

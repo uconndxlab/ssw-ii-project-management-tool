@@ -15,6 +15,8 @@
         {{ $label }}
         <span class="small fw-normal text-muted" data-checklist-count aria-live="polite">{{ $count }} of {{ $total }}</span>
     </x-slot:label>
+    {{-- The New report dialog uses this list too, with no section behind it. --}}
+    @includeWhen(isset($block), 'reports.modules.editor.partials.missing-picks')
     @if ($options === [])
         <p class="form-text mb-0">{{ $empty }}</p>
     @else

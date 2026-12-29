@@ -11,6 +11,7 @@ use App\Models\SubActivity;
 use App\Support\ActivityTypeDuration;
 use App\Support\Reports\MonthAxis;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 
@@ -111,7 +112,7 @@ class DeliverablePageModule extends BaseReportModule
 
         $options = $deliverables->map($this->deliverableOption(...))->values()->all();
 
-        $fallbackTitle = $config['heading_override'] !== '' ? $config['heading_override'] : 'Deliverable Progress';
+        $fallbackTitle = $config['heading_override'] !== '' ? $config['heading_override'] : $this->unselectedHeading($agreement, $config['deliverable_id']);
         $empty = [
             'deliverable_options' => $options,
             'deliverable' => null,
@@ -243,7 +244,12 @@ class DeliverablePageModule extends BaseReportModule
 
         return $selected instanceof AgreementDeliverable
             ? $selected->reportLabel()
-            : 'Deliverable Progress';
+            : $this->unselectedHeading($context->agreement(), $config['deliverable_id']);
+    }
+
+    private function unselectedHeading(Agreement $agreement, ?int $id): string
+    {
+        return $id === null ? $this->label() : $this->retiredLabel($agreement, $id) ?? 'Removed deliverable';
     }
 
     protected function viewName(): string
@@ -274,16 +280,38 @@ class DeliverablePageModule extends BaseReportModule
      */
     private function selectedDeliverable(EloquentCollection $deliverables, ?int $id): ?AgreementDeliverable
     {
-        if ($id !== null) {
-            $match = $deliverables->firstWhere('id', $id);
-            if ($match instanceof AgreementDeliverable) {
-                return $match;
-            }
+        // Only a section that never chose one gets the first: a removed choice must not print another deliverable's numbers.
+        $selected = $id === null ? $deliverables->first() : $deliverables->firstWhere('id', $id);
+
+        return $selected instanceof AgreementDeliverable ? $selected : null;
+    }
+
+    /**
+     * A deliverable with recorded progress is retired rather than deleted, so its name is still known.
+     */
+    private function retiredLabel(Agreement $agreement, ?int $id): ?string
+    {
+        $retired = $id === null ? null : $agreement->deliverables->whereNotNull('retired_at')->firstWhere('id', $id);
+
+        return $retired instanceof AgreementDeliverable ? $retired->reportLabel() : null;
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        $agreement = $context->agreement();
+        $id = $config['deliverable_id'];
+        $period = $this->periodIssues($config['window_start'], $config['window_end'], ...$this->reportingWindow([], $context));
+        if ($id === null || $this->activeDeliverables($agreement)->contains('id', $id)) {
+            return $period;
         }
 
-        $first = $deliverables->first();
-
-        return $first instanceof AgreementDeliverable ? $first : null;
+        return [...$period, new ReportIssue(
+            field: 'deliverable_id',
+            title: ($this->retiredLabel($agreement, $id) ?? 'This deliverable').' was removed from the agreement',
+            detail: 'Choose another deliverable or remove this section.',
+            stops: true,
+            replacesPage: true,
+        )];
     }
 
     /**
