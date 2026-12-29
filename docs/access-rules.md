@@ -2,6 +2,7 @@
 
 Rules added with the coach review request feature. The wider activity rules live in
 `app/Policies/ActivityPolicy.php` and `app/Support/Authorization/UserAccess.php`.
+`UserAccess` is the app's authorization hub: policies reach it through `$user->access()`.
 
 ## Supervising coach on an activity
 

@@ -28,6 +28,7 @@
     'duplicateLabel' => null,
     'lastSavedAt' => null,
     'sticky' => null,
+    'titleAttributes' => [],
 ])
 
 @php
@@ -243,7 +244,7 @@
             <span class="app-record-icon" aria-hidden="true"><i class="bi {{ $recordIcon }}"></i></span>
         @endif
         <div class="page-header-heading min-w-0">
-            <h1 class="{{ $resolvedTitleClass }} {{ $resolvedTitleMarginClass }} {{ $resolvedTitleWeightClass }}">{{ $resolvedTitle }}</h1>
+            <h1 {{ (new \Illuminate\View\ComponentAttributeBag($titleAttributes))->class([$resolvedTitleClass, $resolvedTitleMarginClass, $resolvedTitleWeightClass]) }}>{{ $resolvedTitle }}</h1>
 
             @if(filled($description) && ! $inlineDescription)
                 <p class="{{ $resolvedDescriptionClass }}">{{ $description }}</p>

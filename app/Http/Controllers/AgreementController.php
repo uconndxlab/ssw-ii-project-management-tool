@@ -37,6 +37,7 @@ use App\Support\DeliverableActivityHistogram;
 use App\Support\DeliverableAssignmentTargets;
 use App\Support\DeliverableHistoryScope;
 use App\Support\ProjectProgramScope;
+use App\Support\Reports\AgreementReportListing;
 use App\Support\TablePagination;
 use App\Support\TextSort;
 use Carbon\Carbon;
@@ -265,6 +266,19 @@ class AgreementController extends Controller
     {
         $this->authorize('view', $agreement);
 
+        $reportData = [];
+        if ($this->actor()->can('create', [ReportRequest::class, $agreement])) {
+            $reportData = AgreementReportListing::data(
+                $agreement,
+                $request->query('report_sort'),
+                $request->query('report_direction'),
+            );
+
+            if ($request->header('HX-Target') === 'agreement-reports') {
+                return view('agreements.partials.reporting-tab', ['agreement' => $agreement] + $reportData);
+            }
+        }
+
         $agreement->load([
             'organizations',
             'organizationKfsAccounts',
@@ -325,14 +339,6 @@ class AgreementController extends Controller
         if ($request->query->has('from') || $request->query->has('to')) {
             [$overviewFrom, $overviewTo] = $this->deliverableWindow(new Request, $agreement);
             $overviewGroups = AgreementDeliverableDisplay::buildGroupedProgress($agreement, $overviewFrom, $overviewTo);
-        }
-
-        $reportData = [];
-        if ($this->actor()->can('create', [ReportRequest::class, $agreement])) {
-            $reportData = [
-                'reportRequests' => $agreement->reportRequests()->with('user')->latest()->orderByDesc('id')->get(),
-                'reportActivityCount' => $agreement->activities()->count(),
-            ];
         }
 
         return view('agreements.show', compact(

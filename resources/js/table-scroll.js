@@ -1,5 +1,10 @@
 const frames = new Set();
 
+export function syncVerticalEdges(frame, scroller) {
+    frame.classList.toggle('has-more-above', scroller.scrollTop > 1);
+    frame.classList.toggle('has-more-below', scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 1);
+}
+
 function syncEdges(frame) {
     const scroller = frame.querySelector('.table-responsive');
     const table = scroller.querySelector('table');
@@ -11,8 +16,7 @@ function syncEdges(frame) {
         return;
     }
 
-    frame.classList.toggle('has-more-above', scroller.scrollTop > 1);
-    frame.classList.toggle('has-more-below', scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 1);
+    syncVerticalEdges(frame, scroller);
     frame.classList.toggle('has-more-left', scroller.scrollLeft > 1);
     frame.classList.toggle('has-more-right', scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1);
     const header = table.tHead;

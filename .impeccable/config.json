@@ -8,6 +8,33 @@
         "value": "bootstrap-icons",
         "createdAt": "2026-11-18T18:05:55.022Z",
         "reason": "agent: Bootstrap-Icons is the icon font (bi-* classes), not a text typeface; DESIGN.md typography covers text only"
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          ".artifacts/report-mockups/layout-options.html"
+        ],
+        "createdAt": "2026-12-14T19:18:13.063Z",
+        "reason": "agent: 10-11px text is the miniature printed page inside a throwaway mockup, not UI body copy"
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          ".artifacts/report-mockups/layout-options.html"
+        ],
+        "createdAt": "2026-12-14T19:28:51.323Z",
+        "reason": "agent: 10px text is the miniature printed-page footer inside a throwaway mockup"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          ".artifacts/report-mockups/layout-options.html"
+        ],
+        "createdAt": "2026-12-14T19:28:51.348Z",
+        "reason": "agent: the 'cards' are miniature app screenshots inside a throwaway mockup, not real nested UI"
       }
     ]
   }

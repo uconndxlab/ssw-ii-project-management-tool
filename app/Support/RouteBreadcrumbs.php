@@ -46,6 +46,12 @@ class RouteBreadcrumbs
             }
         } elseif ($routeName === 'profile.edit') {
             $items[] = ['label' => 'Profile', 'url' => route('profile'), 'current' => false];
+        } elseif ($routeName === 'agreements.report-builder.edit') {
+            $agreement = $route->parameter('agreement');
+            if ($agreement instanceof Agreement) {
+                $items[] = ['label' => 'Agreements', 'url' => route('agreements.index'), 'current' => false];
+                $items[] = ['label' => $agreement->name, 'url' => route('agreements.show', $agreement), 'current' => false];
+            }
         } elseif (Route::has($indexRoute) && $routeName !== $indexRoute) {
             $label = match ($resource) {
                 'contact-families' => 'Activity Families',
