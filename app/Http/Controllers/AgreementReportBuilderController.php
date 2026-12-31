@@ -13,6 +13,7 @@ use App\Models\ReportRequest;
 use App\Services\PrivateFileService;
 use App\Support\Reports\AgreementReportListing;
 use App\Support\Reports\Contracts\ReportModule;
+use App\Support\Reports\Modules\BaseReportModule;
 use App\Support\Reports\ReportContext;
 use App\Support\Reports\ReportExportCheck;
 use App\Support\Reports\ReportExportService;
@@ -41,10 +42,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class AgreementReportBuilderController extends Controller
 {
+    private const YEAR_RULES = [
+        'after:'.(BaseReportModule::FIRST_YEAR - 1).'-12-31',
+        'before:'.(BaseReportModule::LAST_YEAR + 1).'-01-01',
+    ];
+
     private const SETTINGS_RULES = [
         'title' => ['required', 'string', 'max:255'],
-        'period_start' => ['nullable', 'date'],
-        'period_end' => ['nullable', 'date', 'after_or_equal:period_start'],
+        'period_start' => ['nullable', 'date', ...self::YEAR_RULES],
+        'period_end' => ['nullable', 'date', ...self::YEAR_RULES, 'after_or_equal:period_start'],
         'settings' => ['sometimes', 'array'],
         'settings.include_internal_only' => ['sometimes', 'boolean'],
         'settings.include_cancelled' => ['sometimes', 'boolean'],
@@ -53,6 +59,8 @@ class AgreementReportBuilderController extends Controller
 
     private const SETTINGS_MESSAGES = [
         'title.required' => 'Enter a report title.',
+        'after' => BaseReportModule::YEAR_LIMIT.'.',
+        'before' => BaseReportModule::YEAR_LIMIT.'.',
         'period_end.after_or_equal' => 'The period end must be on or after the period start.',
     ];
 
@@ -291,9 +299,9 @@ class AgreementReportBuilderController extends Controller
             $shown = $setup->forDisplay($report);
             $this->applyDrafts($shown, $this->drafts($request));
             $config = $shown->blocks->findOrFail($source->id)->config;
-            $refused = $this->backwardsDates($module, $config, ReportContext::fromReport($report));
+            $refused = $this->refusedIssue($module, $config, ReportContext::fromReport($report));
             if ($refused !== null) {
-                return $refused;
+                return $refused->title.'.';
             }
 
             $report->blocks()->where('position', '>', $source->position)->increment('position');
@@ -342,7 +350,7 @@ class AgreementReportBuilderController extends Controller
             abort(404);
         }
 
-        $saved = DB::transaction(function () use ($report, $block, $validated): bool|string {
+        $saved = DB::transaction(function () use ($report, $block, $validated): bool|ReportIssue {
             // Report first, like every other section change, so a concurrent duplicate or reorder can't deadlock with this save.
             $this->lockReport($report);
             $locked = ReportBlock::query()->whereKey($block->getKey())->lockForUpdate()->value('version');
@@ -356,7 +364,7 @@ class AgreementReportBuilderController extends Controller
             // Read under the lock: the report's own dates may have just changed.
             $context = ReportContext::fromReport($report);
             $config = $this->postedConfig($block->refresh(), $validated['config'], $context);
-            $refused = $this->backwardsDates($this->modules->get($block->type), $config, $context);
+            $refused = $this->refusedIssue($this->modules->get($block->type), $config, $context);
             if ($refused !== null) {
                 return $refused;
             }
@@ -368,8 +376,8 @@ class AgreementReportBuilderController extends Controller
 
             return true;
         });
-        if (is_string($saved)) {
-            return $this->invalid($request, 'config.period', $saved);
+        if ($saved instanceof ReportIssue) {
+            return $this->invalid($request, 'config.'.$saved->field, $saved->title.'.');
         }
         if (! $saved) {
             return $this->conflict($request, 'This section was changed in another tab or by someone else.');
@@ -620,19 +628,18 @@ class AgreementReportBuilderController extends Controller
     }
 
     /**
-     * Why these section dates can't be saved, or null when they can.
+     * Why these section settings can't be saved, or null when they can.
      *
      * @param  array<string, mixed>  $saved
      */
-    private function backwardsDates(ReportModule $module, array $saved, ReportContext $context): ?string
+    private function refusedIssue(ReportModule $module, array $saved, ReportContext $context): ?ReportIssue
     {
         $config = $module->sanitizeConfig($saved, $context);
-        $issue = array_find(
-            $module->issues($saved, $config, $module->resolveData($config, $context), $context),
-            fn (ReportIssue $issue): bool => $issue->field === 'period' && $issue->stops,
-        );
 
-        return $issue === null ? null : $issue->title.'.';
+        return array_find(
+            $module->issues($saved, $config, $module->resolveData($config, $context), $context),
+            fn (ReportIssue $issue): bool => $issue->refused,
+        );
     }
 
     /** @return array<array-key, string> Section ids and their forms as query strings. */

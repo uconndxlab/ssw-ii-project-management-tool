@@ -437,3 +437,14 @@ it('uses the current year when a certification report has no period end', functi
 
     expect($module->defaultConfig(ReportContext::fromReport($report))['year'])->toBe(2024);
 });
+
+it('starts on the nearest year of the agreement when the report ends outside it', function (string $periodEnd, int $year) {
+    $agreement = Agreement::factory()->create(['start_date' => '2025-01-01', 'end_date' => '2026-12-31']);
+    $module = app(ReportModuleRegistry::class)->get('certification_progress');
+    $report = Report::factory()->forAgreement($agreement)->create(['period_start' => null, 'period_end' => $periodEnd]);
+
+    expect($module->defaultConfig(ReportContext::fromReport($report))['year'])->toBe($year);
+})->with([
+    'before' => ['2024-06-30', 2025],
+    'after' => ['2027-06-30', 2026],
+]);

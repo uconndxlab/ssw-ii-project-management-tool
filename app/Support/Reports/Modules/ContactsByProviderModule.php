@@ -47,6 +47,14 @@ class ContactsByProviderModule extends BaseReportModule
                 'Only that message will print.',
             );
         }
+        // Only the dates shown in the editor, and only while their column prints.
+        $mistyped = array_filter(
+            $config['show_end_date_column'] ? $data['organization_options'] : [],
+            fn (array $organization): bool => $this->mistypedYear($this->configDate($organization['end_date'])),
+        );
+        if ($mistyped !== []) {
+            $issues[] = $this->mistypedYearIssue('organization_end_dates', 'Check '.implode(', ', array_column($mistyped, 'name')).'.');
+        }
 
         return $issues;
     }

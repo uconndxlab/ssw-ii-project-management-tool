@@ -4,6 +4,7 @@ use App\Models\Activity;
 use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\AgreementDeliverable;
+use App\Models\Organization;
 use App\Models\Program;
 use App\Models\Report;
 use App\Models\ReportBlock;
@@ -53,7 +54,9 @@ it('checks each section\'s own dates against each other and the report', functio
         // Only one date is set, and the report's own end comes before it.
         ->and($period('2026-08-01', ''))->toBe([['period', 'The end date is before the start date', true]])
         ->and($period('2025-12-01', '2026-03-31'))->toBe([['period', 'These dates go outside the report period', false]])
-        ->and($period('', '2026-07-01'))->toBe([['period', 'These dates go outside the report period', false]]);
+        ->and($period('', '2026-07-01'))->toBe([['period', 'These dates go outside the report period', false]])
+        ->and($period('0026-02-01', ''))->toBe([['period', 'The year must be from 2000 to 2100', true]])
+        ->and($period('', '2101-01-01'))->toBe([['period', 'The year must be from 2000 to 2100', true]]);
 })->with([
     'deliverable' => ['deliverable', 'window_start', 'window_end', []],
     'custom table' => ['custom_deliverable', 'window_start', 'window_end', []],
@@ -83,6 +86,54 @@ it('warns when a section has nothing to print', function (string $type, array $c
     'activity types' => ['contacts_by_provider', ['activity_type_ids' => []], ['activity_type_ids', 'No activity types selected', false]],
     'candidates' => ['certification_progress', ['candidate_ids' => [], 'certificate_ids' => []], ['candidate_ids', 'No candidates selected', false]],
     'table rows' => ['custom_deliverable', ['activity_type_ids' => []], ['activity_type_ids', 'No rows selected', false]],
+]);
+
+it('checks the certification year against the agreement and the report', function (int|string $year, ?string $title, bool $stops = true) {
+    $agreement = Agreement::factory()->create(['start_date' => '2025-07-01', 'end_date' => '2026-12-31', 'extension_end_date' => '2027-04-30']);
+
+    $issues = array_filter(
+        sectionIssues(warningsReport($agreement), 'certification_progress', ['year' => $year]),
+        fn (array $issue): bool => $issue[0] === 'year',
+    );
+
+    expect(array_values($issues))->toBe($title === null ? [] : [['year', $title, $stops]]);
+})->with([
+    'before the agreement' => [2024, 'The year is outside the agreement'],
+    'the first year' => [2025, null],
+    'the last year of the report' => [2026, null],
+    'the extension, after the report' => [2027, 'The report ends before 2027', false],
+    'after the extension' => [2028, 'The year is outside the agreement'],
+    'three digits' => ['202', 'The year is outside the agreement'],
+    'five digits' => ['20266', 'The year is outside the agreement'],
+]);
+
+it('only rules out typing mistakes in the certification year when the agreement has no dates', function (int $year, bool $refused) {
+    $issues = sectionIssues(warningsReport(), 'certification_progress', ['year' => $year]);
+
+    expect(in_array(['year', 'The year is outside the agreement', true], $issues, true))->toBe($refused);
+})->with([
+    [1999, true],
+    [2000, false],
+    [2100, false],
+    [2101, true],
+]);
+
+it('checks the provider end dates only while their column prints', function (bool $shown, array $expected) {
+    $agreement = Agreement::factory()->create();
+    $provider = Organization::factory()->hasAttached($agreement)->create();
+
+    $issues = array_filter(
+        sectionIssues(warningsReport($agreement), 'contacts_by_provider', [
+            'show_end_date_column' => $shown,
+            'organization_end_dates' => [$provider->id => '0026-08-15'],
+        ]),
+        fn (array $issue): bool => $issue[0] === 'organization_end_dates',
+    );
+
+    expect(array_values($issues))->toBe($expected);
+})->with([
+    'column on' => [true, [['organization_end_dates', 'The year must be from 2000 to 2100', true]]],
+    'column off' => [false, []],
 ]);
 
 it('warns when contact details would print without titles', function () {
@@ -130,6 +181,38 @@ it('refuses to save an end date before the start date', function () {
 
     $save('2026-04-30')->assertOk();
     expect($block->fresh()->config['period_end'])->toBe('2026-04-30');
+});
+
+it('refuses to save a certification year outside the agreement', function () {
+    $agreement = Agreement::factory()->create(['start_date' => '2026-01-01', 'end_date' => '2027-04-30']);
+    $report = warningsReport($agreement);
+    $block = $report->blocks()->create(['type' => 'certification_progress', 'config' => ['year' => 2026]]);
+    $this->actingAs(createSystemAdmin());
+    $save = fn (string $year) => $this->putJson(
+        route('agreements.report-builder.blocks.update', [$agreement, $report, $block]),
+        ['version' => $block->fresh()->version, 'config' => ['year' => $year]],
+    );
+
+    $save('1900')->assertJsonValidationErrors(['config.year' => 'The year is outside the agreement.']);
+    expect($block->fresh()->config)->toBe(['year' => 2026]);
+
+    // The report ends in 2026, which only warns.
+    $save('2027')->assertOk();
+    expect($block->fresh()->config['year'])->toBe(2027);
+});
+
+it('keeps a certification year saved before the limits and stops the export', function () {
+    $agreement = Agreement::factory()->create(['start_date' => '2026-01-01', 'end_date' => '2026-12-31']);
+    $report = warningsReport($agreement);
+    $block = $report->blocks()->create(['type' => 'certification_progress', 'config' => ['year' => 1900]]);
+    $this->actingAs(createSystemAdmin());
+
+    $this->postJson(route('agreements.report-builder.export', [$agreement, $report]))
+        ->assertJsonValidationErrors(['blocks' => 'The year is outside the agreement. Use 2026.']);
+
+    $this->getJson(route('agreements.report-builder.blocks.edit', [$agreement, $report, $block]))
+        ->assertOk()
+        ->assertJsonPath('editor_html', fn (string $html): bool => str_contains($html, 'min="1" name="config[year]" value="1900"'));
 });
 
 it('checks section dates against report dates saved a moment earlier', function () {

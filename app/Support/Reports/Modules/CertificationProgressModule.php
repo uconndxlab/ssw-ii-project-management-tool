@@ -60,6 +60,20 @@ class CertificationProgressModule extends BaseReportModule
             $issues[] = new ReportIssue($field, rtrim($data['empty_message'], '.'), 'Only that message will print.');
         }
 
+        $year = $config['year'];
+        [$first, $last] = $this->agreementYears($context);
+        if ($year < $first || $year > $last) {
+            $issues[] = new ReportIssue(
+                'year',
+                'The year is outside the agreement',
+                $first === $last ? "Use {$first}." : "Use a year from {$first} to {$last}.",
+                stops: true,
+                refused: true,
+            );
+        } elseif ($context->periodEnd !== null && $year > $context->periodEnd->year) {
+            $issues[] = new ReportIssue('year', "The report ends before {$year}", 'Every quarter will print 0.');
+        }
+
         return $issues;
     }
 
@@ -71,7 +85,7 @@ class CertificationProgressModule extends BaseReportModule
 
         return [
             'heading' => '',
-            'year' => ($context->periodEnd ?? now())->year,
+            'year' => $this->defaultYear($context),
             'certificate_ids' => $this->intList($candidates->pluck('enrollments')->collapse()->pluck('certificate_id')->all()),
             'candidate_ids' => $candidates->pluck('id')->all(),
             'candidates_per_page' => 2,
@@ -84,7 +98,8 @@ class CertificationProgressModule extends BaseReportModule
 
         return [
             'heading' => $this->textOverride($config['heading'] ?? null, $this->label()),
-            'year' => $this->reportYear($config['year'] ?? null, $context),
+            // Any year is kept as typed, so issues() can say what's wrong with it. The cap only keeps it a real date.
+            'year' => min($this->intOrNull($config['year'] ?? null) ?? $available['year'], 9999),
             'certificate_ids' => $this->selectionIds($config['certificate_ids'] ?? [], $available['certificate_ids']),
             'candidate_ids' => $this->selectionIds($config['candidate_ids'] ?? [], $available['candidate_ids']),
             'candidates_per_page' => $this->candidatesPerPage($config['candidates_per_page'] ?? null),
@@ -228,21 +243,26 @@ class CertificationProgressModule extends BaseReportModule
         return 'certification-progress';
     }
 
-    private function reportYear(mixed $value, ReportContext $context): int
+    private function defaultYear(ReportContext $context): int
     {
-        $default = ($context->periodEnd ?? now())->year;
-        $year = null;
-        if (is_int($value)) {
-            $year = $value;
-        } elseif (is_string($value) && preg_match('/^\d{4}$/', $value) === 1) {
-            $year = (int) $value;
-        }
+        [$first, $last] = $this->agreementYears($context);
 
-        if ($year === null || $year < 1900 || $year > 2200) {
-            return $default;
-        }
+        return min($last, max($first, ($context->periodEnd ?? now())->year));
+    }
 
-        return $year;
+    /**
+     * The agreement's first and last year. Without a date, that side only rules out typing mistakes.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function agreementYears(ReportContext $context): array
+    {
+        $agreement = $context->agreement();
+
+        return [
+            $this->carbonDate($agreement->start_date)->year ?? self::FIRST_YEAR,
+            $this->carbonDate($agreement->extension_end_date ?? $agreement->end_date)->year ?? self::LAST_YEAR,
+        ];
     }
 
     private function candidatesPerPage(mixed $value): int
@@ -263,7 +283,7 @@ class CertificationProgressModule extends BaseReportModule
 
     private function cutoff(int $year, ReportContext $context): CarbonInterface
     {
-        $cutoff = Carbon::parse($year.'-12-31')->endOfDay();
+        $cutoff = Carbon::parse(sprintf('%04d-12-31', $year))->endOfDay();
         $periodEnd = $context->periodEnd?->copy()->endOfDay();
         if ($periodEnd !== null && $periodEnd->lt($cutoff)) {
             return $periodEnd;

@@ -59,7 +59,7 @@ export function syncIssues() {
         const note = noteFor(issue, index);
         if (field) {
             field.append(note);
-            describe(field.matches('fieldset') ? [field] : field.querySelectorAll('input[type="date"], select'), note, issue.stops);
+            describe(field.matches('fieldset') ? [field] : field.querySelectorAll('input[type="date"], input[type="number"], select'), note, issue.stops);
         } else {
             group.querySelector('.report-editor-group-body').prepend(note);
         }

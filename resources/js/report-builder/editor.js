@@ -315,7 +315,7 @@ export function initEditor() {
                 stale.push({ id, removed: removed(id) });
                 continue;
             }
-            // A value the field can't hold, like the year 202: the browser points at it.
+            // A value the field can't hold, like the year 2026.5: the browser points at it.
             if (id === state.openSection?.id && !state.editorForm.reportValidity()) {
                 refuse(id, 'Check the highlighted field.');
                 continue;

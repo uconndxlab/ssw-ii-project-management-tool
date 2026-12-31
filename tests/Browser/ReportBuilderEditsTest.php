@@ -125,6 +125,26 @@ it('names the section and keeps the rejected end date', function () {
     expect($section->fresh()->config)->toBe($config);
 });
 
+it('explains a refused certification year beside the field and saves once it is fixed', function () {
+    [$agreement, $report, $section] = builderReport(['certification_progress', ['year' => 1900]]);
+    $issue = '[data-field-name="config.year"] [data-issue-note]';
+
+    $page = openSection(openBuilder($agreement, $report), $section)
+        ->assertSeeIn($issue, 'The year is outside the agreement. Use 2026.')
+        ->assertAttributeContains('[name="config[year]"]', 'class', 'is-invalid')
+        ->type('[name="config[year]"]', '202')
+        ->click('[data-save-section]')
+        ->assertSeeIn('.app-toast', "wasn't saved. The year is outside the agreement.")
+        ->assertValue('[name="config[year]"]', '202');
+    expect($section->fresh()->config['year'])->toBe(1900);
+
+    $page->type('[name="config[year]"]', '2026')
+        ->assertNotPresent($issue)
+        ->click('[data-save-section]')
+        ->assertSeeIn('[data-section-status]', 'All changes saved');
+    expect($section->fresh()->config['year'])->toBe(2026);
+});
+
 it('goes to the refused dates from another section', function () {
     [$agreement, $report, $titlePage, $strengths] = builderReport(
         ['title_page', ['agreement_title' => 'Spring review', 'period_start' => '2026-05-15', 'period_end' => '2026-06-01']],

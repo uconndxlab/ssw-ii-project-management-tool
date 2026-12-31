@@ -442,6 +442,30 @@ it('rejects a period that ends before it starts', function () {
         ->assertJsonValidationErrors(['period_end' => 'The period end must be on or after the period start.']);
 });
 
+it('rejects a report period with a mistyped year', function (string $field, string $date) {
+    $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => $this->report->refresh()->version,
+        'title' => 'Winter report',
+        $field => $date,
+    ])->assertOnlyJsonValidationErrors([$field => 'The year must be from 2000 to 2100.']);
+
+    expect($this->report->fresh()->title)->toBe('Texas Summary');
+})->with([
+    'start too early' => ['period_start', '1999-12-31'],
+    'start too late' => ['period_start', '2101-01-01'],
+    'end too early' => ['period_end', '0026-06-30'],
+    'end too late' => ['period_end', '2206-06-30'],
+]);
+
+it('accepts the first and last day a report period can have', function () {
+    $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => $this->report->refresh()->version,
+        'title' => 'Winter report',
+        'period_start' => '2000-01-01',
+        'period_end' => '2100-12-31',
+    ])->assertOk();
+});
+
 it('adds, rejects, and inserts sections', function () {
     $this->actingAs($this->admin)->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
         'type' => 'not-a-section',
