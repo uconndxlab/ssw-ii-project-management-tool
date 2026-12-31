@@ -1,3 +1,5 @@
+import { guardLinks } from './leave-guard.js';
+
 // Tooltips for header buttons. Skipped when the button already shows exactly that text.
 document.querySelectorAll('[data-tip]').forEach((button) => {
     const label = button.querySelector('.app-header-btn-label');
@@ -131,37 +133,22 @@ if (header) {
             setState('saving');
         });
 
-        document.addEventListener('click', async (event) => {
-            const link = event.target.closest('a[href]');
-            if (!dirty || submitted || leaving || !link || event.defaultPrevented || event.button !== 0
-                || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
-                || link.hasAttribute('download') || (link.target && link.target !== '_self')
-                || link.matches('[data-bs-toggle], [data-bs-dismiss], [hx-get], [hx-post]')) {
-                return;
-            }
-
-            const sameDocument = link.origin === location.origin && link.pathname === location.pathname && link.search === location.search;
-            if (!['http:', 'https:'].includes(link.protocol) || (sameDocument && link.getAttribute('href').includes('#'))) {
-                return;
-            }
-
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            const confirmed = await window.appConfirm({
-                title: 'Leave without saving?',
-                record: header.querySelector('h1')?.textContent.trim(),
-                message: 'Your changes have not been saved. Leaving will discard them.',
-                action: 'Discard changes',
-                cancelLabel: 'Keep editing',
-                icon: 'bi-box-arrow-right',
-                trigger: link,
-            });
-
-            if (confirmed && link.isConnected) {
+        guardLinks({
+            isDirty: () => dirty && !submitted && !leaving,
+            record: () => header.querySelector('h1')?.textContent.trim(),
+            onLeave: () => {
                 leaving = true;
-                link.click();
+            },
+        });
+
+        document.addEventListener('app:session-warning', ({ detail }) => {
+            if (dirty) {
+                detail.message = 'Your unsaved changes will be lost.';
             }
-        }, true);
+        });
+        document.addEventListener('app:session-ended', () => {
+            leaving = true;
+        });
 
         // Ctrl/⌘ + S saves without the browser's own save dialog.
         document.addEventListener('keydown', (event) => {

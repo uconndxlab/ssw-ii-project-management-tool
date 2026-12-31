@@ -1,4 +1,5 @@
 import { initializeInlineStringList } from '../inline-string-list.js';
+import { guardLinks } from '../leave-guard.js';
 import { syncVerticalEdges } from '../table-scroll.js';
 import { disposeTooltips, initTooltips } from '../tooltips.js';
 import { bindScrollRegion, cancelJump, markInView, scrollToBlock, slidePaper, updatePaperZoom } from './canvas.js';
@@ -93,6 +94,12 @@ function initNewReportModal() {
 }
 
 initNewReportModal();
+
+function settingsEdited() {
+    return [...state.settingsModal.querySelector('form').elements].some((field) => {
+        return field.type === 'checkbox' ? field.checked !== field.defaultChecked : field.value !== (field.defaultValue ?? field.value);
+    });
+}
 
 export function initEditor() {
     const collapsedGroupsKey = 'report-builder:collapsed-groups';
@@ -1017,6 +1024,29 @@ export function initEditor() {
         event.preventDefault();
         event.returnValue = '';
     });
+    guardLinks({
+        isDirty: () => draftIds().length > 0 && !state.reloading,
+        record: () => state.titleEl.textContent,
+        onLeave: () => {
+            draftIds().forEach(dropDraft);
+            state.reloading = true;
+        },
+    });
+    document.addEventListener('app:session-warning', ({ detail }) => {
+        detail.message = [
+            draftIds().length > 0 && 'Keep this tab open and your unsaved edits will be here when you sign back in.',
+            settingsEdited() && 'Your unsaved changes to the report settings will be lost.',
+        ].filter(Boolean).join(' ');
+    });
+    document.addEventListener('app:session-ended', () => {
+        state.reloading = true;
+    });
+    // The Back button can show this page as it was left, with edits that were discarded.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted && state.reloading) {
+            window.location.reload();
+        }
+    });
 
     // Bootstrap sets aria-hidden before focus leaves; blur first so focus is never inside a hidden dialog.
     state.settingsModal.addEventListener('hide.bs.modal', (event) => {
@@ -1025,10 +1055,7 @@ export function initEditor() {
             return;
         }
         const form = state.settingsModal.querySelector('form');
-        const edited = [...form.elements].some((field) => {
-            return field.type === 'checkbox' ? field.checked !== field.defaultChecked : field.value !== (field.defaultValue ?? field.value);
-        });
-        if (edited) {
+        if (settingsEdited()) {
             event.preventDefault();
             // Opened during the Escape press that got here, the dialog would be closed by that same press.
             setTimeout(async () => {

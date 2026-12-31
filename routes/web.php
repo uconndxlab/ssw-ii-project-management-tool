@@ -49,6 +49,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::delete('/recent', [RecentRecordController::class, 'clear'])->name('recent.clear');
 
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/session', [AuthController::class, 'session'])->name('session');
 
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');

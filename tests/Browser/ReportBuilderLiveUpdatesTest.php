@@ -4,6 +4,7 @@ use App\Enums\ActivityAction;
 use App\Models\Activity;
 use App\Models\ActivityType;
 use App\Models\ReportBlock;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Route;
 
@@ -249,52 +250,102 @@ it('never marks my own save as an update', function () {
         ->assertMissing("[data-outdated-tab=\"{$strengths->id}\"]");
 });
 
-it('says once that I was signed out, keeps my edits, and stops checking', function () {
+it('goes to login when I was signed out, and has my edits when I sign back in', function (Closure $notice) {
     [$agreement, $report, $strengths] = builderReport(['strengths', bulletConfig(['Saved bullet'])]);
     $page = openSection(openBuilder($agreement, $report), $strengths)
         ->type('[data-inline-string-input]', 'My bullet')
         ->assertSeeIn("[data-canvas-block=\"{$strengths->id}\"]", 'My bullet');
+    $user = auth()->user();
 
     auth()->logout();
-    checkForUpdates($page)
-        ->assertSeeIn('.app-toast', 'You were signed out. Sign in again to continue.')
-        ->assertValue('[data-inline-string-input]', 'My bullet');
+    $notice($page);
+    $page->assertPathIs('/login')->assertSee('You were signed out. Sign in to continue.');
 
-    expect(fn () => checkForUpdates($page, 1000))->toThrow(Exception::class, 'The page never checked for updates.');
-    $page->assertCount('.app-toast', 1)->assertSeeIn('[data-section-status]', 'Unsaved changes');
-});
-
-it('says that I was signed out when I save, and keeps my edits', function (Closure $signOut) {
-    [$agreement, $report, $strengths] = builderReport(['strengths', bulletConfig(['Saved bullet'])]);
-    $page = openSection(openBuilder($agreement, $report), $strengths)
-        ->type('[data-inline-string-input]', 'My bullet')
-        ->assertSeeIn("[data-canvas-block=\"{$strengths->id}\"]", 'My bullet');
-
-    $signOut();
-    $page->click('[data-save-section]')
-        ->assertSeeIn('.app-toast', 'You were signed out. Sign in again to continue.')
+    signInAgain($page, $user)
         ->assertValue('[data-inline-string-input]', 'My bullet')
         ->assertSeeIn('[data-section-status]', 'Unsaved changes');
-
     expect($strengths->fresh()->config)->toBe(bulletConfig(['Saved bullet']));
 })->with([
-    'signed out in another tab' => [fn () => auth()->logout()],
-    // Laravel skips this check in tests, so the expired form is played here.
-    'session expired' => [fn () => Route::matched(fn () => throw new TokenMismatchException('CSRF token mismatch.'))],
+    'saving' => [fn ($page) => $page->click('[data-save-section]')],
+    'typing' => [fn ($page) => $page->type('[data-inline-string-input]', 'My bullet')->keys('[data-inline-string-input]', ['End', '!', 'Backspace'])],
+    'the 30-second check' => [fn ($page) => $page->script("setInterval(() => document.dispatchEvent(new Event('visibilitychange')), 50)")],
 ]);
 
-it('shows one signed out message however much I type or save', function () {
+it('does not show my edits to someone else who signs in after me', function () {
     [$agreement, $report, $strengths] = builderReport(['strengths', bulletConfig(['Saved bullet'])]);
-    $page = openSection(openBuilder($agreement, $report), $strengths);
-    auth()->logout();
+    $page = openSection(openBuilder($agreement, $report), $strengths)
+        ->type('[data-inline-string-input]', 'My bullet')
+        ->assertSeeIn("[data-canvas-block=\"{$strengths->id}\"]", 'My bullet');
 
-    $page->type('[data-inline-string-input]', 'My bullet')
-        ->assertSeeIn('.app-toast', 'You were signed out. Sign in again to continue.')
+    auth()->logout();
+    $page->click('[data-save-section]')->assertPathIs('/login');
+
+    signInAgain($page, createSystemAdmin())->assertVisible('[data-builder-checks]');
+    openSection($page, $strengths)
+        ->assertValue('[data-inline-string-input]', 'Saved bullet')
+        ->assertSeeIn('[data-section-status]', 'All changes saved')
+        ->assertDontSee('My bullet');
+});
+
+it('asks to try again when its form token is old, and then saves', function () {
+    [$agreement, $report, $strengths] = builderReport(['strengths', bulletConfig(['Saved bullet'])]);
+    $page = openSection(openBuilder($agreement, $report), $strengths)
+        ->type('[data-inline-string-input]', 'My bullet')
+        ->assertSeeIn("[data-canvas-block=\"{$strengths->id}\"]", 'My bullet');
+
+    // Laravel skips this check in tests, so it is played here: the old token is refused every time.
+    $refused = false;
+    Route::matched(function (RouteMatched $event) use (&$refused) {
+        if ($event->request->isMethod('PUT') && $event->request->header('X-CSRF-TOKEN') === 'old') {
+            $refused = true;
+            throw new TokenMismatchException('CSRF token mismatch.');
+        }
+    });
+    $page->script('document.querySelector("[name=csrf-token]").content = "old"');
+    $page->click('[data-save-section]')
+        ->assertSeeIn('.app-toast', 'Try again.')
+        ->assertValue('[data-inline-string-input]', 'My bullet')
         ->click('[data-save-section]')
-        ->assertEnabled('[data-save-section]');
-    checkForUpdates($page)
-        ->assertCount('.app-toast', 1)
-        ->assertValue('[data-inline-string-input]', 'My bullet');
+        ->assertSeeIn('[data-section-status]', 'All changes saved');
+
+    expect($refused)->toBeTrue();
+    expect($strengths->fresh()->config['groups'][0]['items'])->toBe(['My bullet']);
+});
+
+it('asks before a link leaves with unsaved edits, and drops them when I discard', function () {
+    [$agreement, $report, $strengths] = builderReport(['strengths', bulletConfig(['Saved bullet'])]);
+    $page = openSection(openBuilder($agreement, $report), $strengths)
+        ->type('[data-inline-string-input]', 'My bullet')
+        ->assertSeeIn('[data-section-status]', 'Unsaved changes')
+        ->click('a.report-builder-back')
+        ->assertSeeIn('[data-confirm-dialog]', 'Leave without saving?')
+        ->click('Keep editing')
+        ->assertValue('[data-inline-string-input]', 'My bullet')
+        ->click('a.report-builder-back')
+        ->click('[data-confirm-accept]')
+        ->assertPathIs(route('agreements.show', $agreement, absolute: false));
+
+    $page->script('history.back()');
+    $page->assertPathIs(route('agreements.report-builder.edit', [$agreement, $report], absolute: false))
+        ->assertVisible('[data-builder-checks]');
+    openSection($page, $strengths)
+        ->assertValue('[data-inline-string-input]', 'Saved bullet')
+        ->assertSeeIn('[data-section-status]', 'All changes saved')
+        ->assertDontSee('My bullet');
+});
+
+it('says in the expiry warning that changed report settings will be lost', function () {
+    [$agreement, $report] = builderReport(['strengths', bulletConfig(['Saved bullet'])]);
+    $page = openBuilder($agreement, $report)
+        ->click('[data-open-settings]')
+        ->type('#report-settings-title', 'New title');
+
+    $page->script("localStorage.setItem('app-session-used', document.querySelector('[name=app-session]').dataset.user + ':' + (Date.now() - 116 * 60000))");
+    $page->script("document.dispatchEvent(new Event('visibilitychange'))");
+    $page->assertSeeIn('[data-confirm-dialog]', 'Your unsaved changes to the report settings will be lost.')
+        ->assertDontSeeIn('[data-confirm-dialog]', 'Keep this tab open')
+        ->click('Stay signed in')
+        ->assertValue('#report-settings-title', 'New title');
 });
 
 it('says that the report is gone when someone deleted it', function () {

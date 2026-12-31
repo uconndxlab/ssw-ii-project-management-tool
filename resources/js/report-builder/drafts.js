@@ -3,9 +3,9 @@ import { outdated, outdatedIds, syncMarks, syncNotices, waitingForReport } from 
 
 // Unsaved edits by section: { fields, baseline, version }. `fields` is the form now and `baseline` the form as saved,
 // both as query strings; `version` is the saved version the edits were made on.
-// They're kept for this tab, so a reload doesn't lose them. If someone saved the section meanwhile, `version` is
-// out of date and a refresh lays these edits on the newest saved fields.
-const storageKey = `report-builder:drafts:${window.location.pathname}`;
+// They're kept for this person in this tab, so a reload or signing in again doesn't lose them. If someone saved the
+// section meanwhile, `version` is out of date and a refresh lays these edits on the newest saved fields.
+const storageKey = `report-builder:drafts:${state.live?.user}:${window.location.pathname}`;
 const drafts = restoreDrafts();
 let revision = drafts.size > 0 ? 1 : 0;
 let saving = false;

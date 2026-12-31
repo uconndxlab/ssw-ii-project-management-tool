@@ -3,7 +3,7 @@ import { dropDraft, getDraft, syncUnsaved } from './drafts.js';
 import { syncExportCheck } from './export-check.js';
 import { outlineIds, sectionName } from './outline.js';
 import { checkPreview } from './preview.js';
-import { announce, toast, toastSignedOut } from './request.js';
+import { announce, toast } from './request.js';
 import { state } from './state.js';
 import { activityTitle, listSummary, markViewed, removed, syncMarks, waitingForReport } from './viewed.js';
 
@@ -131,14 +131,10 @@ function watch() {
         checking = true;
         try {
             const failed = await checkPreview(ready);
-            if ([401, 403, 404].includes(failed)) {
+            if ([403, 404].includes(failed)) {
                 stopped = true;
                 clearInterval(timer);
-                if (failed === 401) {
-                    toastSignedOut();
-                } else {
-                    toast('This report was deleted or you no longer have access.', 'warning');
-                }
+                toast('This report was deleted or you no longer have access.', 'warning');
             }
         } finally {
             checking = false;

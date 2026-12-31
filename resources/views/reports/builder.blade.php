@@ -237,8 +237,8 @@
                         </x-form-options>
                     </div>
                     <div class="modal-footer">
-                        <button type="submit" class="btn btn-primary">Save settings</button>
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save settings</button>
                     </div>
                 </form>
             </div>

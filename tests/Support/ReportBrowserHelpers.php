@@ -3,8 +3,18 @@
 use App\Models\Agreement;
 use App\Models\Report;
 use App\Models\ReportBlock;
+use App\Models\User;
 use Pest\Browser\Api\AwaitableWebpage;
 use Pest\Browser\Api\PendingAwaitablePage;
+
+/** Fills in the login page the browser was sent to. Factory users all have the password "password". */
+function signInAgain(AwaitableWebpage|PendingAwaitablePage $page, User $user): AwaitableWebpage|PendingAwaitablePage
+{
+    return $page->type('#email', $user->email)
+        ->type('#password', 'password')
+        ->click('Login')
+        ->assertNotPresent('#password');
+}
 
 /**
  * A 2026 agreement and its report with these sections, in this order.

@@ -1,3 +1,4 @@
+import { renew, sessionUsed, signedOut } from '../session.js';
 import { state } from './state.js';
 
 export function announce(message) {
@@ -13,15 +14,6 @@ export function announce(message) {
 export function toast(message, tone) {
     if (typeof window.appToast === 'function') {
         return window.appToast(message, { tone });
-    }
-}
-
-let signedOutToast;
-
-// Once signed out, every save, preview and check fails for this one reason, so it is said once and stays up.
-export function toastSignedOut() {
-    if (!signedOutToast?.isConnected) {
-        signedOutToast = toast('You were signed out. Sign in again to continue.', 'warning');
     }
 }
 
@@ -66,7 +58,7 @@ export async function request(url, method, body, { silent = false, reportStale =
             method,
             headers: {
                 Accept: 'application/json',
-                'X-CSRF-TOKEN': state.token,
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                 'X-Requested-With': 'XMLHttpRequest',
             },
             body: body ?? undefined,
@@ -75,14 +67,17 @@ export async function request(url, method, body, { silent = false, reportStale =
         return fail(`${failure} Check your connection and try again.`);
     }
 
-    // Every endpoint answers with JSON, so a redirect can only be the login page. An expired session answers 419.
-    if (response.redirected || response.status === 419) {
-        if (silent) {
-            return { failed: 401 };
-        }
-        toastSignedOut();
+    // Every endpoint answers with JSON, so a redirect can only be the login page.
+    if (response.redirected || response.status === 401) {
+        signedOut();
         return null;
     }
+    // The form token is old: get the new one, so trying again works.
+    if (response.status === 419) {
+        await renew();
+        return fail(`${failure} Try again.`);
+    }
+    sessionUsed();
     // An unreadable body (e.g. a dropped connection) is a failure.
     const payload = await response.json().catch(() => null);
     if (response.ok && payload !== null) {

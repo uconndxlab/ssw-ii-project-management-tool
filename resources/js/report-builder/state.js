@@ -9,7 +9,6 @@ export const state = {
     olderDrafts: new Set(),
     refreshing: false,
     typingUntil: 0,
-    token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '',
     outlineRoot: shell?.querySelector('[data-report-outline]'),
     menu: shell?.querySelector('.report-builder-rail [data-add-menu]'),
     flyout: shell?.querySelector('[data-add-flyout-menu]'),

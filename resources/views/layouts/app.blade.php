@@ -11,6 +11,8 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
 
     @auth
+        {{-- session.js reads this. "Remember me" signs the person in again by itself, so it needs no warning, unless logging out elsewhere made its cookie useless. --}}
+        <meta name="app-session" data-url="{{ route('session') }}" data-user="{{ auth()->id() }}" data-minutes="{{ config('session.lifetime') }}" @if(str_contains((string) request()->cookie(auth()->getRecallerName()), '|'.auth()->user()->getRememberToken().'|')) data-remembered @endif>
         <script>
             (function () {
                 var state = null;
@@ -27,7 +29,8 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 
-    <!-- HTMX -->
+    <!-- HTMX: Back loads the page again instead of a saved copy, which could be from before signing out -->
+    <meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true}'>
     <script src="https://unpkg.com/htmx.org@1.9.10" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
 </head>
 <body @class(['app-rail-hidden' => $__env->hasSection('hide-rail')]) data-repeater-has-errors="{{ $errors->any() ? 'true' : 'false' }}">
