@@ -11,10 +11,13 @@ use App\Models\Report;
 use App\Models\ReportBlock;
 use App\Models\ReportRequest;
 use App\Models\SubActivity;
+use App\Support\Reports\ReportModuleRegistry;
+use App\Support\Reports\ReportPageSplitter;
 use App\Support\Reports\ReportPdfRenderer;
 use Dom\HTMLDocument;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Mockery\MockInterface;
 use Mpdf\MpdfException;
 
 beforeEach(function () {
@@ -72,9 +75,11 @@ it('refuses report builder routes to a program admin', function (string $method,
     ['POST', 'agreements.report-builder.store'],
     ['GET', 'agreements.report-builder.edit'],
     ['PATCH', 'agreements.report-builder.update'],
+    ['POST', 'agreements.report-builder.preview'],
     ['POST', 'agreements.report-builder.blocks.store'],
     ['POST', 'agreements.report-builder.blocks.duplicate'],
     ['GET', 'agreements.report-builder.blocks.edit'],
+    ['POST', 'agreements.report-builder.blocks.edit'],
     ['PUT', 'agreements.report-builder.blocks.update'],
     ['POST', 'agreements.report-builder.blocks.reorder'],
     ['DELETE', 'agreements.report-builder.blocks.destroy'],
@@ -233,9 +238,6 @@ it('renders the builder toolbar, outline actions, and paper', function () {
     $response = $this->actingAs($this->admin)
         ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]));
 
-    // The bare data-confirm attribute is what makes the shared dialog intercept the export.
-    expect($response->getContent())->toMatch('/<button[^>]*data-export-button[^>]*\sdata-confirm\s/');
-
     $response
         ->assertOk()
         ->assertSee('data-builder-toolbar', false)
@@ -254,12 +256,7 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertSee('Fit width')
         ->assertSee('aria-label="Report settings"', false)
         ->assertSee('Export PDF')
-        ->assertSee('data-confirm-title="Export this report?"', false)
-        ->assertSee('data-confirm-record="Texas Summary"', false)
-        ->assertSee('data-confirm-action="Export PDF"', false)
-        ->assertSee('data-confirm-tone="primary"', false)
-        ->assertSee('This logs an export and saves a snapshot of the report as it is now.', false)
-        ->assertSee('The report stays a draft you can keep editing.', false)
+        ->assertSeeInOrder(['data-export-dialog', 'Export Texas Summary', 'Saved', '0 exports', 'Each export is saved with the agreement', 'data-export-form', 'data-export-submit'], false)
         ->assertSee('All changes saved')
         ->assertSee('aria-label="Section actions for Title Page', false)
         ->assertSee('aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"', false)
@@ -269,7 +266,7 @@ it('renders the builder toolbar, outline actions, and paper', function () {
         ->assertSee('aria-label="Insert after Title Page', false)
         ->assertSee('aria-label="Remove Title Page', false)
         ->assertSee('3 in report', false)
-        ->assertSee('data-editor-done', false)
+        ->assertSeeInOrder(['data-save-all', 'data-discard-section', 'data-save-section'], false)
         ->assertSee('data-canvas-block="'.$this->titleBlock->id.'"', false)
         ->assertSee('data-paper-label', false)
         ->assertSee('data-outline-item="'.$this->titleBlock->id.'"', false)
@@ -296,7 +293,7 @@ it('says the report is not exported yet and gives the year of a past edit in the
     $this->actingAs($this->admin)
         ->get(route('agreements.report-builder.edit', [$this->agreement, $this->report]))
         ->assertOk()
-        ->assertSee('data-builder-activity>Edited Dec 9, 2026 · Not exported yet<', false);
+        ->assertSee('data-builder-activity>0 exports · Edited Dec 9, 2026<', false);
 });
 
 it('shows the latest export date and the new edit date after a section is added', function () {
@@ -307,7 +304,7 @@ it('shows the latest export date and the new edit date after a section is added'
     $this->actingAs($this->admin)
         ->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), ['type' => 'deliverable'])
         ->assertOk()
-        ->assertJsonPath('activity_label', 'Edited Dec 9 · Exported Dec 3');
+        ->assertJsonPath('activity_label', '2 exports, last Dec 3 · Edited Dec 9');
 });
 
 it('returns the new edit date when report settings or a section are saved', function () {
@@ -317,14 +314,14 @@ it('returns the new edit date when report settings or a section are saved', func
     $this->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
         'version' => $this->report->fresh()->version,
         'title' => 'Texas Summary',
-    ])->assertOk()->assertJsonPath('activity_label', 'Edited Dec 9 · Not exported yet');
+    ])->assertOk()->assertJsonPath('activity_label', '0 exports · Edited Dec 9');
 
     $this->travelTo('2026-12-10 12:00:00');
 
     $this->putJson(route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $this->titleBlock]), [
         'version' => $this->titleBlock->fresh()->version,
         'config' => [],
-    ])->assertOk()->assertJsonPath('activity_label', 'Edited Dec 10 · Not exported yet');
+    ])->assertOk()->assertJsonPath('activity_label', '0 exports · Edited Dec 10');
 });
 
 it('offers the custom deliverable table only from the Deliverable Progress flyout', function () {
@@ -443,6 +440,30 @@ it('rejects a period that ends before it starts', function () {
         'period_end' => '2026-02-01',
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['period_end' => 'The period end must be on or after the period start.']);
+});
+
+it('rejects a report period with a mistyped year', function (string $field, string $date) {
+    $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => $this->report->refresh()->version,
+        'title' => 'Winter report',
+        $field => $date,
+    ])->assertOnlyJsonValidationErrors([$field => 'The year must be from 2000 to 2100.']);
+
+    expect($this->report->fresh()->title)->toBe('Texas Summary');
+})->with([
+    'start too early' => ['period_start', '1999-12-31'],
+    'start too late' => ['period_start', '2101-01-01'],
+    'end too early' => ['period_end', '0026-06-30'],
+    'end too late' => ['period_end', '2206-06-30'],
+]);
+
+it('accepts the first and last day a report period can have', function () {
+    $this->actingAs($this->admin)->patchJson(route('agreements.report-builder.update', [$this->agreement, $this->report]), [
+        'version' => $this->report->refresh()->version,
+        'title' => 'Winter report',
+        'period_start' => '2000-01-01',
+        'period_end' => '2100-12-31',
+    ])->assertOk();
 });
 
 it('adds, rejects, and inserts sections', function () {
@@ -598,6 +619,42 @@ it('keeps every section setting in its ordered, initially open editor group', fu
     }
 });
 
+it('previews unsaved edits without saving them', function () {
+    $block = ReportBlock::factory()->for($this->report)->create(['type' => 'contact_list']);
+    $before = [$block->refresh()->config, $block->version, $this->report->refresh()->updated_at];
+    $drafts = json_encode([$block->id => 'config[heading]=Unsaved+heading&config[orientation]=landscape']);
+
+    $response = $this->actingAs($this->admin)->postJson(route('agreements.report-builder.preview', [$this->agreement, $this->report]), [
+        'drafts' => $drafts,
+        'active_block_id' => $block->id,
+    ])->assertOk();
+
+    expect($response->json('canvas_html'))->toContain('Unsaved heading', 'report-sheet--landscape')
+        ->and($response->json('outline_html'))->toContain('Unsaved heading')
+        ->and($response->json('editor.editor_html'))->toContain('value="Unsaved heading"')
+        ->and($response->json('editor.version'))->toBe($before[1])
+        ->and([$block->refresh()->config, $block->version, $this->report->refresh()->updated_at])->toEqual($before);
+});
+
+it('keeps showing unsaved edits when another section changes, and copies what is on screen', function () {
+    $block = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable', 'config' => ['heading_override' => 'Saved']]);
+    $payload = ['drafts' => json_encode([$block->id => 'config[heading_override]=Unsaved+heading'])];
+    $scope = [$this->agreement, $this->report];
+    $this->actingAs($this->admin);
+
+    $this->postJson(route('agreements.report-builder.blocks.store', $scope), $payload + ['type' => 'contact_list'])
+        ->assertOk()->assertSee('Unsaved heading');
+    $this->putJson(route('agreements.report-builder.blocks.update', [...$scope, $this->titleBlock]), $payload + [
+        'version' => $this->titleBlock->refresh()->version,
+        'config' => ['subtitle' => 'New subtitle'],
+    ])->assertOk()->assertSee('Unsaved heading');
+    expect($block->refresh()->config['heading_override'])->toBe('Saved');
+
+    $copyId = $this->postJson(route('agreements.report-builder.blocks.duplicate', [...$scope, $block]), $payload)->assertOk()->json('block_id');
+    expect(ReportBlock::query()->findOrFail($copyId)->config['heading_override'])->toBe('Unsaved heading')
+        ->and($block->refresh()->config['heading_override'])->toBe('Saved');
+});
+
 it('stores posted page orientation and sharing on a section', function (string $sharePage, bool $stored) {
     $block = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable']);
 
@@ -722,6 +779,47 @@ it('shifts both following sections when inserting after the first of three', fun
     expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $response->json('block_id'), ...$following->modelKeys()]);
 });
 
+it('starts a new deliverable section on the first active deliverable the report does not use yet', function (array $used, string $expected) {
+    $factory = AgreementDeliverable::factory()->for($this->agreement)->completionByContact();
+    $ids = [
+        'C' => $factory->create(['sort_order' => 3])->id,
+        'B' => $factory->create(['sort_order' => 2])->id,
+        'A' => $factory->create(['sort_order' => 1])->id,
+        'retired' => $factory->retired()->create(['sort_order' => 0])->id,
+        'not chosen' => null,
+    ];
+    foreach ($used as $name) {
+        ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable', 'config' => ['deliverable_id' => $ids[$name]]]);
+    }
+
+    $added = $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), ['type' => 'deliverable'])
+        ->assertOk();
+
+    expect(ReportBlock::findOrFail($added->json('block_id'))->config['deliverable_id'])->toBe($ids[$expected]);
+})->with([
+    'none used' => [[], 'A'],
+    'a gap in the middle' => [['A', 'C'], 'B'],
+    'a section with none chosen, which shows the first' => [['not chosen'], 'B'],
+    'a retired one used' => [['retired'], 'A'],
+    'all used' => [['A', 'B', 'C'], 'A'],
+]);
+
+it('counts an unsaved deliverable change when a new deliverable section is added', function () {
+    [$first, $second] = AgreementDeliverable::factory()->for($this->agreement)->completionByContact()->count(2)
+        ->sequence(['sort_order' => 1], ['sort_order' => 2])->create();
+    $section = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable', 'config' => ['deliverable_id' => $first->id]]);
+
+    $added = $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
+            'type' => 'deliverable',
+            'drafts' => json_encode([$section->id => "config[deliverable_id]={$second->id}"]),
+        ])->assertOk();
+
+    expect(ReportBlock::findOrFail($added->json('block_id'))->config['deliverable_id'])->toBe($first->id);
+    expect($section->fresh()->config)->toBe(['deliverable_id' => $first->id]);
+});
+
 it('duplicates a section with its settings directly below the source and shifts later sections', function () {
     $source = ReportBlock::factory()->for($this->report)->create([
         'type' => 'deliverable',
@@ -775,6 +873,7 @@ it('returns 404 for a section from another report on the same agreement', functi
     expect($block->fresh()->config)->toBe([]);
 })->with([
     ['GET', 'edit'],
+    ['POST', 'edit'],
     ['POST', 'duplicate'],
     ['PUT', 'update'],
     ['DELETE', 'destroy'],
@@ -1011,6 +1110,7 @@ it('duplicates a draft onto a new editable copy', function () {
 it('deletes a draft and returns to the reporting tab', function () {
     $this->actingAs($this->admin)
         ->delete(route('agreements.report-builder.destroy', [$this->agreement, $this->report]))
+        ->assertStatus(303)
         ->assertRedirect(route('agreements.show', $this->agreement).'#reporting')
         ->assertSessionHas('success', 'Draft deleted');
 
@@ -1029,11 +1129,46 @@ it('refuses to export an empty draft', function () {
     expect(ReportRequest::query()->count())->toBe(0);
 });
 
+it('holds the place of a removed deliverable and refuses the export until another is chosen', function (bool $retired) {
+    $kept = AgreementDeliverable::factory()->for($this->agreement)->create(['sort_order' => 1]);
+    $removed = AgreementDeliverable::factory()->for($this->agreement)->create(['sort_order' => 2]);
+    $title = ($retired ? $removed->reportLabel() : 'This deliverable').' was removed from the agreement';
+    $removedId = $removed->id;
+    $block = ReportBlock::factory()->for($this->report)->create([
+        'type' => 'deliverable',
+        'config' => ['deliverable_id' => $removedId],
+    ]);
+    $retired ? $removed->forceFill(['retired_at' => now()])->save() : $removed->delete();
+    $export = route('agreements.report-builder.export', [$this->agreement, $this->report]);
+    $update = route('agreements.report-builder.blocks.update', [$this->agreement, $this->report, $block]);
+
+    // Saving something else in the section must not lose the removed choice.
+    $saved = $this->actingAs($this->admin)->putJson($update, [
+        'version' => $block->refresh()->version,
+        'config' => ['deliverable_id' => $removedId, 'show_previous' => '0'],
+    ])->assertOk();
+
+    expect($block->refresh()->config['deliverable_id'])->toBe($removedId)
+        ->and($saved->json('canvas_html'))->toContain('report-missing-card', e($title))
+        ->and($saved->json('editor_html'))->toContain('data-missing-choice="'.$removedId.'"', e($title));
+
+    $this->postJson($export)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['blocks' => $title]);
+    expect(ReportRequest::query()->count())->toBe(0);
+
+    $this->putJson($update, [
+        'version' => $block->version,
+        'config' => ['deliverable_id' => $kept->id],
+    ])->assertOk();
+    $this->post($export)->assertDownload();
+})->with(['retired' => true, 'deleted' => false]);
+
 it('shows a friendly error when the pdf cannot be created', function () {
     Storage::fake();
-    $this->partialMock(ReportPdfRenderer::class, function (MockInterface $renderer): void {
-        $renderer->shouldReceive('renderPdfBinary')->andThrow(new MpdfException('Unable to render'));
-    });
+    $renderer = Mockery::mock(ReportPdfRenderer::class, [app(ReportModuleRegistry::class), app(ReportPageSplitter::class)])->makePartial();
+    $renderer->shouldReceive('renderPdfBinary')->andThrow(new MpdfException('Unable to render'));
+    $this->instance(ReportPdfRenderer::class, $renderer);
     $countBefore = ReportRequest::query()->count();
 
     $this->actingAs($this->admin)
@@ -1042,6 +1177,25 @@ it('shows a friendly error when the pdf cannot be created', function () {
         ->assertSessionHas('error', "The PDF couldn't be created. Try exporting again.");
 
     expect(ReportRequest::query()->count())->toBe($countBefore);
+});
+
+it('works out each section once for an export', function () {
+    Storage::fake();
+    ReportBlock::factory()->for($this->report)->create(['type' => 'contact_list', 'config' => []]);
+    $activityQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$activityQueries): void {
+        $activityQueries += str_contains($query->sql, 'engagement_date') ? 1 : 0;
+    });
+    app(ReportPdfRenderer::class)->resolveBlocks($this->report->fresh(), true);
+    $once = $activityQueries;
+    $activityQueries = 0;
+
+    $this->actingAs($this->admin)
+        ->post(route('agreements.report-builder.export', [$this->agreement, $this->report]))
+        ->assertDownload();
+
+    expect($once)->toBeGreaterThan(0)
+        ->and($activityQueries)->toBe($once);
 });
 
 it('exports a pdf when the preview sends page breaks', function () {

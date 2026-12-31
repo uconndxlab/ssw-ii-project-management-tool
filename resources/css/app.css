@@ -3650,7 +3650,7 @@ a.app-row-link:focus-visible::after {
 }
 
 .inline-string-list .repeater-icon-btn-danger:not(:hover),
-.report-module-editor [data-remove-group]:not(:hover) {
+.report-module-editor :is([data-remove-group], [data-remove-missing]):not(:hover, .btn) {
     color: var(--bs-secondary-color);
 }
 
@@ -4654,6 +4654,7 @@ a.app-row-link:focus-visible::after {
 
 .report-builder-state {
     display: flex;
+    gap: 0.5rem;
     margin-top: 1px;
     color: var(--app-muted);
     font-size: 0.75rem;
@@ -4671,16 +4672,34 @@ a.app-row-link:focus-visible::after {
     font-size: inherit;
 }
 
-.report-builder-state .report-save-status::before {
-    margin-inline: 0.25rem;
-    color: var(--app-muted);
-    content: '·';
+.report-builder-checks {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: -0.25rem;
+    padding: 0 0.25rem;
+    background: none;
+    border: 0;
+    border-radius: 4px;
 }
 
-/* Too narrow for both dates; the agreement's Reports tab still shows them. */
+.report-builder-checks[hidden] {
+    display: none;
+}
+
+.report-builder-checks:hover {
+    background: var(--app-surface-fill);
+}
+
+.report-builder-checks > :is(span, .bi) {
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
+
+/* Too narrow for the dates; the export dialog still shows them. */
 @media (max-width: 1199.98px) {
-    .report-builder-activity,
-    .report-builder-state .report-save-status::before {
+    .report-builder-activity {
         display: none;
     }
 }
@@ -4721,8 +4740,330 @@ a.app-row-link:focus-visible::after {
     font-size: 0.8125rem;
 }
 
-.report-save-status.is-unsaved {
+.report-save-status.is-unsaved,
+.report-unsaved {
+    color: var(--bs-warning-text-emphasis);
+}
+
+/* The amber dot always comes with words: beside it, or hidden for screen readers in the section list. */
+.report-unsaved {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    letter-spacing: normal;
+    white-space: nowrap;
+}
+
+.report-unsaved[hidden] {
+    display: none;
+}
+
+.report-unsaved::before,
+.report-save-status.is-unsaved::before {
+    display: inline-block;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--bs-warning);
+    border-radius: 50%;
+    content: '';
+}
+
+.report-save-status.is-unsaved::before {
+    margin-right: 0.375rem;
+}
+
+:is(.form-label, .form-check-label, .report-bullet-group-name) > .report-unsaved {
+    margin-left: 0.5rem;
+}
+
+/* Triangle: can be ignored. Red octagon: stops the export. The shape carries the difference, not only the color. */
+.report-issue {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3125rem;
+    color: var(--bs-warning-text-emphasis);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    letter-spacing: normal;
+    white-space: nowrap;
+}
+
+.report-issue[hidden] {
+    display: none;
+}
+
+.report-issue > .bi {
+    color: var(--bs-warning);
+}
+
+.report-issue.is-stop {
     color: var(--bs-danger-text-emphasis);
+}
+
+.report-issue.is-stop > .bi {
+    color: var(--bs-danger);
+}
+
+.report-issue.is-live,
+.report-issue.is-live > .bi,
+.report-check-group--live > .report-check-title > .bi,
+.report-notice > .bi {
+    color: var(--app-accent);
+}
+
+body:has(.report-builder-shell) .app-toasts {
+    inset: auto auto 1.5rem 1rem;
+}
+
+/* The editor covers the page here, so stay clear of its Save and Discard buttons. */
+@media (max-width: 991.98px) {
+    body:has(#report-block-drawer.is-open) .app-toasts {
+        bottom: 5.5rem;
+    }
+}
+
+.report-notices {
+    margin: -1.25rem -1.25rem 1.25rem;
+}
+
+.report-notice:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    color: var(--app-ink);
+    font-size: 0.8125rem;
+    background: var(--app-accent-subtle);
+    border-bottom: 1px solid var(--app-line);
+}
+
+.report-notice > div {
+    flex: 1;
+}
+
+.report-notice small {
+    display: block;
+    color: var(--app-muted);
+    font-size: inherit;
+}
+
+.report-notice .btn:not(:hover, :active) {
+    background: #fff;
+}
+
+.report-notice:has(.report-notice-theirs:not([hidden])) {
+    align-items: flex-start;
+}
+
+.report-notice-theirs {
+    position: relative;
+    margin-top: 0.5rem;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--app-line);
+    border-radius: 6px;
+}
+
+.report-notice-theirs .report-scroll {
+    max-height: 12rem;
+    padding: 0.5rem 0.75rem;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.report-notice-theirs .report-scroll:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: -2px;
+}
+
+.report-notice-theirs strong {
+    font-weight: 600;
+}
+
+.report-notice-theirs dl {
+    margin: 0;
+}
+
+.report-notice-theirs dt {
+    margin-top: 0.375rem;
+    color: var(--app-muted);
+    font-weight: 500;
+}
+
+.report-notice-theirs dd {
+    display: list-item;
+    margin: 0 0 0 1rem;
+}
+
+.report-export-dialog {
+    width: min(36rem, calc(100% - 2rem));
+}
+
+.report-check-heading {
+    margin-bottom: 1rem;
+}
+
+.report-check-heading h2 {
+    overflow-wrap: anywhere;
+}
+
+.report-check-heading p {
+    margin: 0.125rem 0 0;
+    color: var(--app-muted);
+    font-size: 0.8125rem;
+}
+
+.report-check-group {
+    margin-bottom: 0.75rem;
+    overflow: hidden;
+    border: 1px solid var(--app-line);
+    border-radius: var(--bs-border-radius-lg);
+}
+
+.report-check-group[hidden],
+.report-check-row[hidden] {
+    display: none;
+}
+
+.report-check-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    color: var(--app-ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+}
+
+.report-check-title > span {
+    margin-left: auto;
+    font-weight: 400;
+}
+
+.report-check-group--live > .report-check-title {
+    flex-wrap: wrap;
+    background: var(--app-accent-subtle);
+}
+
+.report-check-title .btn-link {
+    margin-left: auto;
+    padding: 0;
+    font-size: 0.8125rem;
+    text-decoration: none;
+}
+
+.report-check-title .btn-link + span {
+    margin-left: 0.75rem;
+}
+
+.report-check-group--fix > .report-check-title {
+    background: var(--bs-danger-bg-subtle);
+}
+
+.report-check-group--fix > .report-check-title > .bi {
+    color: var(--bs-danger);
+}
+
+.report-check-group--warning > .report-check-title {
+    background: var(--bs-warning-bg-subtle);
+}
+
+.report-check-group--warning > .report-check-title > .bi {
+    color: var(--bs-warning);
+}
+
+.report-check-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    padding: 0.625rem 0.75rem;
+}
+
+.report-check-row:not(:first-child) {
+    border-top: 1px solid var(--app-line);
+}
+
+.report-check-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+.report-check-text > strong {
+    display: block;
+    color: var(--app-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.report-check-text > span {
+    color: var(--app-muted);
+}
+
+.report-check-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.report-check-ignored {
+    margin-top: 0.75rem;
+    font-size: 0.8125rem;
+}
+
+.report-check-ignored > summary {
+    width: fit-content;
+    color: var(--app-muted);
+}
+
+.report-check-ignored > .report-check-group {
+    margin-block: 0.5rem 0;
+}
+
+.report-check-note {
+    margin: 0.75rem 0 0;
+    color: var(--app-muted);
+    font-size: 0.8125rem;
+}
+
+.report-check-status {
+    flex: 1 1 7.5rem;
+    align-self: center;
+    margin: 0;
+    color: var(--app-muted);
+    font-size: 0.8125rem;
+}
+
+@media (max-width: 575.98px) {
+    .report-check-status:not(:empty) {
+        flex-basis: 100%;
+    }
+}
+
+.report-issue-note {
+    display: flex;
+    margin-top: 0.375rem;
+    font-weight: 400;
+    white-space: normal;
+}
+
+.report-editor-group-body > .report-issue-note {
+    margin-top: 0;
+}
+
+.report-bullet-group > .report-issue-note {
+    margin-top: 0;
+    padding: 0 0.75rem 0.75rem;
 }
 
 .report-builder-workspace {
@@ -5099,7 +5440,7 @@ a.app-row-link:focus-visible::after {
 /* Rows never change height: hover only tints the row and reveals the grip and the actions button. */
 .report-outline-row {
     display: grid;
-    grid-template-columns: 1rem 1.25rem minmax(0, 1fr) 1.75rem;
+    grid-template-columns: 1rem 1.25rem minmax(0, 1fr) auto 1.75rem;
     align-items: start;
     column-gap: 0.5rem;
     padding: 0.5rem 0.375rem 0.5rem 0.25rem;
@@ -5170,6 +5511,18 @@ a.app-row-link:focus-visible::after {
     color: var(--app-muted);
     font-size: 0.8125rem;
     line-height: 1.125rem;
+}
+
+.report-outline-marks {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 1.25rem;
+}
+
+/* With nothing to mark, give the column gap back to the name. */
+.report-outline-marks:not(:has(> :not([hidden]))) {
+    margin-left: -0.5rem;
 }
 
 .report-outline-more {
@@ -5319,6 +5672,8 @@ a.app-row-link:focus-visible::after {
 }
 
 .report-builder-back:focus-visible,
+.report-builder-checks:focus-visible,
+.report-page-note button:focus-visible,
 .report-builder-icon-btn:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--app-ring);
@@ -5398,9 +5753,130 @@ a.app-row-link:focus-visible::after {
     zoom: 1;
 }
 
-.report-sheet.is-active .report-paper-sheet {
+.report-sheet.is-active .report-paper-sheet,
+.report-sheet.is-active .report-missing-card:not(:has(~ .report-paper-sheet)) {
     outline: 2px solid var(--app-accent);
     outline-offset: 4px;
+}
+
+/* The status reads as a label. Only its action takes focus. */
+.report-page-note:not([hidden]) {
+    display: inline-flex;
+    flex: none;
+    align-items: stretch;
+    margin-top: 0.25rem;
+    color: var(--app-ink);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.375rem;
+    white-space: nowrap;
+    background: #fff;
+    border: 1px solid var(--app-accent-line);
+    border-radius: 6px;
+}
+
+.report-page-note > span {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+    color: inherit;
+    font: inherit;
+}
+
+.report-page-note > span > .bi {
+    color: var(--app-accent);
+    font-size: 0.6875rem;
+    line-height: 1;
+}
+
+.report-page-note.is-warning {
+    border-color: var(--bs-warning-border-subtle);
+}
+
+.report-page-note.is-warning > span > .bi {
+    color: var(--bs-warning);
+}
+
+.report-page-note.is-stop {
+    border-color: var(--bs-danger-border-subtle);
+}
+
+.report-page-note.is-stop > span > .bi {
+    color: var(--bs-danger);
+}
+
+.report-page-note button {
+    display: grid;
+    place-items: center;
+    width: 1.5rem;
+    padding: 0;
+    color: var(--app-accent);
+    font-size: 0.8125rem;
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--app-line);
+    border-radius: 0 5px 5px 0;
+}
+
+.report-page-note button:hover {
+    background: var(--app-accent-subtle);
+}
+
+.report-builder-canvas:not(.has-side-labels) .report-paper-label {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.25rem 0.5rem;
+}
+
+/* Takes the place of a page that can't print. It is app chrome, so it doesn't zoom with the paper. */
+.report-missing-card {
+    max-width: 30rem;
+    margin-inline: auto;
+    padding: 0.75rem 1rem;
+    box-shadow: var(--app-card-shadow);
+}
+
+.report-missing-card + .report-missing-card {
+    margin-top: 0.5rem;
+}
+
+/* The same mark as on the card: it stops the export. */
+.report-module-editor .alert-danger::before {
+    content: "\f336" / "";
+}
+
+.report-missing-picks {
+    margin-bottom: 0.5rem;
+}
+
+/* As tall as the Remove all button, which comes and goes. */
+.report-missing-picks::before {
+    line-height: 2rem;
+}
+
+div.report-missing-pick {
+    min-height: 2rem;
+}
+
+.report-missing-pick {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+li.report-missing-pick {
+    padding-top: 0.375rem;
+}
+
+.report-missing-pick > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.report-missing-pick > button {
+    flex: none;
 }
 
 .report-shared-region {
@@ -5412,7 +5888,7 @@ a.app-row-link:focus-visible::after {
 /* Labels sit in a left gutter so nothing reads as printed content; shared labels get their top from JS. */
 .report-builder-canvas.has-side-labels {
     /* Reserve the full label gutter even when the sheet overflows. */
-    padding-left: calc(120px + max(0px, var(--report-center-shift, 0px)));
+    padding-left: calc(144px + max(0px, var(--report-center-shift, 0px)));
 }
 
 .has-side-labels .report-sheet > .report-paper-label {
@@ -5422,14 +5898,14 @@ a.app-row-link:focus-visible::after {
     flex-direction: column;
     align-items: flex-end;
     gap: 0.125rem;
-    width: 6.5rem;
+    width: 8rem;
     margin: 0;
     text-align: right;
 }
 
-/* Phone-narrow canvas: no gutter, and the gap between shared sections is too small for a label. */
+/* Without a gutter, shared labels follow the sheet, outside the printed page. */
 .report-builder-canvas:not(.has-side-labels) .report-paper-label--shared {
-    display: none;
+    margin-top: 0.5rem;
 }
 
 .has-side-labels .report-sheet.is-active > .report-paper-label:not(.report-paper-label--shared) {
@@ -5534,7 +6010,10 @@ a.app-row-link:focus-visible::after {
 
 #report-block-drawer .form-drawer-footer {
     align-items: center;
-    justify-content: space-between;
+}
+
+#report-block-drawer .form-drawer-footer .report-save-status {
+    margin-right: auto;
 }
 
 #report-block-drawer legend.form-label {
@@ -5555,6 +6034,7 @@ a.app-row-link:focus-visible::after {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.75rem;
     padding-block: 1rem 0.75rem;
     border-radius: var(--bs-border-radius-sm);
     list-style: none;
@@ -5573,6 +6053,17 @@ a.app-row-link:focus-visible::after {
     /* Transparent, not none: forced-colors mode drops the box-shadow ring and shows this outline instead. */
     outline: 2px solid transparent;
     box-shadow: var(--app-ring);
+}
+
+.report-editor-group-marks {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-left: auto;
+}
+
+.report-editor-group[open] > .report-editor-group-header > .report-editor-group-marks {
+    display: none;
 }
 
 .report-editor-group-chevron {
@@ -5685,6 +6176,11 @@ a.app-row-link:focus-visible::after {
     display: flex;
     justify-content: space-between;
     width: 100% !important;
+}
+
+.report-checklist [data-checklist-count] {
+    order: 1;
+    margin-left: auto;
 }
 
 .report-checklist-box {
@@ -5881,6 +6377,19 @@ a.app-row-link:focus-visible::after {
         flex-shrink: 0;
     }
 
+    body:has(.report-builder-shell) .app-toasts {
+        left: calc(300px + 2rem);
+    }
+
+    body:has(.report-builder-workspace.is-outline-collapsed) .app-toasts {
+        left: 5.5rem;
+    }
+
+    /* A section's menu opens over the messages. The list sits at 3, so its menu can't rise above that by itself. */
+    body:has(.report-builder-rail .dropdown-menu.show) .app-toasts {
+        z-index: 2;
+    }
+
     .report-builder-workspace {
         --report-outline-width: 300px;
         flex: 1 1 auto;
@@ -5967,7 +6476,16 @@ a.app-row-link:focus-visible::after {
         gap: 0.5625rem;
     }
 
-    .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-row, .report-outline-insert) {
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-notice {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-row {
+        display: contents;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) :is(.report-outline-row > :not(.report-outline-marks), .report-outline-insert, .report-notice > :not(.bi)) {
         display: none;
     }
 
@@ -5989,6 +6507,27 @@ a.app-row-link:focus-visible::after {
 
     .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-item::after {
         content: none;
+    }
+
+    /* Keep only the last visible mark: issue, then live change, then unsaved. */
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-marks {
+        position: absolute;
+        inset: 50% 0.09375rem auto auto;
+        transform: translateY(-50%);
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-outline-marks > :has(~ :not([hidden])) {
+        display: none;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-issue {
+        font-size: 0.5625rem;
+    }
+
+    .is-outline-collapsed .report-builder-rail:not(.is-peek) .report-unsaved::before {
+        width: 0.375rem;
+        height: 0.375rem;
+        margin-right: 0.09375rem;
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -6097,6 +6636,19 @@ a.app-row-link:focus-visible::after {
     #report-block-drawer.form-drawer--dock .form-drawer-panel {
         transform: none;
         transition: opacity var(--app-duration-fast) var(--app-ease);
+    }
+}
+
+/* At phone width the counts need their own row clear of Save all. */
+@media (max-width: 479.98px) {
+    .report-builder-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+        padding-block: 0.5rem;
+    }
+
+    .report-builder-toolbar-actions {
+        grid-column: 1;
     }
 }
 

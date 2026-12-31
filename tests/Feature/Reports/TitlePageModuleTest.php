@@ -134,6 +134,8 @@ it('lists nobody and flags the source when no national coach is assigned', funct
 it('uses chosen people only for the custom source and still appends extra names', function () {
     $agreement = Agreement::factory()->create();
     $chosen = User::factory()->create(['name' => 'Zoe Logger']);
+    // Before the report's dates, which don't limit who can be chosen.
+    Activity::factory()->hasAttached($agreement)->create(['user_id' => $chosen->id, 'engagement_date' => '2020-01-01']);
     $agreement->users()->attach(User::factory()->create(['name' => 'Sam Staff']));
     $report = reportForAgreement($agreement);
     $context = ReportContext::fromReport($report);

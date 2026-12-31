@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,7 +53,12 @@ class AuthController extends Controller
 
             $request->session()->regenerate();
 
-            return redirect()->intended('/');
+            // The page to return to belongs to whoever signed in last on this browser. Anyone else starts on Home.
+            if (! in_array($request->cookie('last_user'), [null, (string) $user->id], true)) {
+                $request->session()->forget('url.intended');
+            }
+
+            return redirect()->intended('/')->withCookie(cookie()->forever('last_user', (string) $user->id));
         }
 
         throw ValidationException::withMessages([
@@ -67,6 +73,12 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/login');
+        return redirect('/login')->with('logged_out', true);
+    }
+
+    /** Asking extends the session. The page gets the current token, which changes when someone signs in again. */
+    public function session(): JsonResponse
+    {
+        return response()->json(['user' => Auth::id(), 'token' => csrf_token()]);
     }
 }

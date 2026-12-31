@@ -10,6 +10,9 @@ use Mpdf\HTMLParserMode;
 use Mpdf\Mpdf;
 use RuntimeException;
 
+/**
+ * @phpstan-type ResolvedBlock array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string, issues: list<ReportIssue>, ignored: list<ReportIssue>}
+ */
 class ReportPdfRenderer
 {
     public function __construct(
@@ -18,15 +21,16 @@ class ReportPdfRenderer
     ) {}
 
     /**
-     * @return list<array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}>
+     * @param  array<string, ResolvedBlock>  $known  Sections already resolved with the same config and settings, by id.
+     * @return list<ResolvedBlock>
      */
-    public function resolveBlocks(Report $report, bool $isPdf = false): array
+    public function resolveBlocks(Report $report, bool $isPdf = false, array $known = []): array
     {
         $context = ReportContext::fromReport($report, $isPdf);
         $resolved = [];
 
         foreach ($report->blocks as $block) {
-            $entry = $this->resolveBlockEntry($block, $context);
+            $entry = $known[$block->id] ?? $this->resolveBlockEntry($block, $context);
             if ($entry === null) {
                 continue;
             }
@@ -40,7 +44,7 @@ class ReportPdfRenderer
     }
 
     /**
-     * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null
+     * @return ResolvedBlock|null
      */
     public function resolveBlock(Report $report, ReportBlock $block, bool $isPdf = false): ?array
     {
@@ -61,8 +65,9 @@ class ReportPdfRenderer
 
     /**
      * @param  array<array-key, mixed>  $pageBreaks
+     * @param  list<ResolvedBlock>|null  $blocks  Sections already resolved for the PDF, so they aren't worked out twice.
      */
-    public function renderPdfBinary(Report $report, array $pageBreaks = []): string
+    public function renderPdfBinary(Report $report, array $pageBreaks = [], ?array $blocks = null): string
     {
         $tempDir = storage_path('framework/cache/mpdf');
         File::ensureDirectoryExists($tempDir);
@@ -85,7 +90,7 @@ class ReportPdfRenderer
             ."\n".view('reports.pdf.shared-styles')->render();
         $mpdf->WriteHTML($css, HTMLParserMode::HEADER_CSS);
 
-        foreach ($this->pages($report, $pageBreaks) as $page) {
+        foreach ($this->pages($report, $pageBreaks, $blocks) as $page) {
             if ($page['new_sheet']) {
                 $mpdf->AddPage($page['orientation']);
                 // A later AddPage() with no orientation falls back to this default.
@@ -106,11 +111,12 @@ class ReportPdfRenderer
 
     /**
      * @param  array<array-key, mixed>  $pageBreaks
+     * @param  list<ResolvedBlock>|null  $blocks
      * @return list<array{html: string, new_sheet: bool, orientation: string, footer: bool}>
      */
-    private function pages(Report $report, array $pageBreaks): array
+    private function pages(Report $report, array $pageBreaks, ?array $blocks = null): array
     {
-        $blocks = $this->resolveBlocks($report, true);
+        $blocks ??= $this->resolveBlocks($report, true);
         $pages = [];
         foreach ($blocks === [] ? [null] : $blocks as $index => $block) {
             array_push($pages, ...$this->blockPages($report, $block, $index === 0, $pageBreaks));
@@ -120,7 +126,7 @@ class ReportPdfRenderer
     }
 
     /**
-     * @param  array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null  $block
+     * @param  ResolvedBlock|null  $block
      * @param  array<array-key, mixed>  $pageBreaks
      * @return list<array{html: string, new_sheet: bool, orientation: string, footer: bool}>
      */
@@ -160,7 +166,7 @@ class ReportPdfRenderer
     }
 
     /**
-     * @return array{id: string, type: string, module: ReportModule, config: array<string, mixed>, data: array<string, mixed>, orientation: string, layout: array{orientation?: string, share_page?: bool}, share_page: bool, subtitle: ?string}|null
+     * @return ResolvedBlock|null
      */
     private function resolveBlockEntry(ReportBlock $block, ReportContext $context): ?array
     {
@@ -176,6 +182,8 @@ class ReportPdfRenderer
         $subtitle = isset($data['heading']) && is_string($data['heading']) && $data['heading'] !== ''
             ? $data['heading']
             : $module->outlineSubtitle($config, $context);
+        [$ignored, $issues] = collect($module->issues($block->config, $config, $data, $context))
+            ->partition(fn (ReportIssue $issue): bool => ! $issue->stops && in_array($issue->key($block->id), $context->report->ignored_warnings ?? [], true));
 
         return [
             'id' => $block->id,
@@ -187,16 +195,23 @@ class ReportPdfRenderer
             'orientation' => $layout['orientation'] ?? ReportPageLayout::PORTRAIT,
             'share_page' => false,
             'subtitle' => $subtitle,
+            'issues' => array_values($issues->all()),
+            'ignored' => array_values($ignored->all()),
         ];
     }
 
     /**
-     * @param  array{layout: array{orientation?: string, share_page?: bool}, orientation: string}  $entry
-     * @param  array{type: string, orientation: string}|null  $previous
+     * @param  array{layout: array{orientation?: string, share_page?: bool}, orientation: string, issues: list<ReportIssue>}  $entry
+     * @param  array{type: string, orientation: string, issues: list<ReportIssue>}|null  $previous
      */
     private function effectiveSharePage(array $entry, ?array $previous): bool
     {
         if ($previous === null || ($entry['layout']['share_page'] ?? false) !== true) {
+            return false;
+        }
+
+        // A section with no page can't share one.
+        if (array_any([...$entry['issues'], ...$previous['issues']], fn (ReportIssue $issue): bool => $issue->replacesPage)) {
             return false;
         }
 

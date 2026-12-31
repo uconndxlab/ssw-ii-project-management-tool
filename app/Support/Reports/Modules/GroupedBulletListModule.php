@@ -5,6 +5,7 @@ namespace App\Support\Reports\Modules;
 use App\Models\Agreement;
 use App\Models\Program;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use Illuminate\Support\Collection;
 
 abstract class GroupedBulletListModule extends BaseReportModule
@@ -97,6 +98,23 @@ abstract class GroupedBulletListModule extends BaseReportModule
             'has_any_items' => $hasItems,
             'is_pdf' => $context->isPdf,
         ];
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        $programs = $data['available_programs']->pluck('id')->all();
+        $issues = [];
+        foreach ($config['groups'] as $group) {
+            // The key keeps the program's id after sanitizeConfig drops the link.
+            if (preg_match('/^program-(\d+)$/', $group['key'], $match) === 1 && ! in_array((int) $match[1], $programs, true)) {
+                $issues[] = new ReportIssue('groups.'.$group['key'], $group['label'].' is no longer on this agreement', 'Remove its list from the section.', stops: true);
+            }
+        }
+        if (! $data['has_any_items']) {
+            $issues[] = new ReportIssue('groups', 'Nothing is listed', 'Only the heading will print.');
+        }
+
+        return $issues;
     }
 
     protected function viewName(): string

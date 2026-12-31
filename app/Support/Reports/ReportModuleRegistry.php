@@ -57,7 +57,7 @@ class ReportModuleRegistry
 
         return [
             'type' => $module->key(),
-            'config' => $module->sanitizeConfig(array_replace($module->defaultConfig($context), $overrides), $context),
+            'config' => ReportPicks::keep($module, $module->sanitizeConfig(array_replace($module->defaultConfig($context), $overrides), $context)),
         ];
     }
 

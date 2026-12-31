@@ -1,7 +1,9 @@
 import { syncVerticalEdges } from '../table-scroll.js';
-import { cancelJump, markInView, slidePaper } from './canvas.js';
-import { blockUrl, markSaved, request, setStatus } from './request.js';
-import { discardPending, state } from './state.js';
+import { markInView } from './canvas.js';
+import { dropDraft, setSaving } from './drafts.js';
+import { refreshPreview, sendChange } from './preview.js';
+import { announce, blockUrl, toast } from './request.js';
+import { state } from './state.js';
 
 // --app-ease, for the rows the script animates itself.
 const moveEase = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -18,10 +20,19 @@ export function outlineIds() {
     return outlineItems().map((item) => item.dataset.outlineItem).filter((id) => typeof id === 'string');
 }
 
+export function sectionName(id) {
+    const items = outlineItems();
+    const index = items.findIndex((item) => item.dataset.outlineItem === id);
+
+    return index < 0
+        ? 'A section that is no longer on the report'
+        : `${index + 1}. ${items[index].dataset.blockSubtitle || items[index].dataset.blockLabel}`;
+}
+
 export function syncExport() {
     const button = state.shell.querySelector('[data-export-button]');
     if (button instanceof HTMLButtonElement) {
-        // An export in progress keeps it locked until releaseExport runs.
+        // An export in progress keeps it locked for a moment.
         button.disabled = outlineItems().length === 0 || button.getAttribute('aria-busy') === 'true';
     }
 }
@@ -161,7 +172,7 @@ function pointerPoint(event) {
     return { x: point.clientX, y: point.clientY };
 }
 
-export function initOutline({ applyFragments, editor }) {
+export function initOutline({ editor }) {
     const menu = state.menu.parentElement;
     const menuHome = menu.parentElement;
 
@@ -186,6 +197,15 @@ export function initOutline({ applyFragments, editor }) {
 
     window.addEventListener('click', anchorMenu, true);
     window.addEventListener('keydown', anchorMenu, true);
+
+    function listChanged() {
+        if (!state.live.waiting.list) {
+            return false;
+        }
+        toast('The section list changed. Refresh it first.', 'info');
+        state.shell.querySelector('[data-refresh-list]').focus({ preventScroll: true });
+        return true;
+    }
 
     function bindSortable() {
         const list = state.outlineRoot?.querySelector('[data-outline-list]');
@@ -215,6 +235,11 @@ export function initOutline({ applyFragments, editor }) {
                         state.ignoreRowClick = false;
                     }, 50);
                 }
+                if (state.live.waiting.list) {
+                    state.dragIds.forEach((id) => list.append(outlineItem(id)));
+                    listChanged();
+                    return;
+                }
                 const ids = outlineIds();
                 if (ids.join('\n') === state.dragIds.join('\n')) {
                     return;
@@ -235,7 +260,8 @@ export function initOutline({ applyFragments, editor }) {
                 ? toggle.closest('[data-outline-item]')?.dataset.outlineItem
                 : null;
             // After a keyboard move, focus stays on the moved row.
-            const refocus = state.outlineRoot.contains(document.activeElement) ? document.activeElement.dataset.outlineJump : null;
+            const focus = document.activeElement;
+            const refocus = state.outlineRoot.contains(focus) ? focus.closest('[data-outline-item]')?.dataset.outlineItem : null;
             releaseMenu();
             menuHome.append(menu);
             state.outlineRoot.querySelectorAll('.report-outline-more [data-bs-toggle="dropdown"]').forEach((rowToggle) => {
@@ -248,7 +274,8 @@ export function initOutline({ applyFragments, editor }) {
                 state.outlineRoot.querySelector(`[data-outline-item="${CSS.escape(reopen)}"] .report-outline-insert`)?.focus({ preventScroll: true });
             }
             if (refocus) {
-                state.outlineRoot.querySelector(`[data-outline-jump="${CSS.escape(refocus)}"]`)?.focus({ preventScroll: true });
+                const selector = focus.closest('.report-outline-more') ? '.app-row-actions-toggle' : '[data-outline-jump]';
+                (outlineItem(refocus)?.querySelector(selector) ?? state.shell.querySelector('[data-outline-pin]')).focus({ preventScroll: true });
             }
             state.outlineRoot.scrollTop = top;
             bindSortable();
@@ -262,26 +289,24 @@ export function initOutline({ applyFragments, editor }) {
     }
 
     async function persistOrder(ids, animate = null) {
-        // Edits and reorders write separate rows, but both responses redraw the preview, so the edit lands first.
-        if (!state.conflicted && !(await editor.flushPending())) {
-            return;
-        }
-
+        // The redraw replaces the rows, so it waits for the swap animation to finish.
         const settled = animate?.();
         const body = new URLSearchParams();
         ids.forEach((id) => body.append('block_ids[]', id));
-        setStatus('Saving…');
-        // The redraw replaces the rows, so it waits for the swap animation to finish.
-        const [payload] = await Promise.all([request(state.shell.dataset.reorderUrl, 'POST', body), settled]);
+        setSaving(true);
+        const payload = await sendChange(state.shell.dataset.reorderUrl, 'POST', body, { settled });
+        setSaving(false);
         if (!payload) {
-            window.location.reload();
+            await refreshPreview();
             return;
         }
-        applyFragments(payload);
-        markSaved('Section order saved');
+        announce('Section order saved');
     }
 
     function move(id, direction) {
+        if (listChanged()) {
+            return;
+        }
         const ids = outlineIds();
         const index = ids.indexOf(id || '');
         const swap = index + direction;
@@ -293,7 +318,6 @@ export function initOutline({ applyFragments, editor }) {
         const current = next[index];
         next[index] = next[swap];
         next[swap] = current;
-        // Looked up after the flush: an autosave response can redraw the rows first.
         persistOrder(next, () => swapRows(outlineItems()[index], outlineItems()[swap]));
     }
 
@@ -353,24 +377,15 @@ export function initOutline({ applyFragments, editor }) {
     }
 
     async function createBlock(url, body, message, keyboard) {
-        if (!state.conflicted && state.blockDrawer?.classList.contains('is-open')) {
-            const saved = await editor.flushPending();
-            if (!saved) {
-                return;
-            }
-        }
-
-        setStatus('Saving…');
-        const payload = await request(url, 'POST', body);
+        setSaving(true);
+        const payload = await sendChange(url, 'POST', body ?? undefined);
+        setSaving(false);
         if (!payload) {
             return;
         }
-        applyFragments(payload);
-        markSaved(message);
+        announce(message);
         if (typeof payload.block_id === 'string') {
             resizeRow(outlineItem(payload.block_id), true);
-        }
-        if (!state.conflicted && typeof payload.block_id === 'string') {
             await editor.openBlock(payload.block_id, keyboard);
         }
     }
@@ -389,32 +404,19 @@ export function initOutline({ applyFragments, editor }) {
         }
 
         if (state.currentBlockId === id) {
-            discardPending();
-            state.openSequence += 1;
-            cancelJump();
-            const flight = state.autosaveFlight;
-            state.currentBlockId = null;
-            slidePaper(() => state.blockDrawer?.classList.remove('is-open'));
-            if (flight) {
-                await flight;
-            }
-            discardPending();
-        } else if (!state.conflicted && (state.editorDirty || state.autosaveTimer !== null || state.autosaveFlight)) {
-            const saved = await editor.flushPending();
-            if (!saved) {
-                return;
-            }
+            editor.closeEditor();
         }
 
-        setStatus('Saving…');
+        setSaving(true);
         const leaving = resizeRow(outlineItem(id), false);
-        const [payload] = await Promise.all([request(blockUrl(id), 'DELETE'), leaving?.finished.catch(() => {})]);
+        const payload = await sendChange(blockUrl(id), 'DELETE', undefined, { settled: leaving?.finished.catch(() => {}) });
+        setSaving(false);
         if (!payload) {
             leaving?.cancel();
             return;
         }
-        applyFragments(payload);
-        markSaved('Section removed');
+        dropDraft(id);
+        announce('Section removed');
     }
 
     state.shell.addEventListener('click', (event) => {
@@ -427,6 +429,14 @@ export function initOutline({ applyFragments, editor }) {
 
         if (target.closest('[data-outline-item]') && state.ignoreRowClick) {
             state.ignoreRowClick = false;
+            return;
+        }
+
+        if (target.closest('[data-add-toggle], [data-add-block-type], [data-duplicate-block], [data-remove-block]') && listChanged()) {
+            const toggle = target.closest('[data-add-toggle]');
+            if (toggle) {
+                window.bootstrap.Dropdown.getInstance(toggle)?.hide();
+            }
             return;
         }
 
@@ -479,6 +489,10 @@ export function initOutline({ applyFragments, editor }) {
 
         const edit = target.closest('[data-edit-block]');
         if (edit instanceof HTMLElement && edit.dataset.editBlock) {
+            if (edit.dataset.editField !== undefined) {
+                void editor.showField(edit.dataset.editBlock, edit.dataset.editField);
+                return;
+            }
             editor.openBlock(edit.dataset.editBlock, fromKeyboard);
             return;
         }

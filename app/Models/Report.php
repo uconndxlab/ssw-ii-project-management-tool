@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * @property ReportStatus $status
@@ -20,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $period_start
  * @property Carbon|null $period_end
  * @property array<string, mixed>|null $settings_json
+ * @property list<string>|null $ignored_warnings Keys from ReportIssue::key().
  */
 class Report extends Model
 {
@@ -46,6 +48,7 @@ class Report extends Model
             'period_start' => 'date',
             'period_end' => 'date',
             'settings_json' => 'array',
+            'ignored_warnings' => 'array',
         ];
     }
 
@@ -108,6 +111,14 @@ class Report extends Model
         return $settings;
     }
 
+    /**
+     * What's saved right now. An export sends back the one it was checked against, so a later save can't slip through.
+     */
+    public function revision(): string
+    {
+        return $this->version.':'.$this->blocks->map(fn (ReportBlock $block): string => $block->id.'.'.$block->version)->implode(',');
+    }
+
     public function periodLabel(): string
     {
         $start = $this->period_start?->format('F j, Y');
@@ -121,14 +132,15 @@ class Report extends Model
     }
 
     /**
-     * When the report was last edited and last exported, with the year only for past years. The builder's script rewrites the export half after an export.
+     * How often the report was exported and when it was last edited, with the year only for past years. The builder's script rewrites the export half after an export.
      */
     public function activityLabel(): string
     {
         $format = fn (?CarbonInterface $date): ?string => $date?->format($date->isCurrentYear() ? 'M j' : 'M j, Y');
-        $exported = $format($this->reportRequests()->latest()->first(['created_at'])?->created_at);
+        $exports = $this->reportRequests()->count();
+        $last = $format($this->reportRequests()->latest()->first(['created_at'])?->created_at);
 
-        return "Edited {$format($this->updated_at)} · ".($exported === null ? 'Not exported yet' : "Exported {$exported}");
+        return $exports.' '.Str::plural('export', $exports).($last === null ? '' : ", last {$last}")." · Edited {$format($this->updated_at)}";
     }
 
     /**

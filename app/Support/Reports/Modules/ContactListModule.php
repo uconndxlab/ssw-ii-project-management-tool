@@ -8,6 +8,7 @@ use App\Models\AgreementDeliverable;
 use App\Models\Organization;
 use App\Models\Program;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use App\Support\Reports\ReportPagePacker;
 
 class ContactListModule extends BaseReportModule
@@ -30,6 +31,13 @@ class ContactListModule extends BaseReportModule
     public function icon(): string
     {
         return 'bi-table';
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        return $data['rows'] === []
+            ? [new ReportIssue('', 'No activities in this period', 'Only that message will print.')]
+            : [];
     }
 
     public function defaultConfig(ReportContext $context): array
@@ -125,7 +133,7 @@ class ContactListModule extends BaseReportModule
     private function deliverableText(Activity $activity, Agreement $agreement): string
     {
         $labels = [];
-        foreach ($activity->deliverableContributions as $contribution) {
+        foreach ($activity->deliverableContributions->sortBy('id') as $contribution) {
             if ((int) $contribution->agreement_id !== (int) $agreement->id) {
                 continue;
             }

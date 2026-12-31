@@ -37,6 +37,11 @@ Create/edit forms share one shell and the same components. Do not invent a per-p
 - In report builder settings, choose what to include with one checklist (`reports/modules/editor/partials/checklist.blade.php`): no include/exclude mode control on top, and related options grouped inside it (activity types under their family) instead of two linked lists.
 - In report builder settings, use radios, not a dropdown, for 2–5 fixed choices where only one applies.
 
+## Saved choices that are gone
+- When a saved choice is deleted or no longer offered, keep it, name it and say why until the person removes it. Never drop it on an unrelated save, and never swap in another option.
+- In the report builder, show it in a note above the control, apart from the options that can still be chosen, with a trash button for each item and one Remove all button when there are several (`reports/modules/editor/partials/missing-picks.blade.php`). Its name is saved with the choice, so a deleted record can still be named.
+- Elsewhere: a single select keeps "Name (currently unavailable)" as its selected option (`agreements/partials/certification-assignment-row.blade.php`), and an activity's logging field keeps the old answer with its reason until it is cleared (`activities/partials/logging-field-input.blade.php`).
+
 ## Do not
 - Add `<style>` blocks or off-palette hex values to a form; put styles in `resources/css/app.css` and use the tokens.
 - Put Active, filters, or form controls in the page header.

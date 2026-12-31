@@ -85,6 +85,16 @@ final class FoundationReportModule implements ReportModule
         return null;
     }
 
+    public function pickFields(): array
+    {
+        return [];
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        return [];
+    }
+
     public function printView(): string
     {
         return 'report-fixtures::stub-module';

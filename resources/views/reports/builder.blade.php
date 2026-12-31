@@ -8,8 +8,11 @@
     <div
         class="report-builder-shell"
         data-report-builder
+        data-live='@json($live)'
         data-page-geometry='@json(\App\Support\Reports\ReportPagePacker::geometry())'
         data-settings-url="{{ route('agreements.report-builder.update', [$agreement, $report]) }}"
+        data-preview-url="{{ route('agreements.report-builder.preview', [$agreement, $report]) }}"
+        data-warnings-url="{{ route('agreements.report-builder.warnings', [$agreement, $report]) }}"
         data-blocks-url="{{ route('agreements.report-builder.blocks.store', [$agreement, $report]) }}"
         data-reorder-url="{{ route('agreements.report-builder.blocks.reorder', [$agreement, $report]) }}"
         data-editor-url-template="{{ route('agreements.report-builder.blocks.edit', [$agreement, $report, '__BLOCK__']) }}"
@@ -26,8 +29,16 @@
                         <span class="app-status app-status--neutral">Draft</span>
                     </div>
                     <div class="report-builder-state">
+                        {{-- What the export check found, as icons and numbers. The script fills them in, with the words as label and tooltip. --}}
+                        <button type="button" class="report-builder-checks" data-builder-checks aria-haspopup="dialog" hidden>
+                            <span class="report-issue is-live" data-checks="updates"><i class="bi bi-bell-fill" aria-hidden="true"></i><span></span></span>
+                            <span class="report-unsaved" data-checks="unsaved"><span></span></span>
+                            <span class="report-issue is-stop" data-checks="errors"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><span></span></span>
+                            <span class="report-issue" data-checks="warnings"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span></span></span>
+                            <i class="bi bi-check-circle-fill text-success" data-checks-ready aria-hidden="true"></i>
+                        </button>
                         <span class="report-builder-activity" data-builder-activity>{{ $report->activityLabel() }}</span>
-                        <span class="report-save-status" data-builder-status>All changes saved</span>
+                        <span class="report-save-status" data-builder-status></span>
                     </div>
                 </div>
             </div>
@@ -40,7 +51,7 @@
                 </label>
                 <span class="report-builder-toolbar-rule" aria-hidden="true"></span>
                 <div class="report-viewer-zoom-group" role="group" aria-label="Zoom">
-                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-out data-bs-toggle="tooltip" data-bs-title="Zoom out" aria-label="Zoom out" aria-keyshortcuts="Control+Minus Meta+Minus">
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-out data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Zoom out" aria-label="Zoom out" aria-keyshortcuts="Control+Minus Meta+Minus">
                         <i class="bi bi-dash-lg" aria-hidden="true"></i>
                     </button>
                     <div class="dropdown">
@@ -52,12 +63,13 @@
                             @endforeach
                         </div>
                     </div>
-                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-in data-bs-toggle="tooltip" data-bs-title="Zoom in" aria-label="Zoom in" aria-keyshortcuts="Control+Equal Meta+Equal">
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-in data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Zoom in" aria-label="Zoom in" aria-keyshortcuts="Control+Equal Meta+Equal">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>
             <div class="report-builder-toolbar-actions">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-save-all hidden>Save all</button>
                 <button type="button" class="btn btn-outline-secondary btn-sm report-builder-icon-btn" data-open-settings data-bs-toggle="tooltip" data-bs-title="Report settings" aria-label="Report settings">
                     <i class="bi bi-sliders" aria-hidden="true"></i>
                 </button>
@@ -68,26 +80,10 @@
                     </button>
                 </form>
                 <span class="report-builder-toolbar-rule" aria-hidden="true"></span>
-                <form method="POST" action="{{ route('agreements.report-builder.export', [$agreement, $report]) }}">
-                    @csrf
-                    <input type="hidden" name="page_breaks" data-page-breaks value="{}">
-                    <button
-                        type="submit"
-                        class="btn btn-primary btn-sm report-builder-export"
-                        data-export-button @disabled(count($blocks) === 0)
-                        aria-label="Export PDF"
-                        data-confirm
-                        data-confirm-title="Export this report?"
-                        data-confirm-record="{{ $report->title }}"
-                        data-confirm-message="This logs an export and saves a snapshot of the report as it is now. Exports can't be undone. The report stays a draft you can keep editing."
-                        data-confirm-action="Export PDF"
-                        data-confirm-tone="primary"
-                        data-confirm-icon="bi-file-earmark-pdf"
-                    >
-                        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
-                        <span class="report-builder-export-label">Export PDF</span>
-                    </button>
-                </form>
+                <button type="button" class="btn btn-primary btn-sm report-builder-export" data-export-button @disabled(count($blocks) === 0) aria-label="Export PDF" aria-haspopup="dialog">
+                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                    <span class="report-builder-export-label">Export PDF</span>
+                </button>
             </div>
         </header>
 
@@ -113,6 +109,11 @@
                         <i class="bi bi-pin-angle report-outline-pin-off" aria-hidden="true"></i>
                         <i class="bi bi-pin-angle-fill report-outline-pin-on" aria-hidden="true"></i>
                     </button>
+                </div>
+                <div class="report-notice" data-list-notice hidden>
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                    <div><span></span><small></small></div>
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-refresh-list>Refresh</button>
                 </div>
                 <div class="report-outline-scroll" data-report-outline>
                     @include('reports.partials.outline', ['blocks' => $blocks])
@@ -152,14 +153,56 @@
                     </div>
                 </x-slot:summary>
 
+                <div class="report-notices">
+                    <div class="report-notice" data-outdated-notice hidden>
+                        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                        <div><span></span><small></small></div>
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-refresh-section>Refresh section</button>
+                    </div>
+                    <div class="report-notice" data-updated-notice hidden>
+                        <i class="bi bi-bell-fill" aria-hidden="true"></i>
+                        <div>Updated since you last viewed it</div>
+                        <button type="button" class="btn btn-outline-primary btn-sm" data-mark-viewed>Mark as viewed</button>
+                    </div>
+                    <div class="report-notice" data-merge-notice hidden>
+                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                        <div>
+                            Refreshed, with your edits on top<small></small>
+                            <div class="report-notice-theirs report-scroll-frame" data-merge-theirs hidden>
+                                <div class="report-scroll" role="group" aria-label="Their version" tabindex="0">
+                                    <strong>Their version</strong>
+                                    <dl></dl>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-close-merge aria-label="Dismiss refresh notice"></button>
+                    </div>
+                </div>
                 <form id="report-block-editor-form" data-block-editor-form></form>
 
                 <x-slot:footer>
-                    <span class="report-save-status" data-builder-status>All changes saved</span>
-                    <button type="button" class="btn btn-primary" data-editor-done>Done</button>
+                    <span class="report-save-status" data-section-status>All changes saved</span>
+                    <button type="button" class="btn btn-outline-secondary" data-discard-section disabled>Discard changes</button>
+                    <button type="button" class="btn btn-primary" data-save-section disabled>Save</button>
                 </x-slot:footer>
             </x-form-drawer>
         </div>
+
+        <dialog class="app-confirm-dialog app-confirm-dialog--primary report-export-dialog" data-export-dialog aria-labelledby="report-export-heading">
+            <button type="button" class="btn-close app-confirm-close" data-export-cancel aria-label="Close"></button>
+            <div class="app-confirm-body">
+                <div data-export-check>
+                    @include('reports.partials.export-check')
+                </div>
+            </div>
+            <form method="POST" action="{{ route('agreements.report-builder.export', [$agreement, $report]) }}" class="app-confirm-actions" id="report-export-form" data-export-form>
+                @csrf
+                <input type="hidden" name="page_breaks" data-page-breaks value="{}">
+                <p class="report-check-status" data-check-status role="status"></p>
+                <button type="button" class="btn btn-outline-secondary" data-export-cancel autofocus>Cancel</button>
+                <button type="submit" class="btn btn-primary" data-export-submit disabled>Export PDF</button>
+            </form>
+        </dialog>
 
         <div class="modal fade" id="report-settings-modal" tabindex="-1" aria-labelledby="report-settings-heading" aria-hidden="true"
              @if ($errors->hasAny(['title', 'period_start', 'period_end', 'settings', 'settings.*'])) data-open-on-load @endif>
@@ -194,8 +237,8 @@
                         </x-form-options>
                     </div>
                     <div class="modal-footer">
-                        <button type="submit" class="btn btn-primary">Save settings</button>
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save settings</button>
                     </div>
                 </form>
             </div>

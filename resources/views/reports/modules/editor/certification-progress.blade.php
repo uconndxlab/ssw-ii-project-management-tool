@@ -9,7 +9,7 @@
         @include('reports.modules.editor.partials.default-text', ['field' => 'heading', 'label' => 'Heading', 'default' => $block['module']->label()])
 
         <x-form-field label="Year" :for="$uid.'-year'" name="config.year">
-            <input id="{{ $uid }}-year" class="form-control" type="number" min="1900" max="2200" name="config[year]" value="{{ $config['year'] }}">
+            <input id="{{ $uid }}-year" class="form-control" type="number" min="1" name="config[year]" value="{{ $config['year'] }}">
         </x-form-field>
 
         @include('reports.modules.editor.partials.checklist', [

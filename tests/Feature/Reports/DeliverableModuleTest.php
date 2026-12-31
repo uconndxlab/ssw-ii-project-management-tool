@@ -268,7 +268,7 @@ it('credits allotted days, allotted hours, or observed hours', function () {
     expect($observedData['completed'])->toBe(6.0);
 });
 
-it('uses the module window and ignores a retired deliverable id', function () {
+it('uses the module window and never swaps a retired deliverable for another one', function () {
     $agreement = Agreement::factory()->create([
         'start_date' => '2026-01-01',
         'end_date' => '2026-06-30',
@@ -305,7 +305,8 @@ it('uses the module window and ignores a retired deliverable id', function () {
         'window_end' => '2026-05-31',
         'heading_override' => 'May only',
     ], $context);
-    $fallback = $module->resolveData(['deliverable_id' => $retired->id], $context);
+    $missing = $module->resolveData(['deliverable_id' => $retired->id], $context);
+    $neverChosen = $module->resolveData(['deliverable_id' => null], $context);
     $open = $module->resolveData(['deliverable_id' => $deliverable->id], ReportContext::fromReport(reportForAgreement($agreement, [
         'period_start' => null,
         'period_end' => null,
@@ -317,7 +318,9 @@ it('uses the module window and ignores a retired deliverable id', function () {
     expect($limited['completed'])->toBe(1.0);
     expect($limited['heading'])->toBe('May only');
     expect($module->outlineSubtitle(['heading_override' => 'May only'], $context))->toBe('May only');
-    expect($fallback['deliverable']['id'])->toBe($deliverable->id);
+    expect($missing['deliverable'])->toBeNull();
+    expect($missing['heading'])->toBe($retired->reportLabel());
+    expect($neverChosen['deliverable']['id'])->toBe($deliverable->id);
     expect($open['period_label'])->toBe('January 1, 2026 – August 31, 2026');
     expect($open['completed'])->toBe(5.0);
 });

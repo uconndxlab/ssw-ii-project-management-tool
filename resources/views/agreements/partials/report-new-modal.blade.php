@@ -55,8 +55,8 @@
                     ])
                 </div>
                 <div class="modal-footer">
-                    <button type="submit" class="btn btn-primary" data-busy-label="Creating…">Start building</button>
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-busy-label="Creating…">Start building</button>
                 </div>
             </form>
         </div>

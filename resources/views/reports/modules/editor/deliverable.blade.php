@@ -10,8 +10,18 @@
 
 <div class="report-module-editor">
     <x-report-editor-group title="Content" key="content">
+        @php $missing = array_find($block['issues'], fn ($issue) => $issue->field === 'deliverable_id'); @endphp
         <x-form-field label="Deliverable" :for="$uid.'-deliverable'" name="config.deliverable_id">
-            <select id="{{ $uid }}-deliverable" class="form-select" name="config[deliverable_id]" data-deliverable-source>
+            @if ($missing)
+                <div class="alert alert-danger small mb-2" id="{{ $uid }}-deliverable-missing" data-missing-choice="{{ $config['deliverable_id'] }}">
+                    <strong>{{ $missing->title }}.</strong> {{ $missing->detail }}
+                </div>
+            @endif
+            <select id="{{ $uid }}-deliverable" class="form-select" name="config[deliverable_id]" data-deliverable-source @if ($missing) aria-describedby="{{ $uid }}-deliverable-missing" @endif>
+                @if ($missing)
+                    {{-- Keeps the saved id, so saving another setting doesn't lose what was here. --}}
+                    <option value="{{ $config['deliverable_id'] }}" data-default-heading="{{ $block['module']->label() }}" selected>Choose a deliverable…</option>
+                @endif
                 @forelse ($data['deliverable_options'] as $option)
                     <option value="{{ $option['id'] }}" data-default-heading="{{ $option['heading'] }}" @selected((int) $config['deliverable_id'] === (int) $option['id'])>{{ $option['label'] }}</option>
                 @empty
@@ -38,7 +48,7 @@
     </x-report-editor-group>
 
     <x-report-editor-group title="Period" key="period" data-default-group>
-        <div>
+        <div data-field-name="config.period">
             <div class="row g-2">
                 <div class="col-6">
                     <x-form-field label="Start" :for="$uid.'-start'" name="config.window_start" class="mb-0">

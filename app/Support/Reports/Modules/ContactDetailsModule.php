@@ -9,6 +9,7 @@ use App\Models\LoggingField;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -32,6 +33,23 @@ class ContactDetailsModule extends BaseReportModule
     public function icon(): string
     {
         return 'bi-card-text';
+    }
+
+    public function pickFields(): array
+    {
+        return ['extra_logging_field_ids' => ['noun' => 'logging field', 'model' => LoggingField::class]];
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        $issues = parent::issues($saved, $config, $data, $context);
+        if ($data['entries'] === []) {
+            $issues[] = new ReportIssue('', 'No activities in this period', 'Only that message will print.');
+        } elseif (! $config['show_family'] && ! $config['show_activity_type'] && ! $config['show_sub_activity']) {
+            $issues[] = new ReportIssue('levels', 'No activity details selected', 'The entries will print without a title.');
+        }
+
+        return $issues;
     }
 
     public function defaultConfig(ReportContext $context): array

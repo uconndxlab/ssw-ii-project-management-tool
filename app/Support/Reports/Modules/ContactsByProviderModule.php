@@ -6,6 +6,7 @@ use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\Organization;
 use App\Support\Reports\ReportContext;
+use App\Support\Reports\ReportIssue;
 use App\Support\Reports\ReportPagePacker;
 use Illuminate\Support\Collection;
 
@@ -29,6 +30,33 @@ class ContactsByProviderModule extends BaseReportModule
     public function icon(): string
     {
         return 'bi-building';
+    }
+
+    public function pickFields(): array
+    {
+        return ['activity_type_ids' => ['noun' => 'activity type', 'model' => ActivityType::class]];
+    }
+
+    public function issues(array $saved, array $config, array $data, ReportContext $context): array
+    {
+        $issues = parent::issues($saved, $config, $data, $context);
+        if ($data['rows'] === [] && ! $this->hasMissingPicks($issues)) {
+            $issues[] = new ReportIssue(
+                $config['activity_type_ids'] === [] ? 'activity_type_ids' : '',
+                rtrim($data['empty_message'], '.'),
+                'Only that message will print.',
+            );
+        }
+        // Only the dates shown in the editor, and only while their column prints.
+        $mistyped = array_filter(
+            $config['show_end_date_column'] ? $data['organization_options'] : [],
+            fn (array $organization): bool => $this->mistypedYear($this->configDate($organization['end_date'])),
+        );
+        if ($mistyped !== []) {
+            $issues[] = $this->mistypedYearIssue('organization_end_dates', 'Check '.implode(', ', array_column($mistyped, 'name')).'.');
+        }
+
+        return $issues;
     }
 
     public function defaultConfig(ReportContext $context): array

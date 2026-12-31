@@ -26,6 +26,11 @@ class EnsureUserIsActive
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // A redirect would put the login page inside the page that asked.
+        if ($request->header('HX-Request') === 'true' || $request->expectsJson()) {
+            return (new Authenticate)->handle($request, $next);
+        }
+
         return redirect()
             ->route('login')
             ->with('error', 'This account is inactive.');

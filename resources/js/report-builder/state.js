@@ -3,7 +3,12 @@ const settingsModal = document.getElementById('report-settings-modal');
 
 export const state = {
     shell,
-    token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '',
+    live: JSON.parse(shell?.dataset.live ?? 'null'),
+    updates: new Map(),
+    merged: new Map(),
+    olderDrafts: new Set(),
+    refreshing: false,
+    typingUntil: 0,
     outlineRoot: shell?.querySelector('[data-report-outline]'),
     menu: shell?.querySelector('.report-builder-rail [data-add-menu]'),
     flyout: shell?.querySelector('[data-add-flyout-menu]'),
@@ -24,12 +29,10 @@ export const state = {
     currentBlockId: null,
     nextBlockId: null,
     prevBlockId: null,
-    editorDirty: false,
-    conflicted: false,
-    removedBlockId: null,
-    conflictDialogOpen: false,
-    autosaveTimer: null,
-    autosaveFlight: null,
+    // The section in the editor: { id, version, baseline }, with its form as last saved.
+    openSection: null,
+    // Set before the page reloads itself, so the browser doesn't ask about unsaved changes.
+    reloading: false,
     dragIds: [],
     dragPoint: null,
     ignoreRowClick: false,
@@ -43,15 +46,3 @@ export const state = {
     paperSlide: null,
     scrollFrame: 0,
 };
-
-export function cancelAutosaveTimer() {
-    if (state.autosaveTimer !== null) {
-        clearTimeout(state.autosaveTimer);
-        state.autosaveTimer = null;
-    }
-}
-
-export function discardPending() {
-    state.editorDirty = false;
-    cancelAutosaveTimer();
-}
