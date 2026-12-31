@@ -4,6 +4,7 @@ use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\EnsurePasswordResetEnabled;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\RecordRecentVisit;
+use App\Http\Middleware\RedirectWithSeeOther;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\PreviousPage;
 use Illuminate\Foundation\Application;
@@ -20,7 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [
+        // First, so it also sees redirects made for errors in the middleware after it.
+        $middleware->web(prepend: RedirectWithSeeOther::class, append: [
             SecurityHeaders::class,
             RecordRecentVisit::class,
         ]);

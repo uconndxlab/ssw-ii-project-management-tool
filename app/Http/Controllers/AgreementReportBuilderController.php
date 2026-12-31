@@ -469,9 +469,8 @@ class AgreementReportBuilderController extends Controller
 
         $report->delete();
 
-        // 303, so a script that follows the redirect opens the agreement instead of repeating the DELETE on it.
         return redirect()
-            ->to(route('agreements.show', $agreement).'#reporting', 303)
+            ->to(route('agreements.show', $agreement).'#reporting')
             ->with('success', 'Draft deleted');
     }
 
