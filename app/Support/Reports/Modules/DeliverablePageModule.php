@@ -7,6 +7,7 @@ use App\Models\ActivityType;
 use App\Models\Agreement;
 use App\Models\AgreementDeliverable;
 use App\Models\DeliverableContribution;
+use App\Models\ReportBlock;
 use App\Models\SubActivity;
 use App\Support\ActivityTypeDuration;
 use App\Support\Reports\MonthAxis;
@@ -49,14 +50,14 @@ class DeliverablePageModule extends BaseReportModule
 
     public function defaultConfig(ReportContext $context): array
     {
-        $firstId = $context->agreement()->deliverables()
-            ->whereNull('retired_at')
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->value('id');
+        $deliverables = $this->activeDeliverables($context->agreement());
+        // Cloned so a report still being created doesn't keep an empty section list.
+        $used = (clone $context->report)->blocks
+            ->where('type', $this->key())
+            ->map(fn (ReportBlock $block): ?int => $this->selectedDeliverable($deliverables, $this->intOrNull($block->config['deliverable_id'] ?? null))?->id);
 
         return [
-            'deliverable_id' => is_numeric($firstId) ? (int) $firstId : null,
+            'deliverable_id' => ($deliverables->whereNotIn('id', $used)->first() ?? $deliverables->first())?->id,
             'heading_override' => '',
             'window_start' => '',
             'window_end' => '',

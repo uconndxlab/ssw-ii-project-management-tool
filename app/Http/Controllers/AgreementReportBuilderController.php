@@ -250,7 +250,7 @@ class AgreementReportBuilderController extends Controller
 
         /** @var ReportBlock|array{0: string, 1: string} $created */
         $created = DB::transaction(function () use ($request, $report, $type, $module, $afterId): ReportBlock|array {
-            $this->lockList($request, $report);
+            $setup = $this->lockList($request, $report);
 
             if (! $module->allowsMultiple() && $report->blocks->contains('type', $type)) {
                 return ['type', $module->label().' is already on this report.'];
@@ -264,7 +264,10 @@ class AgreementReportBuilderController extends Controller
                 }
             }
 
-            $attributes = $this->modules->makeBlock($type, ReportContext::fromReport($report));
+            // The defaults go by what's on screen, unsaved edits included.
+            $shown = $setup->forDisplay($report);
+            $this->applyDrafts($shown, $this->drafts($request));
+            $attributes = $this->modules->makeBlock($type, ReportContext::fromReport($shown));
             if ($after !== null) {
                 $report->blocks()->where('position', '>', $after->position)->increment('position');
                 $attributes['position'] = $after->position + 1;
