@@ -176,4 +176,5 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 ## Tickets
 
 - Trello board: **SSW II PM Tool** (workspace: **Agent Boards**). Use the `tickets` skill.
+- Hacklog project: **School of Social Work Innovations Institute** (id 6). Mirror cards there.
 - Client preview branches: `preview/*`. Background docs: `docs/design-audit.md`, `docs/form-conventions.md`, `DESIGN.md`.

@@ -95,6 +95,19 @@ test('activity credit uses units program overlap role and rolling date bounds', 
     expect(evaluateProgress($f)['requirements'][$req->id]['count'])->toBe(2);
 });
 
+test('a rolling window can end at an earlier date, as a past report period needs', function () {
+    $this->travelTo(now()->setDate(2026, 10, 26)->startOfDay());
+    $f = certificationActivityFixture();
+    $f['certificate']->update(['default_window_months' => 12]);
+    $req = CertificateRequirement::factory()->for($f['certificate'])->activityCount()->create(['target_count' => 3, 'activity_type_id' => $f['type']->id]);
+    progressEvidence($f, ['engagement_date' => '2025-03-01']);
+    progressEvidence($f, ['engagement_date' => '2026-01-15'], ['completion_units' => 2]);
+    $service = app(CertificateProgressService::class);
+
+    expect($service->evaluate($f['enrollment']->fresh())['requirements'][$req->id]['count'])->toBe(2);
+    expect($service->evaluate($f['enrollment']->fresh(), null, now()->setDate(2025, 12, 31)->endOfDay())['requirements'][$req->id]['count'])->toBe(1);
+});
+
 test('a role with the same name on another certificate satisfies the role filter', function () {
     $f = certificationActivityFixture();
     $required = CertificationRole::factory()->create(['name' => 'Attendee', 'certificate_id' => $f['certificate']->id]);

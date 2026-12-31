@@ -12,7 +12,7 @@ function element(tag, attributes = {}, children = []) {
     return node;
 }
 
-function initializeInlineStringList(list) {
+export function initializeInlineStringList(list) {
     if (list.dataset.inlineStringListReady === 'true') {
         return;
     }
@@ -24,6 +24,8 @@ function initializeInlineStringList(list) {
     const valueField = list.dataset.valueField || 'value';
     const inputPlaceholder = list.dataset.inputPlaceholder || 'Enter a value…';
     const datalistId = list.dataset.datalistId || '';
+    // Every row input shares the list's label, so screen readers name each one.
+    const labelId = list.querySelector(':scope > label.form-label')?.id || null;
 
     if (!rowsContainer || !addButton || !name) {
         return;
@@ -54,9 +56,16 @@ function initializeInlineStringList(list) {
                     value: '',
                     placeholder: inputPlaceholder,
                     list: datalistId || null,
+                    'aria-labelledby': labelId,
                     'data-inline-string-input': true,
                 }),
-                element('button', { type: 'button', class: 'btn btn-outline-danger flex-shrink-0', 'aria-label': 'Remove', 'data-inline-string-remove': true }, ['-']),
+                element('button', {
+                    type: 'button',
+                    class: 'repeater-icon-btn repeater-icon-btn-danger flex-shrink-0',
+                    'aria-label': 'Remove item',
+                    title: 'Remove item',
+                    'data-inline-string-remove': true,
+                }, [element('i', { class: 'bi bi-x-lg', 'aria-hidden': 'true' })]),
             ]),
         ]);
     }
@@ -74,6 +83,15 @@ function initializeInlineStringList(list) {
 
     addButton.addEventListener('click', function () {
         addRow();
+    });
+
+    rowsContainer.addEventListener('input', function (event) {
+        const input = event.target.closest('[data-inline-string-input]');
+        if (input) {
+            const button = input.closest('[data-inline-string-row]').querySelector('[data-inline-string-remove]');
+            button.title = 'Remove ' + (input.value.trim() || 'item');
+            button.setAttribute('aria-label', button.title);
+        }
     });
 
     rowsContainer.addEventListener('keydown', function (event) {
@@ -117,6 +135,10 @@ function initializeInlineStringList(list) {
             return;
         }
 
+        // Keep keyboard focus in the list: next row, else previous row, else Add.
+        const rows = visibleRows();
+        const position = rows.indexOf(row);
+        const focusTarget = (rows[position + 1] ?? rows[position - 1])?.querySelector('[data-inline-string-input]') ?? addButton;
         const idInput = row.querySelector('input[name$="[id]"]');
         const deleteInput = row.querySelector('[data-inline-string-delete]');
 
@@ -135,6 +157,7 @@ function initializeInlineStringList(list) {
         }
 
         syncEmptyState();
+        focusTarget.focus();
     });
 
     list.dataset.inlineStringListReady = 'true';

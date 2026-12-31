@@ -12,6 +12,11 @@
                     <h1 class="app-auth-title">{{ config('app.name') }}</h1>
                 </div>
 
+                {{-- session.js shows this when this browser was signed in before. --}}
+                @unless(session('logged_out'))
+                    <div class="alert alert-info" role="status" data-signed-out hidden>You were signed out. Sign in to continue.</div>
+                @endunless
+
                 @if(session('error'))
                     <div class="alert alert-danger">{{ session('error') }}</div>
                 @endif
@@ -30,7 +35,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('login') }}">
+                <form method="POST" action="{{ route('login') }}" data-return="{{ session('url.intended', route('dashboard')) }}" data-last-user="{{ request()->cookie('last_user') }}">
                     @csrf
 
                     <div class="mb-3">

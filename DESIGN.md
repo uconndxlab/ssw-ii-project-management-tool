@@ -71,6 +71,10 @@ typography:
     fontSize: "0.8125rem"
     fontWeight: 500
     lineHeight: 1.2
+  tag:
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: 1.2
   subsection:
     fontSize: "0.75rem"
     fontWeight: 600
@@ -79,6 +83,31 @@ typography:
   metric:
     fontSize: "1.625rem"
     fontWeight: 600
+    lineHeight: 1.2
+  print-cover:
+    fontFamily: '"DejaVu Sans Condensed", sans-serif'
+    fontSize: "26pt"
+    fontWeight: 600
+    lineHeight: 1.2
+  print-heading:
+    fontFamily: '"DejaVu Sans Condensed", sans-serif'
+    fontSize: "15pt"
+    fontWeight: 600
+    lineHeight: 1.15
+  print-body:
+    fontFamily: '"DejaVu Sans Condensed", sans-serif'
+    fontSize: "11pt"
+    fontWeight: 400
+    lineHeight: 1.4
+  print-table:
+    fontFamily: '"DejaVu Sans Condensed", sans-serif'
+    fontSize: "10pt"
+    fontWeight: 400
+    lineHeight: 1.2
+  print-matrix:
+    fontFamily: '"DejaVu Sans Condensed", sans-serif'
+    fontSize: "8pt"
+    fontWeight: 400
     lineHeight: 1.2
 rounded:
   sm: "0.25rem"
@@ -179,7 +208,7 @@ The look was chosen for the Operate mode PRODUCT.md describes: scanability and c
 - Dense but calm tables: one-line cells, 48–56px rows, a visible "+N" instead of a wall of chips.
 - 14px system type, tabular numerals in tables, 36px controls (32px small, 40px on touch).
 
-This file replaces the earlier scan of the stock-Bootstrap implementation. Sources are `resources/css/app.css` (tokens and primitives), `resources/views/layouts/app.blade.php`, the shared Blade components, `app/Support/EntityBadge.php`, and `docs/form-conventions.md`. Bootstrap CSS is pinned to 5.3.2 in the layout and Bootstrap Icons to 1.11.3; the tokens are pushed through Bootstrap's variables, so stock components follow.
+This file replaces the earlier scan of the stock-Bootstrap implementation. Sources are `resources/css/app.css` (tokens and primitives), `resources/views/layouts/app.blade.php`, the shared Blade components, `app/Support/EntityBadge.php`, `resources/views/reports/pdf/shared-styles.blade.php` (the printed report), and `docs/form-conventions.md`. Bootstrap CSS is pinned to 5.3.2 in the layout and Bootstrap Icons to 1.11.3; the tokens are pushed through Bootstrap's variables, so stock components follow.
 
 ## Colors
 
@@ -216,7 +245,7 @@ The client-supplied Innovations palette over a cool, low-chroma neutral ramp, wi
 
 ## Typography
 
-**Display and Body Font:** the Bootstrap system sans-serif stack, inherited throughout. No hosted or monospace family.
+**Display and Body Font:** the Bootstrap system sans-serif stack, inherited throughout the app. No hosted or monospace family. The printed report is the one exception (see Printed Report).
 
 **Character:** familiar and quiet. Weight, size and muted color make the hierarchy; there is no display face.
 
@@ -227,7 +256,8 @@ The client-supplied Innovations palette over a cool, low-chroma neutral ramp, wi
 - **Label:** field labels (0.875rem, 500); required markers are appended in Error Red.
 - **Small:** help, meta and descriptions (0.8125rem). Absolute, not em-based, so nested small text does not shrink twice.
 - **Table head:** 0.78125rem, 600, neutral emphasis ink, sentence case.
-- **Chip:** 0.75rem, 500.
+- **Chip:** linked chips and picker tokens (0.8125rem, 500).
+- **Tag:** tags and status chips (0.75rem, 500); count badges share the size at 600.
 - **Subsection:** muted uppercase labels (0.75rem, 600, 0.04em tracking), reserved for form subsections, record-page sub-headings and entity-type tags.
 
 **The Label Hierarchy Rule.** Keep ordinary labels in sentence case; reserve tracked uppercase for subsection titles and the entity-type tag. Tables use `font-variant-numeric: tabular-nums` so columns of dates and counts line up.
@@ -236,13 +266,13 @@ The client-supplied Innovations palette over a cool, low-chroma neutral ramp, wi
 
 Signed-in pages use a shell: on desktop a docked left sidebar beside the main content with no top bar; below 992px a sticky phone top bar (3.5rem) over the main content. The body is a flex column with a minimum height of `100dvh`. Page padding is 1.5rem on all sides; the spacing scale is 4, 8, 12, 16, 24 and 32px.
 
-Desktop listing pages fit the viewport. Their title, filters and pagination remain visible while the table scrolls inside its card, with sticky column headings and both scroll axes available. This applies from 992px wide and 600px high; phones and shorter windows retain normal document scrolling so controls remain reachable. Record pages and forms retain their normal page flow.
+Desktop listing pages fit the viewport. Their title, filters and pagination remain visible while the table scrolls inside its card, with sticky column headings and both scroll axes available. This applies from 992px wide and 600px high; phones and shorter windows retain normal document scrolling so controls remain reachable. A record tab that holds one listing (an agreement's Activity and Reporting tabs) fits the viewport the same way, through `data-index-table`. Other record pages and forms retain their normal page flow.
 
 Lists and record pages use the room beside the sidebar up to a maximum container width of 1680px. Create and edit forms use the shared centered form column (maximum 68rem). Section cards have 1rem body padding and 1.5rem spacing between them; field groups use 1rem.
 
 Page headers wrap their title and action area with a 1rem gap; actions align with the top of the title, and long record names wrap. Below 768px, all index tables use `app-cards`: one card per row with name and menu on top, status, then labeled lines. Agreements and Activities collapse filters behind a "Filters" button that shows how many are active. Embedded data and report tables keep a horizontally scrollable wrapper. Home activity actions stack below their content on phones so long names do not push controls outside the page. Below 992px the sidebar becomes a slide-in menu opened from the phone top bar. Radio-card rows use two equal columns.
 
-Drawers attach to the right edge at a maximum width of 52rem, filling narrower viewports. Their bodies scroll independently.
+Drawers attach to the right edge at a maximum width of 52rem, filling narrower viewports. Their bodies scroll independently. The report builder is the only page with its own layout (see Report Builder).
 
 ## Elevation & Depth
 
@@ -311,9 +341,11 @@ Record overviews (the agreement Overview first) put section headings on the page
 
 ### Inputs / Fields
 
-White 36px fields (32px small) with the control outline, 6px radius and 0.875rem text. Focus swaps the border to steel and adds the 3px teal ring. Invalid fields use Error Red and associated feedback; disabled fields use the Fill color. Help and error text are linked to their field (`aria-describedby`, `aria-invalid`, `aria-required`), a set of radios is a fieldset with a legend, and token pickers are named comboboxes with arrow-key and Enter selection and a live "added" or "removed" announcement. Pickers share the 36px minimum height of the fields beside them.
+White 36px fields (32px small) with the control outline, 6px radius and 0.875rem text. Focus swaps the border to steel and adds the shared teal focus ring. Invalid fields use Error Red and associated feedback; disabled fields use the Fill color. Help and error text are linked to their field (`aria-describedby`, `aria-invalid`, `aria-required`), a set of radios is a fieldset with a legend, and token pickers are named comboboxes with arrow-key and Enter selection and a live "added" or "removed" announcement. Pickers share the 36px minimum height of the fields beside them.
 
 Reuse `x-form-field` for labels, required markers, one-line help and inline errors. Use switches inside Options subsections and radio cards for choices with consequences. Selected radio cards use a steel border and the steel mist fill. The radio hangs inside the card's left padding, with the label and description aligned after it. Checked checkboxes, radios and switches are steel.
+
+Lists a person builds up inside a form are repeaters. A main list sits in a Fill well with a hairline border and 8px radius, holds white hairline rows, and ends in a full-width white "Add" button with a dashed control outline that turns steel on hover and focus. A nested list, including `x-inline-string-list` (32rem maximum), drops the well and uses a plain left-aligned "+ Add" text button. Row buttons are 28px ghost icons. In a plain string list the remove × stays muted and turns red only on hover; its accessible name includes the item.
 
 ### Chips, Tags and Status
 
@@ -343,9 +375,9 @@ Index tables use the darker Table Header fill in sentence case (0.78125rem, 600,
 
 When a row has a permitted record-view link, stretch that native anchor across the row with `.app-row-link`; this also applies to embedded recent activities. Related links, chips and menu controls sit above the target and retain their own actions. Keyboard focus outlines the row without adding a second tab stop. Native modified-click and open-in-new-tab behavior remain available. Keep any two-line text clamp inside `.app-row-link-label` so it does not clip the stretched target. Records without a view link, and administrative lists without a record-view page, do not gain a row target.
 
-Table stacking is explicit: row targets use layer 1, secondary links and dropdown wrappers use 2, open dropdown wrappers use 5, and the opaque sticky header uses 6. Apply dropdown layers to every table, including lists without stretched links. Do not isolate the table body into its own stacking context: fixed dropdown menus must remain usable beyond a short table's edge.
+Table stacking is explicit: row targets use layer 1, secondary links and dropdown wrappers use 2, the opaque sticky header uses 6, and open dropdown wrappers use 7 so a menu that flips upward stays clickable. Apply dropdown layers to every table, including lists without stretched links. Do not isolate the table body into its own stacking context: fixed dropdown menus must remain usable beyond a short table's edge.
 
-A table being replaced by htmx is dimmed (`is-loading`) and marked `aria-busy`, and the polite live region (`#app-live`) announces the new result summary. Every sortable column shows outline up/down carets at rest; the active direction uses one filled caret and exposes `aria-sort`. Pagination arrows and the current page are named. An agreement's embedded activity table retains the Agreements column because an activity can cover several agreements.
+A table being replaced by htmx is dimmed (`is-loading`) and marked `aria-busy`, and the polite live region (`#app-live`) announces the new result summary. Every sortable column shows outline up/down carets at rest; the active direction uses one filled caret and exposes `aria-sort`. Pagination arrows and the current page are named. An agreement's embedded activity table drops the Agreement column, since the page already names it, and shows Organizations instead.
 
 Activities and Agreements tables place a non-sortable My role column immediately before row actions, including embedded activity tables.
 Like other related-record cells, show the first non-clickable `.app-tag` label, then the house +N menu listing every reason with a one-line explanation, in personal, supervision/review, privilege, then system order.
@@ -379,13 +411,41 @@ Form actions live in the page header, not in a bottom bar: a status line (idle, 
 
 Ordinary same-tab links and Cancel on a dirty form first use the shared confirmation, with the exit icon, record name, Keep editing and Discard changes. Keep editing receives focus and preserves values; confirming resumes the original link without a second native prompt. New-tab/modified links, downloads, same-document anchors and local UI controls pass through. Saving retains its original validation and submission flow. Refresh, tab close and browser-driven navigation retain the browser-owned `beforeunload` safeguard; its appearance is not customizable. Restored pages reset the navigation bypass so retained unsaved values remain protected.
 
-Drawers behave as modals: the rest of the page is inert while one is open, Escape closes it, and focus returns to the control that opened it. They are a white panel with 1.25rem padding, hairline header and footer, a 35% ink backdrop and the drawer shadow, sliding in over 0.2s. Reduced motion removes the panel slide while retaining the backdrop fade. The document reserves scrollbar space while overlays lock scrolling, preventing a sideways page shift.
+Drawers behave as modals: the rest of the page is inert while one is open, Escape closes it, and focus returns to the control that opened it. They are a white panel with 1.25rem padding, hairline header and footer, a 35% ink backdrop and the drawer shadow, sliding in over 0.2s. Reduced motion removes the panel slide while retaining the backdrop fade. The document reserves scrollbar space while overlays lock scrolling, preventing a sideways page shift. The one non-modal drawer is the report builder's docked editor.
+
+Bootstrap modals hold short, self-contained forms that do not deserve a page (New report, Report settings) and the activity action log. A form modal is centered, uses the ordinary field components, and puts the primary button first and a neutral Cancel after it in the footer. Cancel, × and Escape only close the modal: they never leave the page, delete a record or show a toast. Create a record on the confirming action ("Start building"), not when the modal opens, so closing leaves nothing to clean up. Confirmations never use a Bootstrap modal; they use the shared dialog above.
+
+### Report Builder
+
+The agreement report builder is a full-window workspace: people arrange sections and see the real pages while they edit. Its layout is an exception for this page only.
+
+**The Builder Exception Rule.** Hiding the sidebar, replacing the page header with a toolbar, and docking an editor beside the content belong to the report builder alone. Every other page keeps the shell, `x-page-header` and modal drawers.
+
+From 992px the page fills the window, the sidebar is hidden (the saved pin is untouched), and three columns sit under the toolbar on the canvas, 0.75rem apart: the section list (300px), the page preview (the remaining width) and the editor (32rem, only while open). The toolbar, list and editor are white 8px cards with the card shadow; the preview has no card because the paper is the surface. Each column scrolls by itself. Below 992px the columns stack and the editor is a normal modal drawer. Below 768px the page and zoom controls and the toolbar's save status are hidden, and Export PDF shows only its icon.
+
+- **Toolbar** (56px): on the left, the back arrow, then the 1rem report title and a neutral Draft status chip over one 0.75rem state line. It starts with a button that opens the export check and shows only icons and counts: amber dot for unsaved sections, red octagon for errors, amber triangle for warnings, or a green check when there are none. The words are its label and tooltip. A bell and count show sections with changes you haven't viewed or refreshed. After it, muted: "2 exports, last Dec 3 · Edited Dec 9" (the year only for past years; hidden below 1200px); page number and zoom in the middle; Report settings, Duplicate and the primary Export PDF on the right. The middle controls are ghosts: no border at rest, a Fill hover and the focus ring. 1px hairlines separate groups. Icon-only buttons have tooltips.
+- **Section list:** each row has a number, a name (500) and a muted type line. Hover tints the row and reveals the drag grip and the "⋯" menu without changing its height. Two states stay distinct: the section being edited has a Steel Mist fill and steel-ink name; the sections currently on screen share a 1px accent-line outline while the other names dim to muted. Only color changes, never weight, so names do not rewrap. A row shows up to three marks: amber dot for unsaved, bell for updated or refresh icon for outdated, and the warning or error icon. When someone else changes the list or settings, one Refresh bar sits under the Sections header. Alt + Up/Down reorders from the keyboard.
+- **Adding sections:** Add section is a secondary button fixed under the list. Resting on the gap between two rows reveals a dashed steel line with a round plus that inserts there.
+- **Unpinned list:** the list collapses to a slim rail with one 2px grey tick per section and a longer 3px steel tick for those on screen. A tick shows one mark: the issue first, then the change, then unsaved. A refresh icon on top means the list changed. Hover or keyboard focus slides the full list over the canvas with the popover shadow, like the app sidebar.
+- **Preview:** white, square-cornered letter pages with the card shadow, portrait or landscape per section, at the same page breaks as the PDF. Muted section labels and Edit sit in a gutter to the left of the page, so nothing on the paper is app chrome. A section's status sits under its label as small white 6px boxes with a hairline and ink text: errors, warnings, Outdated, Updated, Added, Removed and Unsaved. The action is a separate icon button: chevron opens the field, refresh loads the new version, check marks it viewed. Only a section that can't print gets a card, in place of its page. The section being edited has a 2px steel outline, 4px off the page. The preview's top and bottom edges fade over 20px where more pages are hidden; this mask is the only gradient-like edge in the app.
+- **Editor:** a docked, non-modal card with previous/next buttons and a section picker in its header. Outdated, updated and conflict notices sit in a strip above the fields. Fields sit in collapsible groups titled in the subsection style, separated by hairlines, with 1.25rem between fields. Choice labels are 400 weight so they read below their 500-weight field label. A checklist is a hairline 8px box with an "All …" row on Fill, a scrolling list and an "N of M" count beside the label. What a checklist saves and how defaults reset are under Selections and defaults in `docs/form-conventions.md`.
+- **Saving:** changes inside a section are saved by hand, with Save and Discard changes in the editor and Save all in the toolbar. The preview always shows unsaved edits, marked with an amber dot and words. Adding, reordering and removing sections save at once. Report settings has its own Save. Activity changes redraw the pages by themselves. Another person's edits wait for Refresh, which keeps your unsaved edits on top. Messages never name people. Export opens a check dialog that lists what to fix and what can be ignored. Export uses the newest versions and says first when the PDF will differ from your pages.
+
+### Printed Report
+
+The PDF and the builder's preview share one stylesheet, `resources/views/reports/pdf/shared-styles.blade.php`, so they match. It is the one place that uses an inline `<style>` block and literal hex values: the PDF renderer (mPDF) does not read the app's CSS variables. Use the token values above.
+
+- **Page:** US letter with margins of 14mm top and sides and 18mm bottom. The footer is one 8pt line under a hairline.
+- **Type:** DejaVu Sans Condensed, the renderer's own font, sized in points: cover title 26pt, banner title 20pt, section heading 15pt, group heading 12pt, body 11pt, tables 10pt with 9pt headings, month matrices 8pt, dense certification matrices 7pt.
+- **Color:** ink text, muted secondary text and steel used sparingly: the short 48px rule on the cover, the 2px rule under the banner and the summary bar's fill. Table headings are bold steel ink on Steel Mist, rows are divided by light hairlines, and total, group and activity family rows use Fill. No shadows, rounded corners or zebra striping.
+- **Openings:** a report that starts with a title page opens on the cover. Any other report opens with a banner holding only the title and reporting period. No small label sits above either title.
+- **Breaks:** rows and detail cards never split across pages, table headings repeat, and a section that runs on is titled "(continued)".
 
 ### Notes, Toasts, Dropdowns and Pagination
 
 Notes (Bootstrap `.alert`, used for inline guidance inside cards such as an enrollment's Next step) are a tinted panel with a 1px outline in the tone's subtle border color and a filled tone icon on the first line (info circle for primary, info and secondary; check, triangle and cross for success, warning and danger). They share the outline and icon with toasts and form notes; only the surface differs (tint inside white cards, white on the canvas). Empty states are a muted sentence, never an alert. Page-level notes that sit on the canvas (a form's preface, a record page's read-only warning) use `x-form-note` instead, with `tone="warning"` when needed.
 
-Flash messages are toasts (`x-toasts`, `resources/js/toasts.js`), floating top right (below the phone top bar). A toast is a white 8px panel with the popover shadow, a 1px outline in the tone's subtle border color (no side stripe), a filled tone icon, ink text with an optional 1rem semibold title, and a close button named "Dismiss notification". Success messages use the specific outcome as the title, with no trailing period ("Team created"); a body appears only for a real next step (`success_detail`, e.g. "Review the copy and save any changes."). "Success!" is the fallback when a success toast has no specific title, including when it displays an authentication status message as its body. Warning and error toasts default to "Warning" and "Error" above the message. Info toasts stay untitled. Toasts and form notes (`x-form-note`) share the `.app-callout` anatomy; `.app-toast` adds the popover shadow, close button and timer, `.app-form-note` the section-card shadow. Success and info close after a timeout shown as a 2px tone hairline, inset from every edge and aligned with the content, that shrinks near the bottom; it pauses on hover, keyboard focus and while the tab is hidden. Warnings, errors and toasts containing a link stay until closed; Escape closes a focused toast. Errors use `role="alert"`; other toasts are announced through the polite `#app-live` region, shortly after page load so screen readers do not skip them. The default timeout (6s) is the stack's `data-toast-timeout`; `window.appToast(message, { tone, title, timeout })` can override it per toast, and `timeout: 0` keeps a toast open. Validation errors stay inline beside their fields and in the form summary, not in toasts. Guest pages render their own inline notes.
+Flash messages are toasts (`x-toasts`, `resources/js/toasts.js`), floating top right (below the phone top bar). A toast is a white 8px panel with the popover shadow, a 1px outline in the tone's subtle border color (no side stripe), a filled tone icon, ink text with an optional 1rem semibold title, and a close button named "Dismiss notification". Success messages use the specific outcome as the title, with no trailing period ("Team created"); a body appears only for a real next step (`success_detail`, e.g. "Review the copy and save any changes."). "Success!" is the fallback when a success toast has no specific title, including when it displays an authentication status message as its body. Warning and error toasts default to "Warning" and "Error" above the message. Info toasts stay untitled. In the report builder, toasts sit bottom left beside the section list, and above the editor's buttons below 992px. Info toasts there may have a title, and one with a button stays until closed. Toasts and form notes (`x-form-note`) share the `.app-callout` anatomy; `.app-toast` adds the popover shadow, close button and timer, `.app-form-note` the section-card shadow. Success and info close after a timeout shown as a 2px tone hairline, inset from every edge and aligned with the content, that shrinks near the bottom; it pauses on hover, keyboard focus and while the tab is hidden. Warnings, errors and toasts containing a link stay until closed; Escape closes a focused toast. When one leaves, the others slide into its place over 200ms; reduced motion skips the slide. Errors use `role="alert"`; other toasts are announced through the polite `#app-live` region, shortly after page load so screen readers do not skip them. The default timeout (6s) is the stack's `data-toast-timeout`; `window.appToast(message, { tone, title, timeout })` can override it per toast, and `timeout: 0` keeps a toast open. Validation errors stay inline beside their fields and in the form summary, not in toasts. Guest pages render their own inline notes.
 
 Dropdowns follow the semantic subtle colors and the 8px menu radius. The current page in a menu (Profile in the account menu) uses Steel Mist, steel ink and a steel icon, like the current sidebar section; hover stays the neutral fill. Bootstrap 5.3 hard-codes its own blue inside some component variables, so `app.css` restates them once: section tabs (`nav-pills`) are underline tabs with no fill, so they read on the canvas or a card: muted text at rest, a grey 2px rule on hover, ink semibold with a 2px steel rule when current, sitting on a 1px divider, progress bars fill with Steel, list-group selection uses Steel Mist, and the close button focuses with the teal ring. Token pickers show focus on their whole field. Accordion, range and table-primary are unused and left unthemed. Pagination uses ink text, a hairline border and a steel current page. Empty table states (`x-table-empty`) are a message centered in the results area, not a row: no divider, no hover, and on desktop listings they fill the space between the headings and the footer. With no search or filter they keep a muted sentence and, where permitted, the accent create button; when a search or filter hid everything they say "No {records} match your search or filters." with a neutral Clear filters button and no create button.
 
@@ -407,8 +467,9 @@ Dropdowns follow the semantic subtle colors and the 8px menu radius. The current
 - **Don't** put Active switches, filters or form controls in the page header.
 - **Don't** mix header-style cards with section-card form sections on the same form.
 - **Don't** add in-card submit/cancel controls to forms; the header owns them.
-- **Don't** introduce a per-page form shell, inline `<style>` blocks or off-palette hex values; add to `app.css` using the tokens.
-- **Don't** replace ordinary sentence-case labels with tracked uppercase styling, and don't put a small label (eyebrow) above a heading.
+- **Don't** introduce a per-page form shell, inline `<style>` blocks or off-palette hex values; add to `app.css` using the tokens. The printed report's shared stylesheet is the only exception.
+- **Don't** copy the report builder's layout (hidden sidebar, toolbar, docked editor) to other pages.
+- **Don't** replace ordinary sentence-case labels with tracked uppercase styling, and don't put a small label (eyebrow) above a heading, on screen or in the printed report.
 - **Don't** give cards, rows, callouts, alerts or form sections a colored or ruled left edge. The only side rule is the staff-group guide rule.
 - **Don't** use Unicode glyphs (✓, ›, →) or emoji as icons; use Bootstrap Icons. `›` as a text separator in type paths is fine.
 - **Don't** use hatching, stripes or other texture on surfaces or status.

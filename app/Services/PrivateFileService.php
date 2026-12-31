@@ -6,6 +6,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -50,6 +51,17 @@ class PrivateFileService
 
         if ($path === false || $path === '') {
             throw new RuntimeException('Failed to store the uploaded file.');
+        }
+
+        return $path;
+    }
+
+    public function storeContents(string $contents, string $directory, string $extension = 'pdf'): string
+    {
+        $path = trim($directory, '/').'/'.Str::uuid().'.'.ltrim($extension, '.');
+
+        if ($this->disk()->put($path, $contents) === false) {
+            throw new RuntimeException('Failed to store the file.');
         }
 
         return $path;

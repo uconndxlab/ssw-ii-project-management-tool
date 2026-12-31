@@ -1,3 +1,5 @@
+import { signedOut } from './session.js';
+
 const dialog = document.querySelector('[data-confirm-dialog]');
 const acceptButton = dialog.querySelector('[data-confirm-accept]');
 const approvedButtons = new WeakSet();
@@ -7,8 +9,9 @@ let openCount = 0;
 
 // tone: danger (default), warning or primary. details: optional bullet lines shown under the message.
 // detailsUrl (opt-in): fetch the bullet lines as JSON `{ details: [...] }` when the dialog opens.
+// preferCancel (opt-in): the cancel button is the main one, for a question where most people want to stay.
 // typeToConfirm (opt-in): the confirm button stays disabled until this exact text is typed.
-window.appConfirm = ({ title, record = '', message = '', details = [], detailsUrl = null, typeToConfirm = '', action = 'Continue', cancelLabel = 'Cancel', icon = null, tone = 'danger', trigger = document.activeElement }) => {
+window.appConfirm = ({ title, record = '', message = '', details = [], detailsUrl = null, typeToConfirm = '', action = 'Continue', cancelLabel = 'Cancel', preferCancel = false, icon = null, tone = 'danger', trigger = document.activeElement }) => {
     if (dialog.open) {
         return Promise.resolve(false);
     }
@@ -38,7 +41,13 @@ window.appConfirm = ({ title, record = '', message = '', details = [], detailsUr
     syncAccept();
     if (detailsUrl) {
         fetch(detailsUrl, { headers: { Accept: 'application/json' } })
-            .then((response) => (response.ok ? response.json() : Promise.reject(response)))
+            .then((response) => {
+                if (response.status === 401) {
+                    signedOut();
+                }
+
+                return response.ok ? response.json() : Promise.reject(response);
+            })
             .then((data) => {
                 if (thisOpen === openCount) {
                     showDetails(data.details ?? []);
@@ -55,9 +64,13 @@ window.appConfirm = ({ title, record = '', message = '', details = [], detailsUr
     dialog.querySelector('[data-confirm-icon]').className = `bi ${icon ?? { danger: 'bi-trash3', warning: 'bi-exclamation-triangle' }[tone] ?? 'bi-files'}`;
     dialog.classList.toggle('app-confirm-dialog--primary', tone === 'primary');
     dialog.classList.toggle('app-confirm-dialog--warning', tone === 'warning');
-    acceptButton.className = destructive ? 'btn btn-danger' : 'btn btn-primary';
+    const cancelButton = dialog.querySelector('[value="cancel"]');
+    cancelButton.className = preferCancel ? 'btn btn-primary' : 'btn btn-outline-secondary';
+    acceptButton.className = preferCancel ? 'btn btn-outline-secondary' : destructive ? 'btn btn-danger' : 'btn btn-primary';
     acceptButton.textContent = action;
-    dialog.querySelector('[value="cancel"]').textContent = cancelLabel;
+    cancelButton.textContent = cancelLabel;
+    // The main button is always on the right.
+    acceptButton.parentElement.append(preferCancel ? cancelButton : acceptButton);
     dialog.returnValue = 'cancel';
 
     return new Promise((resolve) => {
@@ -103,6 +116,7 @@ document.addEventListener('submit', async (event) => {
         detailsUrl: button.dataset.confirmDetailsUrl,
         typeToConfirm: button.dataset.confirmType,
         action: button.dataset.confirmAction,
+        icon: button.dataset.confirmIcon,
         tone: button.dataset.confirmTone,
         trigger: button,
     });

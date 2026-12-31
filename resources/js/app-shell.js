@@ -132,6 +132,10 @@ if (rail) {
     searchForm?.addEventListener('click', () => (desktop.matches ? focusSearch() : searchInput.focus()));
 
     document.addEventListener('keydown', (event) => {
+        if (document.body.classList.contains('app-rail-hidden')) {
+            return;
+        }
+
         if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || !searchInput || !desktop.matches) {
             return;
         }

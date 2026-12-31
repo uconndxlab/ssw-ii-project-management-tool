@@ -89,3 +89,5 @@ function createProgramViewer(Program $program): User
 }
 
 require_once __DIR__.'/Support/CertificationHelpers.php';
+require_once __DIR__.'/Support/ReportHelpers.php';
+require_once __DIR__.'/Support/ReportBrowserHelpers.php';
