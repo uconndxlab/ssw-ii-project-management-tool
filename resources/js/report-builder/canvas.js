@@ -216,6 +216,10 @@ function bindZoomControls() {
     const root = state.canvasRoot;
     zoomOut.addEventListener('click', () => changeZoom(zoomStep(false)));
     zoomIn.addEventListener('click', () => changeZoom(zoomStep(true)));
+    // A click leaves the button focused, which would keep its tooltip open. A quick tap clicks before Bootstrap shows it, so wait a tick.
+    [zoomOut, zoomIn].forEach((button) => button.addEventListener('click', () => {
+        setTimeout(() => window.bootstrap.Tooltip.getInstance(button)?.hide());
+    }));
     zoomOptions.forEach((option) => option.addEventListener('click', () => {
         changeZoom(option.dataset.zoomLevel === 'fit' ? 'fit' : Number(option.dataset.zoomLevel));
         zoomLabel.focus({ preventScroll: true });

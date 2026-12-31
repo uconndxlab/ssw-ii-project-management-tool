@@ -275,6 +275,44 @@ it('falls back to the saved report for a tampered or foreign setup', function ()
     }
 });
 
+it('answers unchanged only until the saved report changes again, also while an edit is waiting', function (Closure $first, Closure $next, int $waitingSections) {
+    [$agreement, $report, $contacts, $table] = liveReport();
+    $preview = route('agreements.report-builder.preview', [$agreement, $report]);
+    $setup = $this->actingAs(createSystemAdmin())->postJson($preview)->assertOk()->json('setup');
+    $first($report, $contacts, $table);
+    $seen = $this->postJson($preview, ['setup' => $setup])->assertOk()->assertJsonMissingPath('unchanged');
+    $poll = ['setup' => $setup, 'known' => $seen->json('stamp')];
+
+    $this->postJson($preview, $poll)->assertOk()
+        ->assertExactJson(['unchanged' => true, 'stamp' => $seen->json('stamp'), 'log' => $seen->json('log')]);
+
+    $next($report, $contacts, $table);
+    $this->postJson($preview, $poll)->assertOk()
+        ->assertJsonMissingPath('unchanged')
+        ->assertJsonPath('waiting.sections', array_slice([$contacts->id, $table->id], 0, $waitingSections));
+
+    // A refresh takes what is saved now, not the version that was first reported.
+    $this->postJson($preview, ['setup' => $setup, 'refresh' => ['all']])->assertOk()
+        ->assertJsonPath('waiting', ['sections' => [], 'list' => null, 'settings' => false])
+        ->assertSee('Newest')->assertDontSee('Newer');
+})->with([
+    'the waiting section is saved again' => [
+        fn (Report $report, ReportBlock $contacts, ReportBlock $table) => $contacts->forceFill(['version' => 2, 'config' => ['heading' => 'Newer']])->save(),
+        fn (Report $report, ReportBlock $contacts, ReportBlock $table) => $contacts->forceFill(['version' => 3, 'config' => ['heading' => 'Newest']])->save(),
+        1,
+    ],
+    'another section is saved too' => [
+        fn (Report $report, ReportBlock $contacts, ReportBlock $table) => $contacts->forceFill(['version' => 2, 'config' => ['heading' => 'Waiting contacts']])->save(),
+        fn (Report $report, ReportBlock $contacts, ReportBlock $table) => $table->forceFill(['version' => 2, 'config' => ['heading' => 'Newest']])->save(),
+        2,
+    ],
+    'the waiting settings are saved again' => [
+        fn (Report $report, ReportBlock $contacts, ReportBlock $table) => $report->forceFill(['version' => 2, 'title' => 'Newer'])->save(),
+        fn (Report $report, ReportBlock $contacts, ReportBlock $table) => $report->forceFill(['version' => 3, 'title' => 'Newest'])->save(),
+        0,
+    ],
+]);
+
 it('works out an unchanged section once while another one is outdated', function () {
     [$agreement, $report] = liveReport();
     $notes = ReportBlock::factory()->for($report)->create(['type' => 'strengths', 'config' => ['heading' => 'Original notes']]);

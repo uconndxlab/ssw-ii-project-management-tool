@@ -697,8 +697,8 @@ class AgreementReportBuilderController extends Controller
             $outdated = array_flip($setup->outdated($saved));
             $this->applyDrafts($export, array_diff_key($drafts, $outdated));
             // Settings such as the period change every section. Otherwise only the outdated and added ones differ.
-            $known = $setup->settings === $saved->settings ? array_diff_key(array_column($blocks, null, 'id'), $outdated) : [];
-            $latest = $this->renderer->resolveBlocks($export, known: $known);
+            $resolved = $setup->settings === $saved->settings ? array_diff_key(array_column($blocks, null, 'id'), $outdated) : [];
+            $latest = $this->renderer->resolveBlocks($export, known: $resolved);
         }
 
         $live = $this->live($setup, $saved, $shown, $blocks, $report, $latest, $originals, $log);

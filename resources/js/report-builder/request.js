@@ -12,7 +12,16 @@ export function announce(message) {
 
 export function toast(message, tone) {
     if (typeof window.appToast === 'function') {
-        window.appToast(message, { tone });
+        return window.appToast(message, { tone });
+    }
+}
+
+let signedOutToast;
+
+// Once signed out, every save, preview and check fails for this one reason, so it is said once and stays up.
+export function toastSignedOut() {
+    if (!signedOutToast?.isConnected) {
+        signedOutToast = toast('You were signed out. Sign in again to continue.', 'warning');
     }
 }
 
@@ -38,7 +47,7 @@ export function editorUrl(id) {
 
 // Failures are announced here and return null. With `reportStale`, a section someone else changed or removed
 // comes back as { stale: 'changed' | 'removed' } for the caller to handle. With `reportInvalid`, input the server
-// refused comes back as { invalid: message }.
+// refused comes back as { invalid: message, errors: messages by field }.
 export async function request(url, method, body, { silent = false, reportStale = false, reportInvalid = false, failure = 'The report could not be saved.' } = {}) {
     if (!body.has('setup')) {
         body.set('setup', state.live.setup);
@@ -66,9 +75,13 @@ export async function request(url, method, body, { silent = false, reportStale =
         return fail(`${failure} Check your connection and try again.`);
     }
 
-    // Every endpoint answers with JSON, so a redirect can only be the login page.
-    if (response.redirected) {
-        return silent ? { failed: 401 } : fail(`${failure} You were signed out. Sign in again to continue.`);
+    // Every endpoint answers with JSON, so a redirect can only be the login page. An expired session answers 419.
+    if (response.redirected || response.status === 419) {
+        if (silent) {
+            return { failed: 401 };
+        }
+        toastSignedOut();
+        return null;
     }
     // An unreadable body (e.g. a dropped connection) is a failure.
     const payload = await response.json().catch(() => null);
@@ -86,7 +99,7 @@ export async function request(url, method, body, { silent = false, reportStale =
         return { stale: response.status === 404 ? 'removed' : 'changed' };
     }
     if (reportInvalid && response.status === 422) {
-        return { invalid: firstError(payload) || 'Try again.' };
+        return { invalid: firstError(payload) || 'Try again.', errors: payload?.errors };
     }
 
     return fail(firstError(payload) || `${failure} Try again.`);

@@ -278,8 +278,21 @@ export function initEditor() {
             (state.currentBlockId ? state.blockDrawer.querySelector('.form-drawer-panel') : state.canvasRoot).focus({ preventScroll: true });
         }
         setSaving(true);
-        const refuse = (id, reason) => {
-            const message = `${sectionName(id)} wasn't saved. ${reason}`;
+        const refuse = (id, reason, errors = {}) => {
+            const message = document.createElement('div');
+            message.textContent = `${sectionName(id)} wasn't saved. ${reason}`;
+            if (id !== state.openSection?.id) {
+                const button = document.createElement('button');
+                button.className = 'btn btn-outline-primary btn-sm d-block mt-2';
+                button.type = 'button';
+                button.textContent = 'Go to section';
+                button.addEventListener('click', () => {
+                    button.closest('.app-toast').querySelector('.app-toast-close').click();
+                    // Errors are keyed like "config.period".
+                    void showField(id, Object.keys(errors)[0]?.split('.')[1]);
+                });
+                message.append(button);
+            }
             toast(message, 'danger');
         };
         const stale = [];
@@ -322,7 +335,7 @@ export function initEditor() {
                     state.olderDrafts.add(id);
                 }
             } else {
-                refuse(id, payload.invalid);
+                refuse(id, payload.invalid, payload.errors);
             }
         }
         savingSections = false;
@@ -563,10 +576,41 @@ export function initEditor() {
         slidePaper(() => state.blockDrawer?.classList.remove('is-open'));
     }
 
+    // The same notes x-form-field shows after a page load. Returns the first field that has one.
+    function showSettingsErrors(form, errors = {}) {
+        form.querySelectorAll('[data-field-error]').forEach((note) => note.remove());
+        form.querySelectorAll('.is-invalid').forEach((control) => {
+            control.classList.remove('is-invalid');
+            control.removeAttribute('aria-invalid');
+            control.removeAttribute('aria-describedby');
+        });
+        const controls = Object.entries(errors).map(([name, [message]]) => {
+            const field = form.querySelector(`[data-field-name="${CSS.escape(name)}"]`);
+            if (!field) {
+                return null;
+            }
+            const control = document.getElementById(field.dataset.controlId);
+            const note = document.createElement('div');
+            note.className = 'text-danger small mt-1';
+            note.id = `${control.id}-error`;
+            note.dataset.fieldError = '';
+            note.textContent = message;
+            field.append(note);
+            control.classList.add('is-invalid');
+            control.setAttribute('aria-invalid', 'true');
+            control.setAttribute('aria-describedby', note.id);
+
+            return control;
+        });
+
+        return controls.find(Boolean);
+    }
+
     async function saveSettings(form) {
         if (state.settingsModal.hasAttribute('aria-busy')) {
             return;
         }
+        showSettingsErrors(form);
         const sequence = state.openSequence;
         const body = new URLSearchParams(new FormData(form));
         const submittedBlockId = state.currentBlockId;
@@ -580,13 +624,22 @@ export function initEditor() {
         form.inert = true;
         let payload;
         try {
-            payload = await sendChange(state.shell.dataset.settingsUrl, 'PATCH', body, { reportStale: true, failure: 'The settings could not be saved.' });
+            payload = await sendChange(state.shell.dataset.settingsUrl, 'PATCH', body, { reportStale: true, reportInvalid: true, failure: 'The settings could not be saved.' });
         } finally {
             state.settingsModal.removeAttribute('aria-busy');
             buttons.forEach((button) => button.disabled = false);
             form.inert = false;
         }
         if (!payload) {
+            return;
+        }
+        if (payload.invalid) {
+            const control = showSettingsErrors(form, payload.errors);
+            if (control) {
+                control.focus();
+            } else {
+                toast(payload.invalid, 'danger');
+            }
             return;
         }
         if (payload.stale) {
@@ -999,7 +1052,9 @@ export function initEditor() {
         }
     });
     state.settingsModal.addEventListener('hidden.bs.modal', () => {
-        state.settingsModal.querySelector('form').reset();
+        const form = state.settingsModal.querySelector('form');
+        form.reset();
+        showSettingsErrors(form);
         state.settingsButton.focus();
         setTimeout(() => window.bootstrap.Tooltip.getInstance(state.settingsButton)?.hide());
     });

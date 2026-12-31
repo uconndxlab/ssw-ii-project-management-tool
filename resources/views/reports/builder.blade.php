@@ -51,7 +51,7 @@
                 </label>
                 <span class="report-builder-toolbar-rule" aria-hidden="true"></span>
                 <div class="report-viewer-zoom-group" role="group" aria-label="Zoom">
-                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-out data-bs-toggle="tooltip" data-bs-title="Zoom out" aria-label="Zoom out" aria-keyshortcuts="Control+Minus Meta+Minus">
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-out data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Zoom out" aria-label="Zoom out" aria-keyshortcuts="Control+Minus Meta+Minus">
                         <i class="bi bi-dash-lg" aria-hidden="true"></i>
                     </button>
                     <div class="dropdown">
@@ -63,7 +63,7 @@
                             @endforeach
                         </div>
                     </div>
-                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-in data-bs-toggle="tooltip" data-bs-title="Zoom in" aria-label="Zoom in" aria-keyshortcuts="Control+Equal Meta+Equal">
+                    <button type="button" class="report-builder-back report-viewer-step" data-zoom-in data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Zoom in" aria-label="Zoom in" aria-keyshortcuts="Control+Equal Meta+Equal">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     </button>
                 </div>
