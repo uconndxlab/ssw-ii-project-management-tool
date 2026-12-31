@@ -755,6 +755,47 @@ it('shifts both following sections when inserting after the first of three', fun
     expect($blocks->modelKeys())->toBe([$this->titleBlock->id, $response->json('block_id'), ...$following->modelKeys()]);
 });
 
+it('starts a new deliverable section on the first active deliverable the report does not use yet', function (array $used, string $expected) {
+    $factory = AgreementDeliverable::factory()->for($this->agreement)->completionByContact();
+    $ids = [
+        'C' => $factory->create(['sort_order' => 3])->id,
+        'B' => $factory->create(['sort_order' => 2])->id,
+        'A' => $factory->create(['sort_order' => 1])->id,
+        'retired' => $factory->retired()->create(['sort_order' => 0])->id,
+        'not chosen' => null,
+    ];
+    foreach ($used as $name) {
+        ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable', 'config' => ['deliverable_id' => $ids[$name]]]);
+    }
+
+    $added = $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), ['type' => 'deliverable'])
+        ->assertOk();
+
+    expect(ReportBlock::findOrFail($added->json('block_id'))->config['deliverable_id'])->toBe($ids[$expected]);
+})->with([
+    'none used' => [[], 'A'],
+    'a gap in the middle' => [['A', 'C'], 'B'],
+    'a section with none chosen, which shows the first' => [['not chosen'], 'B'],
+    'a retired one used' => [['retired'], 'A'],
+    'all used' => [['A', 'B', 'C'], 'A'],
+]);
+
+it('counts an unsaved deliverable change when a new deliverable section is added', function () {
+    [$first, $second] = AgreementDeliverable::factory()->for($this->agreement)->completionByContact()->count(2)
+        ->sequence(['sort_order' => 1], ['sort_order' => 2])->create();
+    $section = ReportBlock::factory()->for($this->report)->create(['type' => 'deliverable', 'config' => ['deliverable_id' => $first->id]]);
+
+    $added = $this->actingAs($this->admin)
+        ->postJson(route('agreements.report-builder.blocks.store', [$this->agreement, $this->report]), [
+            'type' => 'deliverable',
+            'drafts' => json_encode([$section->id => "config[deliverable_id]={$second->id}"]),
+        ])->assertOk();
+
+    expect(ReportBlock::findOrFail($added->json('block_id'))->config['deliverable_id'])->toBe($first->id);
+    expect($section->fresh()->config)->toBe(['deliverable_id' => $first->id]);
+});
+
 it('duplicates a section with its settings directly below the source and shifts later sections', function () {
     $source = ReportBlock::factory()->for($this->report)->create([
         'type' => 'deliverable',
