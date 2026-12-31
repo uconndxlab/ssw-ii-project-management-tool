@@ -25,7 +25,24 @@ function dismiss(toast) {
     }
 
     toast.classList.add('is-leaving');
-    window.setTimeout(() => toast.remove(), 150);
+    window.setTimeout(() => removeAndCloseGap(toast), 150);
+}
+
+// Slides the other toasts into the space the removed one leaves, whichever end of the screen the stack hangs from.
+function removeAndCloseGap(toast) {
+    const others = [...toast.parentElement.children].filter((other) => other !== toast);
+    const tops = others.map((other) => other.getBoundingClientRect().top);
+    toast.remove();
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+
+    // "add" stacks each slide on any still running, so closing several quickly never makes one jump.
+    others.forEach((other, index) => other.animate(
+        { transform: [`translateY(${tops[index] - other.getBoundingClientRect().top}px)`, 'none'] },
+        { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', composite: 'add' },
+    ));
 }
 
 function showToast(content, { tone = 'success', title = '', timeout } = {}) {
